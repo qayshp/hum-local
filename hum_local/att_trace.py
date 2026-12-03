@@ -4,15 +4,17 @@ import argparse
 from collections import Counter
 import csv
 from dataclasses import dataclass, field
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from io import StringIO
 import json
 from math import isfinite
 from pathlib import Path
+import re
 import subprocess
 from uuid import UUID
 from zlib import crc32
 
+from .history_probe import save_frame
 from .motor import decode_motor_status
 from .protocol import characteristic
 from .stored_file import decode_stored_file
@@ -118,18 +120,45 @@ class Transfer:
                            payload_bytes=size, **metadata)
 
 
+def _export_frame(root, capture_sha256, transfer, result):
+    connection, epoch = transfer.start.key
+    prefix = f"{capture_sha256[:16]}-" if capture_sha256 is not None else ""
+    start = f"from-{epoch}" if epoch is not None else "unknown-start"
+    name = f"{prefix}link-{connection:04x}-{start}"
+    folder = root / name
+    if folder.resolve() != folder:
+        raise ValueError(f"The trace archive folder {name!r} resolves to another path.")
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    suffix = ".bin" if result["family"] == "unrecognized layout" else ".brush"
+    path = folder / (result["file_sha256"] + suffix)
+    frame = bytes(transfer.data)
+    status = "already_saved"
+    if not (path.exists() or path.is_symlink()):
+        try:
+            save_frame(path, frame, retryable=True)
+            status = "saved"
+        except FileExistsError:
+            # A concurrent export may have published this digest.
+            pass
+    if path.is_symlink() or not path.is_file() or path.stat().st_size != len(frame) or path.read_bytes() != frame:
+        raise FileExistsError(f"A different file already exists at {path}. Choose a different archive folder.")
+    result.update(exported_file=path.relative_to(root).as_posix(), export_status=status)
+
+
 @dataclass
 class FileState:
     pending: tuple[Packet, str] | None = None
     reply_uncertain: bool = False
     transfer: Transfer | None = None
 
-    def receive(self, packet, events):
+    def receive(self, packet, events, export_to, capture_sha256):
         value = packet.value
         if packet.channel == "file_data":
             if not packet.writing and self.transfer is not None:
                 result = self.transfer.receive(packet)
                 if result is not None:
+                    if export_to is not None and result["result"] == "complete":
+                        _export_frame(export_to, capture_sha256, self.transfer, result)
                     events.append(result)
                     self.transfer = None
             return
@@ -212,10 +241,15 @@ def _parameter(packet, events):
         events.append(packet.event("clock_echo"))
 
 
-def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_frame=None):
+def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_frame=None, export_to=None,
+            capture_sha256=None):
     """Analyze one row per ATT packet, scoped by HCI handle and connection frame when available."""
     if handle_map and connection is None:
         raise ValueError("An explicit connection is required with a value-handle map.")
+    if capture_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", capture_sha256):
+        raise ValueError("The capture fingerprint must be a lowercase SHA-256 digest.")
+    if export_to is not None:
+        export_to = export_to.resolve()
     counts, sensors, files, events = Counter(), {}, {}, []
     learned, mapped_epochs = {}, set()
     previous_frame = 0
@@ -271,7 +305,7 @@ def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_fr
         counts["mapped_packets"] += 1
         packet = Packet(frame, time, handle, epoch, opcode, channel, value)
         if channel in ("file_command", "file_data"):
-            files.setdefault(packet.key, FileState()).receive(packet, events)
+            files.setdefault(packet.key, FileState()).receive(packet, events, export_to, capture_sha256)
         elif channel == "parameters":
             _parameter(packet, events)
         elif channel == "stream_control" and packet.writing and len(value) == 4:
@@ -287,11 +321,14 @@ def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_fr
         if state.transfer is not None:
             events.append(state.transfer.result("incomplete"))
     events.sort(key=lambda event: event["frame"])
-    return dict(events=events, mapped_packets=counts["mapped_packets"],
-                unmapped_value_packets=counts["unmapped_value_packets"], ambiguous_packets=counts["ambiguous_packets"],
-                sensor_counts=[dict(connection_handle=key[0], connection_frame=key[1],
-                                    raw_sensor_notifications=values[0], valid_raw_sensor_notifications=values[1])
-                               for key, values in sensors.items()])
+    report = dict(events=events, mapped_packets=counts["mapped_packets"],
+                  unmapped_value_packets=counts["unmapped_value_packets"], ambiguous_packets=counts["ambiguous_packets"],
+                  sensor_counts=[dict(connection_handle=key[0], connection_frame=key[1],
+                                      raw_sensor_notifications=values[0], valid_raw_sensor_notifications=values[1])
+                                 for key, values in sensors.items()])
+    if capture_sha256 is not None:
+        report["capture_sha256"] = capture_sha256
+    return report
 
 
 def _tsv(source):
@@ -339,10 +376,14 @@ def main(argv=None):
     parser.add_argument("--from-frame", type=int, help="first frame to include")
     parser.add_argument("--to-frame", type=int, help="last frame to include")
     parser.add_argument("--map", action="append", default=[], help="explicit ATT value handle, such as 0x12=06/01")
+    parser.add_argument("--export-to", type=Path, help="save CRC-complete file transfers in this private directory")
     args = parser.parse_args(argv)
     try:
         kwargs = dict(connection=args.connection, handle_map=_manual_mapping(args.map),
-                      first_frame=args.from_frame, last_frame=args.to_frame)
+                      first_frame=args.from_frame, last_frame=args.to_frame, export_to=args.export_to)
+        if args.export_to is not None:
+            with args.path.open("rb") as original:
+                kwargs["capture_sha256"] = file_digest(original, "sha256").hexdigest()
         if args.tsv:
             with args.path.open(encoding="utf-8-sig", newline="") as source:
                 report = analyze(_tsv(source), **kwargs)

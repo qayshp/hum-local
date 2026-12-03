@@ -16,6 +16,17 @@ python -m hum_local.att_trace private/btsnoop_hci.log --tshark /path/to/tshark
 - `file_command` names the request that appeared in the trace. A `file_reply` paired with a preceding request carries its `request_frame`. An ATT Write Response supplies no Hum status byte. A `pending_count` comes from a successful paired file-count status. A complete `file_transfer` reports CRC-checked length and a SHA-256 digest. Compare that digest with any saved `.brush` file. Truncation, CRC failure, and incomplete transfers are reported separately.
 - The reader identifies clock-setting writes, clock echoes, and calibration requests by characteristic and known payload layout. It omits the clock value, calibration coefficients, Bluetooth addresses, and raw packet payloads from the report. A decoded operation records what the trace shows on the wire. Its effect on the handle requires separate evidence.
 
+## Recover complete brushings from an existing capture
+
+Use `--export-to` to keep the bytes of any complete file transfer with a valid CRC. This works offline on the saved capture, including a capture where the official app later requested that the brush erase the file. Record only a disposable trial until capture completeness on that phone is verified. A count result or erase status supplies no copy of a brushing when the file packets are missing.
+
+```sh
+python -m hum_local.att_trace private/test-brushing.pklg --export-to private/recovered
+python -m hum_local.timeline private/recovered
+```
+
+The archive groups files by capture fingerprint and Bluetooth link. A retry of the same capture reuses byte-identical files within each link, and the report lists their relative paths. Recognized layouts are saved as `.brush` files and CRC-valid files with unknown layouts are saved as `.bin` for later inspection. The family timeline and **Open captures** in the desktop viewer read the `.brush` files directly. Link folders can be mapped to people in a private roster after their identities are verified. These records preserve the brush data captured on the wire. Exact coverage scores can still depend on the app's processing. [Family timeline and roster](../README.md#keep-a-family-timeline) · [Stored brushing file layouts](stored-files.md)
+
 ## Work with cached GATT handles
 
 TShark may see only numerical ATT handles when a capture begins after discovery. The reader also checks 128-bit characteristic-declaration responses where the generated and on-wire UUID pairs agree. `unmapped_value_packets` includes unknown handles and other traffic. An empty event list with unmapped values leaves the captured behavior inconclusive. Obtain the value handles for the same model and firmware from verified discovery and use a manual mapping scoped to one connection. The example uses synthetic handles. [Wireshark ATT field reference](https://www.wireshark.org/docs/dfref/b/btatt.html) · [Hum characteristics and command catalogue](device-communication.md)
@@ -31,8 +42,9 @@ The analyzer handles single-value ATT Write Requests, Write Commands, Notificati
 
 ```sh
 python tests/fixtures/make_att_capture.py private/synthetic-att
-python -m hum_local.att_trace private/synthetic-att/synthetic-hum.btsnoop
-python -m hum_local.att_trace private/synthetic-att/synthetic-hum.pklg
+python -m hum_local.att_trace private/synthetic-att/synthetic-hum.btsnoop --export-to private/synthetic-history
+python -m hum_local.att_trace private/synthetic-att/synthetic-hum.pklg --export-to private/synthetic-history
+python -m hum_local.timeline private/synthetic-history
 ```
 
-The generated captures exercise characteristic discovery, starts and stops of the motor, raw samples, and a two-chunk Classic file. TShark 4.6.10 processed both containers on the MacBook. A physical trace of a family brush and phone remains a separate test.
+The two synthetic captures each exercise characteristic discovery, starts and stops of the motor, raw samples, and two Classic files transferred in fragments. Their scripted sync requests erasure for each file, with the observed count changing from two to zero. The export can keep both files in each capture, with separate source provenance. TShark 4.6.10 processed both containers on the MacBook. A physical trace of a family brush and phone remains a separate test.

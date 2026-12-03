@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 import warnings
 
 from .history import file_count, file_session, first_file, records_count, selected_classic_file
@@ -13,24 +14,33 @@ from .protocol import characteristic
 from .stored_file import decode_stored_file
 
 
-def save_frame(path: Path, frame: bytes) -> dict:
-    # The caller exclusively creates the trial directory. An interrupted write stays .partial.
-    partial = path.with_suffix(".partial")
-    with partial.open("xb") as output:
-        output.write(frame)
-        output.flush()
-        os.fsync(output.fileno())
-    if os.name == "nt":
-        partial.rename(path)  # Windows refuses to replace an existing destination.
+def save_frame(path: Path, frame: bytes, *, retryable=False) -> dict:
+    if retryable:
+        output = NamedTemporaryFile(dir=path.parent, prefix=".capture-", suffix=".partial", delete=False)
+        partial = Path(output.name)
     else:
-        os.link(partial, path)
-        partial.unlink()
-        for parent in (path.parent, path.parent.parent):
-            fd = os.open(parent, os.O_RDONLY)
-            try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
+        # The trial owns a new directory and keeps an interrupted frame for inspection.
+        partial = path.with_suffix(".partial")
+        output = partial.open("xb")
+    try:
+        with output:
+            output.write(frame)
+            output.flush()
+            os.fsync(output.fileno())
+        if os.name == "nt":
+            partial.rename(path)  # Windows refuses to replace an existing destination.
+        else:
+            os.link(partial, path)
+            partial.unlink()
+            for parent in (path.parent, path.parent.parent):
+                fd = os.open(parent, os.O_RDONLY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
+    finally:
+        if retryable:
+            partial.unlink(missing_ok=True)
     return {"path": str(path), "bytes": len(frame), "sha256": hashlib.sha256(frame).hexdigest()}
 
 

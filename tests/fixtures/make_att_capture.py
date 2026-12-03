@@ -97,10 +97,10 @@ def discovery():
         yield from write_value(descriptor, b"\x01\x00")
 
 
-def classic_file():
-    # Two Classic v2 samples at 500 ms spacing. Only sample 0 is active.
-    samples = bytes.fromhex("01 10 f9 04 03 01 00 00 20 f8 11 fb 0a 07 05 06 01")
-    payload = struct.pack("<IBHH", EPOCH_SECONDS, 0, 2, 500) + samples
+def classic_file(timestamp, active_mask):
+    # Two Classic v2 samples at 500 ms spacing.
+    samples = bytes.fromhex("10 f9 04 03 01 00 00 20 f8 11 fb 0a 07 05 06 01")
+    payload = struct.pack("<IBHHB", timestamp, 0, 2, 500, active_mask) + samples
     frame = struct.pack("<BBI", 1, 2, len(payload)) + payload
     return frame + struct.pack("<I", crc32(frame))
 
@@ -127,14 +127,16 @@ def packets():
     yield att(False, value_packet(0x0A, BATTERY))
     yield att(True, b"\x0b\x49")
     yield from exchange_value(FILE_COMMAND, b"\x00\x00", b"\x00\x00")
-    yield from exchange_value(FILE_COMMAND, b"\x01\x01", b"\x01\x00\x01\x00")
-    yield from exchange_value(FILE_COMMAND, b"\x02\x01", b"\x02\x00")
-    yield from write_value(FILE_COMMAND, b"\x03")
-    frame = classic_file()
-    yield notification(FILE_DATA, frame[:12])
-    yield notification(FILE_COMMAND, b"\x03\x00")
-    yield notification(FILE_DATA, frame[12:])
-    yield from exchange_value(FILE_COMMAND, b"\x04", b"\x04\x00")
+    yield from exchange_value(FILE_COMMAND, b"\x01\x01", b"\x01\x00\x02\x00")
+    for timestamp, active_mask in ((EPOCH_SECONDS - 120, 0x01), (EPOCH_SECONDS - 60, 0x03)):
+        yield from exchange_value(FILE_COMMAND, b"\x02\x01", b"\x02\x00")
+        yield from write_value(FILE_COMMAND, b"\x03")
+        frame = classic_file(timestamp, active_mask)
+        yield notification(FILE_DATA, frame[:12])
+        yield notification(FILE_COMMAND, b"\x03\x00")
+        yield notification(FILE_DATA, frame[12:])
+        yield from exchange_value(FILE_COMMAND, b"\x04", b"\x04\x00")
+    yield from exchange_value(FILE_COMMAND, b"\x01\x01", b"\x01\x00\x00\x00")
     yield from exchange_value(FILE_COMMAND, b"\x00\x01", b"\x00\x00")
     yield event(0x05, struct.pack("<BHB", 0, CONNECTION_HANDLE, 0x13))
 

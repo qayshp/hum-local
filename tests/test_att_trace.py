@@ -1,10 +1,17 @@
+from contextlib import redirect_stdout
+import csv
+from io import StringIO
 import json
 import struct
 from hashlib import sha256
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 from uuid import UUID
+from zlib import crc32
 
-from hum_local.att_trace import FIELDS, analyze
+from hum_local.att_trace import FIELDS, analyze, main
 from hum_local.protocol import characteristic
 from test_history_archive import classic
 
@@ -233,3 +240,123 @@ class AttTraceTests(TestCase):
         output = json.dumps(report)
         self.assertNotIn(sensor.hex(), output)
         self.assertNotIn(sensor.hex(":"), output)
+
+
+class AttTraceExportTests(TestCase):
+    def assert_artifact(self, destination, event, original, suffix):
+        relative = event["exported_file"]
+        path = PurePosixPath(relative)
+        self.assertFalse(path.is_absolute())
+        self.assertNotIn("..", path.parts)
+        self.assertNotIn("\\", relative)
+        self.assertEqual(path.name, sha256(original).hexdigest() + suffix)
+        artifact = destination.joinpath(*path.parts)
+        self.assertEqual(artifact.read_bytes(), original)
+        return artifact
+
+    def test_saves_exact_frames_once_per_connection_epoch(self):
+        capture = classic()
+        rows = [
+            file_command(10, "03"), file_data(11, capture[:7]), file_data(12, capture[7:]),
+            file_command(13, "03"), file_data(14, capture),
+            file_command(21, "03", connection_frame=20), file_data(22, capture, connection_frame=20),
+        ]
+        with TemporaryDirectory() as directory:
+            destination = Path(directory) / "export"
+            for transfer in events(analyze(rows), "file_transfer"):
+                self.assertNotIn("exported_file", transfer)
+                self.assertNotIn("export_status", transfer)
+            self.assertFalse(destination.exists())
+
+            transfers = events(analyze(rows, export_to=destination), "file_transfer")
+            self.assertEqual([item["result"] for item in transfers], ["complete"] * 3)
+            self.assertEqual([item["export_status"] for item in transfers], ["saved", "already_saved", "saved"])
+            first, duplicate, later = [self.assert_artifact(destination, item, capture, ".brush")
+                                       for item in transfers]
+            self.assertEqual(first, duplicate)
+            self.assertNotEqual(first, later)
+            self.assertEqual({path for path in destination.rglob("*") if path.is_file()}, {first, later})
+
+            repeated = events(analyze(rows, export_to=destination), "file_transfer")
+            self.assertEqual([item["export_status"] for item in repeated], ["already_saved"] * 3)
+
+    def test_cli_exports_crc_complete_unrecognized_layout_as_bin(self):
+        frame = bytes([0xfe]) + classic()[1:-4]
+        capture = frame + struct.pack("<I", crc32(frame))
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "trace.tsv"
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=FIELDS, delimiter="\t")
+                writer.writeheader()
+                writer.writerows([file_command(10, "03"), file_data(11, capture)])
+            destination = root / "export"
+            output = StringIO()
+            with redirect_stdout(output):
+                main([str(path), "--tsv", "--export-to", str(destination)])
+            report = json.loads(output.getvalue())
+            digest = sha256(path.read_bytes()).hexdigest()
+            self.assertEqual(report["capture_sha256"], digest)
+            transfer, = events(report, "file_transfer")
+            self.assertTrue(transfer["exported_file"].startswith(digest[:16] + "-link-"))
+            self.assertEqual((transfer["result"], transfer["family"], transfer["export_status"]),
+                             ("complete", "unrecognized layout", "saved"))
+            self.assert_artifact(destination, transfer, capture, ".bin")
+
+    def test_invalid_incomplete_or_conflicting_evidence_creates_no_artifact(self):
+        capture = classic()
+        corrupted = capture[:-1] + bytes([capture[-1] ^ 1])
+        candidates = (
+            ("bad_crc", file_data(11, corrupted)),
+            ("incomplete", file_data(11, capture[:10])),
+            ("direction", file_data(11, capture, fields={"hci_h1.direction": "0"})),
+            ("uuid", file_data(11, capture, fields={"btatt.uuid128": RAW_SENSOR})),
+        )
+        for reason, data in candidates:
+            with self.subTest(reason=reason), TemporaryDirectory() as directory:
+                destination = Path(directory) / "export"
+                transfers = events(analyze([file_command(10, "03"), data], export_to=destination), "file_transfer")
+                expected = "bad_crc" if reason == "bad_crc" else "incomplete"
+                self.assertEqual([item["result"] for item in transfers], [expected])
+                self.assertNotIn("exported_file", transfers[0])
+                self.assertFalse(any(path.is_file() for path in destination.rglob("*")))
+
+    def test_a_conflicting_existing_artifact_is_preserved(self):
+        capture = classic()
+        rows = [file_command(10, "03"), file_data(11, capture)]
+        with TemporaryDirectory() as directory:
+            destination = Path(directory) / "export"
+            transfer, = events(analyze(rows, export_to=destination), "file_transfer")
+            artifact = self.assert_artifact(destination, transfer, capture, ".brush")
+            artifact.write_bytes(b"original destination contents")
+
+            with self.assertRaises((OSError, ValueError)):
+                analyze(rows, export_to=destination)
+            self.assertEqual(artifact.read_bytes(), b"original destination contents")
+            self.assertEqual({path for path in destination.rglob("*") if path.is_file()}, {artifact})
+
+    def test_same_link_in_different_captures_keeps_separate_provenance(self):
+        capture = classic()
+        rows = [file_command(10, "03"), file_data(11, capture)]
+        with TemporaryDirectory() as directory:
+            destination = Path(directory)
+            paths = []
+            for fingerprint in ("a" * 64, "b" * 64):
+                report = analyze(rows, export_to=destination, capture_sha256=fingerprint)
+                export, = events(report, "file_transfer")
+                paths.append(self.assert_artifact(destination, export, capture, ".brush"))
+                self.assertEqual(export["export_status"], "saved")
+            self.assertNotEqual(paths[0].parent, paths[1].parent)
+
+    def test_export_can_be_retried_after_local_write_failure(self):
+        capture = classic()
+        rows = [file_command(10, "03"), file_data(11, capture)]
+        with TemporaryDirectory() as directory:
+            destination = Path(directory)
+            with patch("hum_local.history_probe.os.fsync", side_effect=OSError("storage error")):
+                with self.assertRaisesRegex(OSError, "storage error"):
+                    analyze(rows, export_to=destination)
+            self.assertFalse(any(path.is_file() for path in destination.rglob("*")))
+            export, = events(analyze(rows, export_to=destination), "file_transfer")
+            self.assertEqual(export["export_status"], "saved")
+            self.assert_artifact(destination, export, capture, ".brush")
