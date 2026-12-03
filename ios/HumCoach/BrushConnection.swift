@@ -7,6 +7,14 @@ struct DiscoveredBrush: Identifiable, Equatable {
     let id: UUID
     let name: String
     let rssi: Int
+    let modelCode: UInt8?
+
+    init(id: UUID, name: String, rssi: Int, modelCode: UInt8? = nil) {
+        self.id = id
+        self.name = name
+        self.rssi = rssi
+        self.modelCode = modelCode
+    }
 }
 
 enum BrushConnectionState: Equatable {
@@ -21,6 +29,7 @@ enum BrushConnectionState: Equatable {
 @Observable
 final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate, StoredFileTransport {
     private static let deviceService = CBUUID(string: "04000000-a1d0-4989-b640-cfb64e5c34e0")
+    private static let versionsID = CBUUID(string: "01000004-55d0-4989-b640-cfb64e5c34e0")
     private static let parameters = CBUUID(string: "02000004-55d0-4989-b640-cfb64e5c34e0")
 
     private(set) var brushes: [DiscoveredBrush] = []
@@ -35,8 +44,11 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     @ObservationIgnored private var receiver: BrushReceiver?
     @ObservationIgnored private var service: CBService?
     @ObservationIgnored private var channel: CBCharacteristic?
+    @ObservationIgnored private var versionsChannel: CBCharacteristic?
+    @ObservationIgnored private var detailRequest: BrushDetailRequest?
     @ObservationIgnored private var timeout: Task<Void, Never>?
     @ObservationIgnored private var advertisedNames: [UUID: String] = [:]
+    @ObservationIgnored private var advertisedModels: [UUID: UInt8] = [:]
     @ObservationIgnored private var files: BrushFileTransfer?
 
     override init() {
@@ -49,6 +61,7 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
         finish(.idle)
         brushes.removeAll()
         advertisedNames.removeAll()
+        advertisedModels.removeAll()
         state = .scanning
         openCentral()
     }
@@ -67,20 +80,79 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     }
 
     @objc private func enteredBackground() {
-        if state == .scanning || files?.active == true { finish(.idle) }
+        if state == .scanning || files?.active == true || detailRequest != nil { finish(.idle) }
+    }
+
+    var canWriteParameter: Bool {
+        state == .ready && channel?.properties.contains(.write) == true && channel?.isNotifying == true
+    }
+
+    func readDeviceVersions() async throws -> DeviceVersions {
+        guard let peer, let versionsChannel, versionsChannel.properties.contains(.read) else {
+            throw BrushLinkError("This brush does not expose readable device versions.")
+        }
+        let data = try await requestDetail(from: peer, prefix: nil) { peer.readValue(for: versionsChannel) }
+        return try DeviceVersions(bytes: data)
+    }
+
+    func exchangeParameter(_ packet: Data, expecting prefix: Data) async throws -> Data {
+        guard canWriteParameter, let peer, let channel else {
+            throw BrushLinkError("This brush does not support acknowledged parameter requests.")
+        }
+        guard let opcode = packet.first, prefix.first == opcode,
+              packet.count <= peer.maximumWriteValueLength(for: .withResponse) else {
+            throw BrushLinkError("The brush parameter request or its expected reply prefix is invalid.")
+        }
+        return try await requestDetail(from: peer, prefix: prefix) {
+            peer.writeValue(packet, for: channel, type: .withResponse)
+        }
+    }
+
+    private func requestDetail(from peripheral: CBPeripheral, prefix: Data?, start: () -> Void) async throws -> Data {
+        let id = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                guard !Task.isCancelled else { continuation.resume(throwing: CancellationError()); return }
+                guard state == .ready, peer === peripheral, peripheral.state == .connected,
+                      files == nil, detailRequest == nil else {
+                    continuation.resume(throwing: BrushLinkError("The brush connection is busy or unavailable."))
+                    return
+                }
+                let request = BrushDetailRequest(id: id, prefix: prefix, continuation: continuation)
+                detailRequest = request
+                request.timeout = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                    guard let self, self.detailRequest?.id == id else { return }
+                    self.finish(.unavailable("The brush did not answer within 5 seconds. Connect again."))
+                }
+                start()
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, self.detailRequest?.id == id else { return }
+                self.finish(.idle, operationError: CancellationError())
+            }
+        }
+    }
+
+    private func completeDetail(_ result: Result<Data, Error>) {
+        guard let request = detailRequest else { return }
+        detailRequest = nil
+        request.timeout?.cancel()
+        request.continuation.resume(with: result)
     }
 
     var fileLinkAvailable: Bool { state == .ready && files?.prepared == true && files?.active == true }
 
     func prepareFileTransfer() async throws {
-        guard state == .ready, let peer, peer.state == .connected, files == nil else {
+        guard state == .ready, let peer, peer.state == .connected, files == nil, detailRequest == nil else {
             throw FileLinkError("Connect to a brush before opening its stored brushings.")
         }
         let transfer = BrushFileTransfer(peer: peer)
         files = transfer
         transfer.onFailure = { [weak self, weak transfer] error in
             guard let self, let transfer, self.files === transfer else { return }
-            self.finish(.unavailable(error.localizedDescription), fileError: error)
+            self.finish(.unavailable(error.localizedDescription), operationError: error)
         }
         do {
             try await transfer.prepare()
@@ -127,13 +199,16 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
         }
     }
 
-    private func finish(_ result: BrushConnectionState, fileError: Error? = nil) {
+    private func finish(_ result: BrushConnectionState, operationError: Error? = nil) {
         let hadSelection = selected != nil
+        let error: Error
         if case let .unavailable(message) = result {
-            files?.end(fileError ?? FileLinkError(message))
+            error = operationError ?? BrushLinkError(message)
         } else {
-            files?.end(fileError ?? CancellationError())
+            error = operationError ?? CancellationError()
         }
+        completeDetail(.failure(error))
+        files?.end(error)
         timeout?.cancel()
         timeout = nil
         let manager = central
@@ -148,6 +223,7 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
         peer = nil
         service = nil
         channel = nil
+        versionsChannel = nil
         selected = nil
         connectedBrush = nil
         state = result
@@ -201,12 +277,14 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
         let localName = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let localName, !localName.isEmpty { advertisedNames[id] = localName }
+        if let bytes = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data,
+           let model = BrushAdvertisement.modelCode(in: bytes) { advertisedModels[id] = model }
         // A scan-response name and the service list can arrive in different discovery callbacks.
         guard index != nil || advertised.contains(Self.deviceService) else { return }
         let previous = index.map { brushes[$0] }
         let name = advertisedNames[id] ?? "Unnamed brush"
         let rssi = RSSI.intValue == 127 ? previous?.rssi ?? 127 : RSSI.intValue
-        let brush = DiscoveredBrush(id: id, name: name, rssi: rssi)
+        let brush = DiscoveredBrush(id: id, name: name, rssi: rssi, modelCode: advertisedModels[id])
         if let index {
             if brush != brushes[index] { brushes[index] = brush }
         } else {
@@ -238,7 +316,7 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
             return
         }
         service = device
-        peripheral.discoverCharacteristics([Self.parameters], for: device)
+        peripheral.discoverCharacteristics([Self.parameters, Self.versionsID], for: device)
     }
 
     fileprivate func foundCharacteristics(_ sender: BrushReceiver, _ peripheral: CBPeripheral,
@@ -252,6 +330,7 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
             return
         }
         channel = parameters
+        versionsChannel = device.characteristics?.first(where: { $0.uuid == Self.versionsID })
         peripheral.setNotifyValue(true, for: parameters)
     }
 
@@ -272,10 +351,25 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     fileprivate func received(_ sender: BrushReceiver, _ peripheral: CBPeripheral,
                               _ characteristic: CBCharacteristic, error: Error?) {
         guard receiver === sender, peer === peripheral, state == .ready else { return }
+        if versionsChannel === characteristic {
+            guard let request = detailRequest, request.prefix == nil else { return }
+            if let error { completeDetail(.failure(error)) }
+            else if let data = characteristic.value { completeDetail(.success(data)) }
+            else { completeDetail(.failure(BrushLinkError("The brush returned no device version bytes."))) }
+            return
+        }
         if channel !== characteristic { files?.received(characteristic, error); return }
         if let error {
-            finish(.unavailable(error.localizedDescription))
+            finish(.unavailable(error.localizedDescription), operationError: error)
         } else if let data = characteristic.value {
+            if let request = detailRequest, let prefix = request.prefix, data.starts(with: prefix) {
+                guard request.reply == nil else {
+                    finish(.unavailable("The brush sent duplicate parameter replies. Connect again."))
+                    return
+                }
+                request.reply = data
+                if request.writeConfirmed { completeDetail(.success(data)) }
+            }
             onPacket?(data)
         }
     }
@@ -290,11 +384,37 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     fileprivate func wrote(_ sender: BrushReceiver, _ peripheral: CBPeripheral,
                            _ characteristic: CBCharacteristic, error: Error?) {
         guard receiver === sender, peer === peripheral else { return }
-        files?.wrote(characteristic, error)
+        if channel !== characteristic { files?.wrote(characteristic, error); return }
+        if let error { finish(.unavailable(error.localizedDescription), operationError: error); return }
+        guard let request = detailRequest, request.prefix != nil, !request.writeConfirmed else {
+            finish(.unavailable("The brush sent an unexpected parameter write confirmation. Connect again."))
+            return
+        }
+        request.writeConfirmed = true
+        if let reply = request.reply { completeDetail(.success(reply)) }
     }
 }
 
-private struct FileLinkError: LocalizedError {
+@MainActor
+private final class BrushDetailRequest {
+    let id: UUID
+    // A versions read has no reply prefix and completes in its own characteristic callback.
+    let prefix: Data?
+    let continuation: CheckedContinuation<Data, Error>
+    var timeout: Task<Void, Never>?
+    var writeConfirmed = false
+    var reply: Data?
+
+    init(id: UUID, prefix: Data?, continuation: CheckedContinuation<Data, Error>) {
+        self.id = id
+        self.prefix = prefix
+        self.continuation = continuation
+    }
+}
+
+private typealias FileLinkError = BrushLinkError
+
+private struct BrushLinkError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
 }

@@ -21,6 +21,8 @@ final class CoachModel {
     private(set) var storedArchiveError: String?
     private(set) var family = FamilyProfiles()
     private(set) var familyError: String?
+    private(set) var brushDetails: BrushDetails?
+    private(set) var detailsMessage: String?
     private(set) var storedMessage: String?
     private(set) var isReadingStored = false
     private(set) var isPractice = false
@@ -39,6 +41,8 @@ final class CoachModel {
     private var motorInterruptedFileRead = false
     private var demoOrigin: TimeInterval = 0
     private var nextDemoChange = 0
+    private enum DetailsOperation { case reading, syncingClock }
+    private var detailsOperation: DetailsOperation?
     // Eight times real speed, with a 1.5-second pause after 40 seconds of simulated motor time.
     private let demoChanges: [(TimeInterval, MotorStatus)] = [
         (40, MotorStatus(sessionActive: true, motorOn: false)),
@@ -67,18 +71,22 @@ final class CoachModel {
             guard let self, self.connection.state == .ready, let brush = self.connection.connectedBrush else { return }
             self.receive(data, from: brush)
         }
-        connection.onDisconnect = { [weak self] in self?.endObservation() }
+        connection.onDisconnect = { [weak self] in
+            self?.endObservation()
+            self?.brushDetails = nil
+            self?.detailsMessage = nil
+        }
     }
 
     func scan() {
-        guard !isReadingStored else { return }
+        guard !isReadingStored, detailsOperation == nil else { return }
         storedMessage = nil
         resetTiming()
         connection.scan()
     }
 
     func connect(_ id: UUID) {
-        guard !isReadingStored else { return }
+        guard !isReadingStored, detailsOperation == nil else { return }
         storedMessage = nil
         resetTiming()
         connection.connect(id)
@@ -120,7 +128,7 @@ final class CoachModel {
     }
 
     func startDemo() {
-        guard !isReadingStored else { return }
+        guard !isReadingStored, detailsOperation == nil else { return }
         resetTiming()
         isPractice = true
         isDemoRunning = true
@@ -159,8 +167,115 @@ final class CoachModel {
     }
 
     var canReadStoredBrushing: Bool {
-        !isReadingStored && connection.state == .ready &&
-            timer.phase != .running && timer.phase != .paused && !isPractice
+        canOperateOnStoppedBrush && detailsOperation == nil
+    }
+
+    private var canOperateOnStoppedBrush: Bool {
+        !isReadingStored && connection.state == .ready && !isPractice &&
+            timer.phase != .running && timer.phase != .paused
+    }
+
+    var canReadBrushDetails: Bool { canOperateOnStoppedBrush && detailsOperation == nil }
+    var isReadingBrushDetails: Bool { detailsOperation == .reading }
+    var isSyncingBrushClock: Bool { detailsOperation == .syncingClock }
+
+    private var normalBrushForParameters: DiscoveredBrush? {
+        guard connection.canWriteParameter, let brush = connection.connectedBrush,
+              brushDetails?.brushID == brush.id, brushDetails?.versions?.mode == .normal else { return nil }
+        return brush
+    }
+
+    var canReadBrushCalibration: Bool {
+        canReadBrushDetails && BrushAdvertisement.supportsCalibration(normalBrushForParameters?.modelCode)
+    }
+
+    var canSyncBrushClock: Bool {
+        canReadBrushDetails && BrushAdvertisement.supportsClockSync(normalBrushForParameters?.modelCode)
+    }
+
+    func readBrushDetails() async {
+        guard canReadBrushDetails, let brush = connection.connectedBrush else { return }
+        detailsOperation = .reading
+        detailsMessage = nil
+        defer { detailsOperation = nil }
+        let previousCalibration = brushDetails?.brushID == brush.id ? brushDetails?.calibration : nil
+        brushDetails = BrushDetails(brushID: brush.id, modelName: BrushAdvertisement.modelName(for: brush.modelCode))
+        do {
+            let versions = try await connection.readDeviceVersions()
+            guard connection.connectedBrush?.id == brush.id else { return }
+            brushDetails?.versions = versions
+            guard versions.mode == .normal else {
+                detailsMessage = "The brush reports bootloader mode."
+                return
+            }
+            brushDetails?.calibration = previousCalibration
+            guard let modelCode = brush.modelCode, BrushBattery.supportsModel(modelCode),
+                  connection.canWriteParameter else {
+                detailsMessage = "Battery information is unavailable for this connection."
+                return
+            }
+            guard canOperateOnStoppedBrush else {
+                detailsMessage = "Refresh details after the brush stops."
+                return
+            }
+            let query = Data([0x22])
+            let reply = try await connection.exchangeParameter(query, expecting: query)
+            guard connection.connectedBrush?.id == brush.id else { return }
+            brushDetails?.battery = try BrushBattery(reply: reply, modelCode: modelCode)
+        } catch {
+            if !Task.isCancelled { detailsMessage = error.localizedDescription }
+        }
+    }
+
+    func readBrushCalibration() async {
+        guard canReadBrushCalibration, let brush = normalBrushForParameters else { return }
+        detailsOperation = .reading
+        detailsMessage = nil
+        defer { detailsOperation = nil }
+        do {
+            let query = Data([0x43])
+            let sensitivity = try await connection.exchangeParameter(query, expecting: query)
+            var vectors: [Data] = []
+            for selector in UInt8(0)...3 {
+                guard connection.connectedBrush?.id == brush.id else { return }
+                guard canOperateOnStoppedBrush else {
+                    detailsMessage = "Read calibration after the brush stops."
+                    return
+                }
+                let request = Data([0x42, selector])
+                let reply = try await connection.exchangeParameter(request, expecting: request)
+                vectors.append(reply)
+            }
+            guard connection.connectedBrush?.id == brush.id else { return }
+            brushDetails?.calibration = try BrushCalibration(sensitivityReply: sensitivity, vectorReplies: vectors)
+        } catch {
+            if !Task.isCancelled { detailsMessage = error.localizedDescription }
+        }
+    }
+
+    func syncBrushClock() async {
+        guard canSyncBrushClock, let brush = normalBrushForParameters else { return }
+        let sentAt = wallTime()
+        let packet: Data
+        do {
+            packet = try BrushClock.packet(for: sentAt)
+        } catch {
+            detailsMessage = error.localizedDescription
+            return
+        }
+        detailsOperation = .syncingClock
+        detailsMessage = nil
+        defer { detailsOperation = nil }
+        do {
+            _ = try await connection.exchangeParameter(packet, expecting: Data([0x33]))
+            guard connection.connectedBrush?.id == brush.id else { return }
+            let displayed = sentAt.formatted(date: .abbreviated, time: .standard)
+            detailsMessage = "The brush acknowledged the clock request for \(displayed)."
+        } catch {
+            if !Task.isCancelled {
+                detailsMessage = "Clock confirmation unavailable. The brush may have accepted the time. \(error.localizedDescription)"
+            }
+        }
     }
 
     func saveStoredBrushing() async {

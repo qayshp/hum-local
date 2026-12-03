@@ -21,6 +21,9 @@
 		A0000000000000000000003C /* FamilyProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001A /* FamilyProfiles.swift */; };
 		A0000000000000000000003D /* FamilyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001B /* FamilyView.swift */; };
 		A0000000000000000000003E /* FamilyProfileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001C /* FamilyProfileStoreTests.swift */; };
+		A0000000000000000000003F /* BrushDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001D /* BrushDetails.swift */; };
+		A0000000000000000000004A /* BrushDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001E /* BrushDetailsView.swift */; };
+		A0000000000000000000004B /* BrushDetailsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001F /* BrushDetailsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +62,9 @@
 		A0000000000000000000001A /* FamilyProfiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfiles.swift; sourceTree = "<group>"; };
 		A0000000000000000000001B /* FamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyView.swift; sourceTree = "<group>"; };
 		A0000000000000000000001C /* FamilyProfileStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileStoreTests.swift; sourceTree = "<group>"; };
+		A0000000000000000000001D /* BrushDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrushDetails.swift; sourceTree = "<group>"; };
+		A0000000000000000000001E /* BrushDetailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrushDetailsView.swift; sourceTree = "<group>"; };
+		A0000000000000000000001F /* BrushDetailsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrushDetailsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -94,6 +100,8 @@
 				A0000000000000000000002C /* StoredBrushingArchive.swift */,
 				A0000000000000000000001A /* FamilyProfiles.swift */,
 				A0000000000000000000001B /* FamilyView.swift */,
+				A0000000000000000000001D /* BrushDetails.swift */,
+				A0000000000000000000001E /* BrushDetailsView.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -106,6 +114,7 @@
 				A0000000000000000000002D /* StoredFileReaderTests.swift */,
 				A0000000000000000000002E /* StoredBrushingArchiveTests.swift */,
 				A0000000000000000000001C /* FamilyProfileStoreTests.swift */,
+				A0000000000000000000001F /* BrushDetailsTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -208,6 +217,8 @@
 				A00000000000000000000039 /* StoredBrushingArchive.swift in Sources */,
 				A0000000000000000000003C /* FamilyProfiles.swift in Sources */,
 				A0000000000000000000003D /* FamilyView.swift in Sources */,
+				A0000000000000000000003F /* BrushDetails.swift in Sources */,
+				A0000000000000000000004A /* BrushDetailsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -220,6 +231,7 @@
 				A0000000000000000000003A /* StoredFileReaderTests.swift in Sources */,
 				A0000000000000000000003B /* StoredBrushingArchiveTests.swift in Sources */,
 				A0000000000000000000003E /* FamilyProfileStoreTests.swift in Sources */,
+				A0000000000000000000004B /* BrushDetailsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

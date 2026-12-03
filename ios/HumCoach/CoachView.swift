@@ -128,7 +128,15 @@ struct CoachView: View {
             VStack(alignment: .leading, spacing: 12) {
                 switch model.connection.state {
                 case .ready:
-                    if let brush = model.connection.connectedBrush { Text(brushLabel(brush)).font(.headline) }
+                    if let brush = model.connection.connectedBrush {
+                        Text(brushLabel(brush)).font(.headline)
+                        NavigationLink {
+                            BrushDetailsView(model: model, brush: brush)
+                        } label: {
+                            Label("Brush details", systemImage: "info.circle")
+                        }
+                        .accessibilityIdentifier("brush-details-link")
+                    }
                     Button("Disconnect", action: model.disconnect).buttonStyle(.bordered)
                 case .connecting:
                     ProgressView("Connecting to the brush…")
