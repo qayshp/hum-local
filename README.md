@@ -33,7 +33,7 @@ To record raw accelerometer, gyroscope and magnetometer counts for that comparis
 python -m hum_local imu BRUSH_ID --hand right --profile blue --seconds 15 --out blue-imu.jsonl
 ```
 
-Add `--with-scales` to query the handle's three sensor sensitivities before starting the stream. The log then includes the factors, handedness, raw counts and sensitivity-scaled axes for later comparisons. Offsets and magnetometer rotation remain separate calibration steps. [Live zone scoring and inputs](docs/live-zones.md)
+Add `--with-scales` to save sensitivity-scaled axes or `--with-calibration` to also read the HE1/HB1 magnetometer matrix and offsets. Both preserve the raw counts. Use `python -m hum_local calibration BRUSH_ID` to read the coefficients without starting the motor or stream. To set one brush's clock for future sessions, use `python -m hum_local sync-clock BRUSH_ID`. It sends the computer's UTC time and reports the brush's acknowledgment. [Clock and sensor calibration](docs/clock-calibration.md) · [Live zone scoring and inputs](docs/live-zones.md)
 
 For an adult calibration trial, the project can learn from observer-labeled Hum recordings and print experimental surface estimates during replay or a live Bluetooth stream. A cross-study test of a model trained on a different brush setup achieved only 0.42% balanced accuracy on exact surfaces. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
 
@@ -50,7 +50,7 @@ python -m hum_local count BRUSH_ID
 
 Retain the first file locally and repeat the peek under a new filename. Compare the count, file hashes, start time and duration with the app. This probes the first pending brushing. A full backlog import needs a verified way to move to the next record after a successful local save.
 
-If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. Which history protocol the family's handles expose is still unverified.
+If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. All three tested hum electric handles exposed the Classic file service on 06.
 
 ## Keep a family timeline
 
@@ -107,6 +107,6 @@ Save the emailed archive outside Git, for example in the checkout's ignored `pri
 
 The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. The counts were stable on a second connection. [Hardware observations and information reads](docs/bluetooth.md)
 
-Android package signatures were verified for all 25 component APKs across three releases. The original ARM64 parser and the independent decoder agreed on timestamp, motion values and active timing in fixed synthetic records. The Tk coach completed its accelerated two-minute demo on Windows. A complete sync and live zone comparison against a family brush are pending.
+The Android study covers releases from 1.16.0 through 2.27.0. The feature matrix links each finding to a signed package, including the versions on either side of the pirate game's removal. The independent Classic decoder matched the Android ARM64 parser on timestamps, motion values and active timing in synthetic records. The Tk coach completed its two-minute routine in an accelerated Windows demo. A complete history transfer and live zone comparison on a family brush are pending. [Archive inventory](docs/android-archive-inventory.md) · [Feature matrix](docs/android-feature-matrix.md) · [Go! Pirate and its downloaded assets](docs/android-games.md) · [Device communication catalogue](docs/device-communication.md)
 
 Run `python -m unittest discover -s tests -v` in the checkout after installing the package. Keep family exports, radio identifiers, app binaries and real captures outside Git. The tests use invented data.

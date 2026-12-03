@@ -1,0 +1,4502 @@
+{
+  "package": "com.colgate.hum",
+  "checked": "2026-12-02",
+  "signer_sha256": "2c94993d1e6d34efdc90fcfee6b45b7530d1023b15388385682fdd7d7cab0019",
+  "archives": [
+    {
+      "version": "1.16.0",
+      "version_code": 5738,
+      "file": "1.16.0.xapk",
+      "format": "XAPK",
+      "bytes": 93531228,
+      "sha256": "111b7a9f5b17743c5054162f593726d7899586993dad48e5e4cb79a749583574",
+      "catalog_id": "10626d8158a6f328c8dbe792019348e5",
+      "catalog_sha1": "c30066ddab46801f8d9fa1c9011c09c9dba3593f",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "a21d6fa407981c9c05ea07aafba2cdc8a2ed97546c14b1e6dc2ef84c6daccc5d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "c9a34caf29e4c5fcaaf68fa7294bc7bdf3a06aa2a53ef16bd698c995eee1021a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "670809acad52b568c46bfbff1053a4815aeed73f0d2e155572a3108951fd64ed",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "3cd89eadfe90c43099b3f045faa3509adb1074edb227ebd8008919d7ab502813",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "17cc54f920df6deca271028ab8f1d9bddc1363db4f0b69d13e123797a9d2654e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "26f49647d8c2aea0dc7b1b5f4489dab8724be1196eec4f70c067115473e2aa32",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "e28e340fcb83b129c238ca2c5b291541aa76bccaf9ad2681b326238c30d44b02",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "68e95e439d4d64f8616d16f965bd1fe9a4bd30746ecc35acd5795f9d2737dd34",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "2e726f2f4dc8382d490e0ef7ee3fec71f3544c09bb3b52c29eec09c39ed49401",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "9c6c7b8e75f8c7fd44c4aef0ceb3d64ad76a2c8a935ad2b08826da1ceb80a62b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "ec83037f0b8b3b1be85652a4f0823f534b038a722fa1837d362c92cdd1b5e7dd",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "ad80922275658587d82317f2a940a5cee0c5a80ea4e8620c828c8a3403e72d0b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "55264cb2ca18cbd0052441c36706da2a39c60a4ddd67a9ef8f8cb5e00e989c80",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "f92315a4d54507fd4125bd4bfba42b4ea57cbaca04e343328ba1979030020259",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "6b03b4c7b3d229b8f7e13ac8f5600c05cfc71a17ddba9e0923741445dd4928e5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "801f8c0ca4c6c6c2b135582ef50eff452ce67d02b55566cf96f86d063b73adcb",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "771b8fe8c1e6e61e50e41f8b66cd973a1dad8098b9ee447f5dbc66c085b27741",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "dedc6f0eb6a1d340a93cc4135f0454ac326cbd28a31d167b2e115ec92216550e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "50baec81bd1e571f2ed3912a5af7267ad9f26bef42dad12baf1845a1ca6bd6e1",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "e98d4ee6ff7c989f07e96e02dad2a509db15f03ae8fe30ca6f5eef05166ee1d7",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "1.16.1",
+      "version_code": 5744,
+      "file": "1.16.1.xapk",
+      "format": "XAPK",
+      "bytes": 93535324,
+      "sha256": "a887ad5ffaef126935d688fe077af9133145c919e72b1c61e19160777094ee11",
+      "catalog_id": "8261c926efaeaa87a8aaad900e7a1665",
+      "catalog_sha1": "57df51617413b814ea22ad1ae0e94d4cddb15c27",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "f0959dfb879884271a8f8fef2b6a9a3cdf184e879ad83b0504dfeff9b2efe9da",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "120195f880b6a926c42669d55ec7659da690603732ba7598935b972d1df51704",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "a60f48f5464e1ac85068dd0aa5d32da5a730a3573cbccb8f1c6dbb87f60f6d82",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "ce5343dcfad16bc8edb2256a92ff7015746e93e2a3a9b88e46ed463d3b681d65",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "a4101c0cb3983e8f3361c9e1154eb859776d870757dd8e682cc26bab0bb19e78",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "0375752247c6c472420bdd90d39fb4d1246a9eca8bf496c07f80258509f06500",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "c901cc4b021b906bc6a8352b3761b2b48e93c38f538d59544e2e8e95fc3e80cf",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "1be3399a3c16359d49599b8c3c0aa4167667c1dd8673a435740cf8cf41a591b2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "6abec1db37cac7257978e6f5515845ea5c4d8a5a4b7f9f8eeb02bfe65c16f54a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "f72841af6a51f321998256b8098a11bfabade64088b52574e61ce5b1039c092c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "e6171bf4c056e41f0126e53035bf459da80101504be727ae683eaef524d33d5c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "c2d592f1d4696eb7e88715369d65ee5b36c86fdbf5147079604456350933be09",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "f2cda31ddc83ec2c24544d90411b48f14228bc4d54dae9a47fe0b058bd1a51d8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "a1bff14bd322bd2dae2f0a45b64e6387747cc89541176cc14ed8551849a2f96c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "4de89f6a42eb6703d408063d261afaed305a8a74c9bbc2fce4bb196ffdd2488c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "01e5ab23ccdd6c8382990e0409d5046392ee1fb851adc8783f17282231143a61",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "0e3fc175606cedfe2b3fa259dcaf7b5e244f683954aaf54681e181d207b9a77e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "720b777b3296ad5bfbdbbec56ef10afa98a1a4c00662d3aebb7bd8a551020633",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "2920f22895072d9397091da05febd023fd2503c080d82ce6dd21904059ced224",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "06e167588d02da53f89cab2e6e6b3378dc4b9d72d47e88caa709b31ce5e92c00",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "1.16.2",
+      "version_code": 5746,
+      "file": "1.16.2.xapk",
+      "format": "XAPK",
+      "bytes": 93535324,
+      "sha256": "8dde254988a45d1677d7cc97501e339db789b808d7d90317497cc74c39d3b9db",
+      "catalog_id": "83c37cd10954ace36c6d2ff4096462c3",
+      "catalog_sha1": "271092e6e2e6e0d3dc35d631e02f4e6ea1b5c88b",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "72f2e740c3a11596d5d9f9f6fedcc8714d8ca17d71791b72067bcc624be9a728",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "00d361ff0f41e1f7c43d5d1c3161807ebc08ebf964c3db1c5e75068e86486a8f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "18903d7eda9fdc0c42aa0d456ffa602af8741b12e8861cac554979193ab9030e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "604763480ca2b585800bbbc28eead6bd5315eac9b8b8afb8c281af8ddf31a63d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "293cf980cecdadcc6c3ed37746333dcdc642290ed2a57dc0b7751ed06144b431",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "dd2df3c356ae7a3a22cde0caaf9374622e6df8d6ad1f2622a42f8a9aa219fc74",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "ac24e16ee53671ae31149a038c778e8cf73ceaeda7b71b6d4dfe0d2a574fe6c2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "b32c766de255e99296a2d7f8ea6d18f09bc460844a10785da114eff04e480b44",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "60644389c7acbae3bf8187a854b5ef4881190db1a140ce67c44de1f7694aedce",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "e9d2e36f3e55731b81cf6a2ac4fc6dfb4fc3b4b31ab663085c7a3b86fa5bce77",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "317bcb22ae4a5d39c2ced3839d13153b51cbb6190e5e47e8a5c826db13dcb9b9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "a2bd51b0d4093f16fc9132d954d09e60934ebdb9a8becdab0433a242ee86bdd0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "df8533fd5e1ee943068ec5739d92151e14341dd052e8830bd6f39d3761c3fb16",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "f2fb23e741b8830ce66447e44409d502453a091a41db177f947083b5d45ce825",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "d63e18da270d12d6e6fb05e7bb1742752405c84d486b0f8e3de9e3cfcc6d44b0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "0283b1bd5b37c48344c211f8f6939d29654786512e2d2533e975772f4aa65f2b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "5162c65d58c435f9da47037f9085c52c7a52c7acdddc00cc5ef1f49e6c312b87",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "cff9387ce09f8fc277b4634a4ed8aef400c3889b9cf84d61927e4ee8bd1fc35c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "0cdcc0c82637efccbdd2285f35c70ad434540df20565f9618c8379a120c03ec8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "94cbc8f27979789dd6d6c63010bd9e4fbf836a5b8c1f194051a1d6693260f28b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "1.18.0",
+      "version_code": 5926,
+      "file": "1.18.0.xapk",
+      "format": "XAPK",
+      "bytes": 94211690,
+      "sha256": "1576d929004e9bc4165daaa2550b163120f6cec33dd727d9ab16c4009eec47cf",
+      "catalog_id": "cd5b6b381c96d623bba9aa141e7dd080",
+      "catalog_sha1": "9e4496e2fbab214803ee62880c005858213750ee",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "ed0d55d31d871eed0957833adb0be300f31d374aaf193058025b39d21c71ffe9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "a9cc628dc70485795f85f6665bca2af0fd305ddd45adf2042f95366427b8ddc2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "8f0e85224adf101e467d0b06f7862c36082d9efc3615a7874723b9ecb25c4bd2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "325e7f3f7bf891201589d4022c032ffadb37c362f3f84cfd6a2155bd421a612c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "8f5b0d7f8bd1c9cda05f834c2c8fa41bb76872c283ac04f41f103200eced6d8c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "cc2cdef6ffca98677b6a10b675f79f29b80c6261f74a92cbf6a9107c62bfafe8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "e73392f02d1f543febe314e33cba5e7f4ab31351a4208d05e106b74973971290",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "d3bc03ed2342abbf39c9cac37ecf0b841835e19752eb12fb9c45ebd8736951f8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "468e2b07868b5c075cf8345b4474b91809565ba7066fb49892a5b9f8f38104cd",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "3c8d645250518e4188679547c644dac96f6c5a71aa2a3d98e3ac77f19179c51a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "864330ed65ea841d96f31f4fc0cd7c207d12f41168f5ce5a8a8802817cda1eff",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "90ce45f56a66f5ff36e848654875bf47d9e583e1f585fc3f4ec9123b53ea4e0f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "e6c870d609229dcc18cdf55cd750dd6b436e129b354f5b21c7ad2f21f630f023",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "c97a77288e363c170144a31c827d71674120e118ab67e2c8202dfa4125d49cd6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "3d6bb8a34c9e8b269e10172b4c54a0ae0f2862005afee9e3a3b5e13cab8dcdeb",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "bd3236adcb861865cb3b6fdace3be607d02b38df4a718079f6f6c71e3ef248c0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "f397f9db923ed46a0b08e3b5680d0a2aab4a46e3b03b7fe61d1343c77d0c2d99",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "8949ead813ab36ed62eb3068193075c67d4f9f9499df71293d0252ef73f5e49d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "cb7c7146e94f0ba56fa989f52ee2785b052fc1e1db06aeb663073818f44fc0bb",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "66573705590482141a0c6e26994fdde6874e57943c51c18fddef4f1a791c5b69",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "1.18.1",
+      "version_code": 5937,
+      "file": "1.18.1.xapk",
+      "format": "XAPK",
+      "bytes": 94298625,
+      "sha256": "cc83319f86045abc0aceedee014353ded426399978c23e0e6def19f4bcbfb168",
+      "catalog_id": "dfe0265a5351e59edbc00ac317bb8c2b",
+      "catalog_sha1": "6ffc8cf798bfbd1240e8741df78998ee732d33fc",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "3bb7e903107c762ade830f864f94282db636533cf68460b702c1eddf8ffdf1be",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "0f964ef09d2ee33dc49355d742e2a366f56eb0934313fc4528812907e27bf139",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "3ec36384c1280ef026c25e0e99c8e97b42408c067cc54f4fd5002fb1256af3a5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "1e9db1118a0571913ba30cd43e4be7d4d1a1f637e578ca13879046c9f1303dd9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "3defe6efa8b83a26c8687dcfff54374ff4ed60a96e994af5762ced2da487a929",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "63203d0fd671ced43a1c424e98b8f364ba3b6afb6fbf7b02d813a4edb54c0817",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "ceddb47a8247e8526a9249d5c45e151239390e918234ea876769cdc870bebeb0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "2c74521571f5bf90251f7061642fb862ab36fbd3953a1c4bb12b1816df752a59",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "3462542637796acb121b867d56316e5e31bf8396b0b83510494c8016e5ff8b49",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "bd26db49366f08004a8a919289e755d1aaa2d0df69100e7e417346c6dcbfe92b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "7b172b78160056f9e31f7e154c24bcc4abeb496a3652edf7752fd58479d86aa9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "3e09d07c862379c10c7be78f3e60f47764f7bbe6b17ce6d6dd48169884e60ecf",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "c1b93a3972b400477155b491bf4b0af9a4b1054acda5f04eeccba88d86398f2a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "ab256be3086efc10f73f2f9091c5580371d87ec92f18354492022aebfdcb100d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "4c666640243e7d3adb522b177fea18f57c8a186b7c96843d58867dbd20ca08a0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "4bbdad140f7f99435ea4965dce90cb478ffe9657d19b9ba46d3f800a78306e96",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "1be971b26820300a549412edb14fdab00feef665f932ad51a7ec033c9d01ad06",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "88e0914d1798611fde4460163773ac10223bd953bb885645a2f693b7a06e0899",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "280b168240371b31cc8d841b94a788857b76f490f23871716105978e79dd0df0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "82bd8c222a0961ab598d3cb23220d9a6f6e666e33bcfd70270ab98688d1a2afe",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "version_code": 6078,
+      "file": "2.0.0.xapk",
+      "format": "XAPK",
+      "bytes": 92974121,
+      "sha256": "c542aa61e2bb8e4da7c68bcfd28d645640851db3be4856e7ea530e214f085553",
+      "catalog_id": "cb1efdbc567686a673a37f0105c926ea",
+      "catalog_sha1": "b0228b17b68599b6512d59f631e992dc75ecc5cc",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "b3b12f4510fe7c4f038ce5ab4e1c8c0c0678eb139ed136a1d457d40cea355621",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "9b1ab8e9f49258493a57c87fce3425dc686f3ca16bf9a7540c9704998cfef01f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "a507591879c1bd50abd754bf57855bafd67a10e35584c394518ab65f34c1cc78",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "6984e22ab6710ab53d55f9e283b63c4a7071b9ab5425fdc1863d5ca32af92ec4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "9cc85322196ad14859dc31a2e1801bfe3ea1217b182727f646250b0bc5986553",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "1f41c4e79400830173b38dfe08211987a3f59d93a830cffa62cffc7365560ef2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "a7ec7655200483812b0e9634b6212f9eb6e713d03764ca57d86aabaeb3ad0fc9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "b93f1e7f7ccf2cc080702b0c619a6c5293d3b23cb7ab9910554ec70e7638217b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "b5022a5ea3583982f7dbb5f37805bb79bec9513f2b7c89bef3257dff84bf873e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "5b531f77d1304e3aea2678fe729bfd0d17971b8c5e67ab80eae2247d06a2ff28",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "48d3d8dd033e46b966e2df043a6d77af99ae79e1d55d5e2a6e17150474d3b820",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "1b4173992af3a91ab86d8a43a06ca8a9a9db1ee4afd4e375df84ce1936caca30",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "b3ec09a7125db1d04a599ae6d7032653309702e10fd1b5c7cd9e837c32074b28",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "222d1d9d26b6fe9189931d4b0fe2873b1c8243fa50c6063b17f262fdd0e266ab",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "2ddcdfeed4759a4fbf8d2262ded4e88ea92277c211841b1da9168bb7ff73e799",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "5905de4627c8e8afaaf3d3d105ebabab17b6fb472b597814237176c079790cbb",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "146992d9e7fb734c1994bc813fadbe6c7051a3e7679597a23df02729311c8199",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "e2f997c8117e8582530d79ed8f74d10f704e37c2beb3b2dc560c3fc5d8cfea58",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "cc3efc04a1d563420fa9d19e179c8779964a9aa55d574701df18566534575af6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "e4f45310636f4ad3477006d702958be0c4f0a77573cde63ddc135c59cadbaa0d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.1.0",
+      "version_code": 6125,
+      "file": "2.1.0.xapk",
+      "format": "XAPK",
+      "bytes": 93237339,
+      "sha256": "57e60b8d487665d96c28d648421a34ee665554bf14b0b0af9b84770a0aa36405",
+      "catalog_id": "33bc502ad48c95b1bfa2c3eeb21f1496",
+      "catalog_sha1": "13026ab99f7f74398896cce01f7ab319cf5cc019",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "2c1ffb1ee97fd80e646c4d28b04374668e795dfb86b2b498b640348a53129ede",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "58c2f56531c6c51585c9c0fe2cbc0f91a99f79609fc6816eaad64c00aa8a7ec9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "adf69621df10ce406de334782622c93e622732d927934cdea444b9427ad4c0b9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "d4763f763855a38df8abdc532410a80536f7280e86cf07c062e78d151a5107f4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "39f2e1f302cf17fbbc66e504bc1c205b17b750e7b90f8c51cecb781dabb77ec3",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "ef1709a63651a206c96190b967c5d4386f2cab8c2a99928ec8d258f7ac9049d8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "c62631e71b37baa9cb39c1a03e28d4af5bfe6f8d7c7bde445843c4733f8e5f91",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "73f5918a857c47cf5a2f2c34ce03dbab150c8a331b3b0de20ba998eb24dbfb51",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "9bee52021cf73e28972c717d698ba276c78132254f80f54ab9f8d2d229460deb",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "2212d955bacd7c00587aee274b1d02a90d9b3f14610b070762d54f5c5dd03139",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "8e96064930ab256686e2fe642d139dadb2932cc5c37a410be140bea3849aa4cd",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "c95f0bf859dcffbe672d7e300915461a15aca6b99f826acc3483499201cf3bd6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "53b924a82eb9af121503f16f1861c2e480b8e3b4ec981ee294225f0efbf9be5d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "323574353e40a194c18194631783d3b39eb7d7dc9bb857c04840bb1a7e66371b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "396279f86660b02f0ed31b5a7b49744018cecfc20393bd55a1723a7859afddb5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "c59d2b3f9178f89e7364ac3d4584f8b6bcaa4ff7a94d6141ebeb68be9915697b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "4829ad4f07764b17e361de899c393db7dbdb719ff9c354b3a805fd8df15ba12e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "eaffd9d3b31c203566863843966eac220b89397a6f6800d699a7ed6737dc86db",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "4a8f2c43396275f66629c7c8b39d37c303e47a6665145c788652f33713b56e87",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "0fdd5d28e65fce08501bfced5de20a6a3dd603455d40eaf5156560cd30a2e798",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.2.0",
+      "version_code": 6156,
+      "file": "2.2.0.xapk",
+      "format": "XAPK",
+      "bytes": 94579572,
+      "sha256": "3df4499ebbece3e6c19196c632d83832f2b133794b36386beca09e454ebf7342",
+      "catalog_id": "33ad970428fca786530fc20fe5968f9d",
+      "catalog_sha1": "3b9480e95c7d2a72ad583231c90cef2619bc58f4",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "ce2594f8962c7db0160b782bb0d6b4a9c7f83aba47a7fc8a34c09e22adf0ef49",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "466a62c5233650d7b639d3ee582e93521fbfd1ea449c271f0e1b9fb907e73a6a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "7d6f78a80a821312b5c066d6012b49de716212bd5b48683a099725ffa7fd2d44",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "1ab771463209e3a0c47a587ba7b81fd01ad02905867bc91846044c506854b96a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "eb937a7859222d73da618ba1e0a700c4c7fa0edc19df55bd9919a12437031bc6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "458f7755b7d7ca5ab1fefb7c250f7eb5bd1ecf09fed367159c232da56399d70c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "1841c56de72744a4dfedbb6d4fc3d853d315893e44751f5e1a0064459da8530a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "5973eb937d5091cd16b25ef20703cdfbc699b9c389fe903d9f0c94e76c7ef51d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "2c709cd54072d3882c5da8e366bba5edf638125011a357dd3a240b93c3535243",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "4de577d58b18ecbeb21638f1ef55dabd896cecb58e2c6c4fbb5b0c276e52b4c7",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "97841c6e2042082bf2cee58ec4c57f241b78fa08cbbbc7ff023cc4ddddd5edc0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "3d3e741d9f900a61b6968f9c7f96431ad85acac25727a7fd1e766e52958f3ed7",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "6be52e3784d07e3efc80dbba222ea8c6f2147ef853d3511f73709a4b2e3a5e39",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "a9cd5f7cf7d217219fe70cbed263c163d154f304a8bfd2a608a95954e1ea960d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "90175ae7d4813d774150d154a3484c831676b411fa777a815d683ac66242bb75",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "03869af6038f7b5bff5f58d239b5167e55558cd785a3cd40eb9d841f3a1b0b8b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "c4853fd6b9bffcbbc1edf0edc33e56f6f0904844ae0675c5dc06cb107339c176",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "71e8a65cdc204e328e3332b5088fd1b92d624fa1ea59d9dcee153fb510333bc6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "4eba6260342290b216968fa775435877de6c2e738c427345176c9957284b9e55",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "2527a459d5dbffb1fb57ab7d26873f091a3d71803763a38416e5e7d61b4e37af",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.3.0",
+      "version_code": 6199,
+      "file": "2.3.0-8f52ad33.apk",
+      "format": "APK",
+      "bytes": 84030535,
+      "sha256": "e5c41cc0a7b6a436a85f609597db081f670d268fb96bfa7f6b9c3973d7358795",
+      "catalog_id": "583f4d0d1a24c1469e998e4f48ec0ca6",
+      "catalog_sha1": "8f52ad336b10858650b5d1eaf46568db4a0778b2",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "e5c41cc0a7b6a436a85f609597db081f670d268fb96bfa7f6b9c3973d7358795",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.3.0",
+      "version_code": 6199,
+      "file": "2.3.0.xapk",
+      "format": "XAPK",
+      "bytes": 95537241,
+      "sha256": "8a81384c95158ac3f92e2f43a534d2c88036a66797381535555670a7c9c94fe8",
+      "catalog_id": "82cd6041d389c4af0ac81d336d243d25",
+      "catalog_sha1": "fda1419d7890920d19c1803c3f01305dfdc5d9ca",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "17d32d3d79e95847ee36227dfb921b9fde3c0624068a32e6135dbdfd8745c05b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "30376966df89add734a726348cd5bd315a254e15945aafc13b1f44170d032dd9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "9ae05baf3e3e7909d210dfe1ba59ed3e3439a7d3c0b2c4bdbf5f52e7d8c60bec",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "9af1c9b9ba351dedc7b6b354c62fb607b07afe9c12b25c6dcd6ffd6d6c562221",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "a08a070e24173162f083aef18117bd14cf25d2825ee28a890b0c1f156250459f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "0460f9f7ff5864b5a1c0d902fb53800cc7ad1c79aa9cc02398175fd2f412e510",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "018c5822070d09bd326356f5ab9471a6f6d30645197caffe5867eac2041fe1db",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "1733b732328e85be361d1b14ff4896abf9c4d8076ab4f33009cd8cabd9cee655",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "34593ced9cacd5a64710c1ce249e8913d4b463bd39dbef9154a484d3c1c96372",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "b74774d2d6e9f2ef3aa4d0b36643e91c555881eb53021dd0ca52444a2326f253",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "5e286b43615812481909911d4c602583665383b4d9a379a6fb9b6491938963c5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "0857fae9e7db30407cbe1900080748e8336f673077e26620cbf6f0978abdabe9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "09549a32cdf944c8387bee6b0081db3b4cff2e88657a06d67317eb81226d85e3",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "12a2454ce73581cf971308ee6d53d78223063d6d94b9a283ebda08185de8db27",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "f9bcaab6812c02b72f1f277a40007eea13b7937e1ac7cf7cb3be04de16d93137",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "cbdbdac1def29fb648945299a2fe5684abac55c9f42fa0bede52198e32b7f9db",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "5cf8c2a8133c791d46d83894d810b070babd1eec19bd6e919083f73c05310d4c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "163cba0158f7fbbbf3358a3f7dddf898183c8f59842118c8ab877354991f8de6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "74d4952a5c9b4d271d2351ea6ebb9c4216204999c5493b9541af8aac408a2831",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "e837bd0ebf4b5e66e705d347b17c37db41f10e1af4f17f0afe3f7ec9c451bbe1",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.3.1",
+      "version_code": 6209,
+      "file": "2.3.1.xapk",
+      "format": "XAPK",
+      "bytes": 95537241,
+      "sha256": "1916ab9151c1a6ede192eaa34bf10f638974cce55205a491cc534a5a8a370969",
+      "catalog_id": "480e99ccb7d9923cd173da9818913ead",
+      "catalog_sha1": "2189c4756f2b723537fb01e0676f00fc5de38102",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "639b54f69191d27e5b955640dad3a3325978dc0717ab8f064905cca908bca8eb",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "abfadc34e311729f5e1d43dbd7f772a2ac88fc5eb62ad7cc8cf94bdaab6d1331",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "f1ac949fcbeae3f6b3675bf4bd505c749923a4b15e79bd34d995c750cc7435be",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "88b9e9786c91ca5c575156622a5e9a82e6c6c284dbca9343ff6d9b3ba8e87a08",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "c70398146ace220d33c242ce76d22b01b838efa4439f381e3ba2b9e491762128",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "52d3d1a0b3aa7608f0f48a8017e8e98366d924f80fb67f1c38b3a9d41d9d6138",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "5ab64bb07c67c30760865cf02abcda829175294f7e9530257a97f6e1433489ee",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "53632e8afca5232638100e9dc07b999661b296d99453018800ec29df4dbec887",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "3c901b1c6999b17b42bee817503267991684a18e6f599ba3b47fb5ad3e126c64",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "426b925b7f69e67a81255644594ff279cedc8eb84d1f7fc0e0ec8e73eae50031",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "c2fe3b0c5c792839af38a2e82b937f1fe1adbf0825883efe554146ba553a305a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "fd173deedeae2899d82d05b10ba80a5c8c85fab45374849869ba60e40f3211f1",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "a6426b9a7b66b8112df6da2fc07b73ac8d542f7bed5b000f3a84a62cf826cccb",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "f9fbb1cf24f3031b7cf0f7c0a007ce97227cbb2ca4e16ee2e038ed90eef585e8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "52eebc453dede51ae6d53d64c3a5e2233c80a56a810e6da2e6e484b536895de8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "0669cb037643d3317a8d70a504158d2bc4164881b01edf3ad2572020d7b801cf",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "4814b1fad45c375865fdc54e33cdd73a6f26c50b1972fe02962521a8749dac10",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "5d8b2c5ee32e4e6092eda624c420435d45c83b513d0018c1174ae90898957637",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "3fc2e50bade5d325df35d4d4cb5c255a28280aad51a29bcab59d4877c9c171f2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "1887d2f06d3406f80ffd604ee1809d8f989a60c1fc16e8cd6d01dd8b3d8adfc4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0",
+      "version_code": 6291,
+      "file": "2.4.0.xapk",
+      "format": "XAPK",
+      "bytes": 95752267,
+      "sha256": "cfc8c94b23322987ec7d7a6585e7e41f84330827f66c1b74931f05624659729f",
+      "catalog_id": "fb7037de6418c083c13de6f258fbc5e4",
+      "catalog_sha1": "2d74d1c5262dde111858a2948569e9c7c31c0ab5",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "4149905d303c118ed9ee798cc185838f0679d4a344d2e857cd2b3fb60b67ab84",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "9cd2e8e5564d6ff1b96034728fbebcce8f2604f49490c74e4769ae0ea938194f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "cf22ca9e7e6aedb4d8cee17bcf89eeb9fc41426bca4992d569b0c11c9bd39c60",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "4977a7ef954906038835d8db22a88bdb3080e3276087e16181b69bd339c94656",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "63e02e9adca146666aec3eada6f30fec1b9a3f30f3bceffd022eb9a302d8cc49",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "9e7dc475d9eb8416b01ec1e21601574f9625bc8cc03c47e79b4e3310ea095d63",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "b7cee4ac8e8b3267ef15ac81be3ff14e94c84a0c6fdb76754b0f91b59e645f44",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "d63354ab605645ab69d61d0f8cae201be618af41c86a710921bca2af5a099b4e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "2611a5f59a618da73b245a8da9d9a94bbf15584d9fcb3d8079715e2f4ac019f2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "cb916ac699fa2be653a5944e8cdbf9cdfab4b9b9672e6c459ec8bb767dc6c903",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "24d0a464028fdc625c813582e71e07069f193eb685eb81a9e24fdf3527d6639d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "2ba3b6d6a026bd854df3ea08892fd833663300453ddbd3e4df66a713061f0d97",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "10a97ab4e65fb0e3d2d20a71384ee8a1c94ef6dd8e077f129088259a5c76a730",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "bab3b99067c680317037ab449ae15d2fc2cd8f503e06716e272eb6da57a1b3c0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "3c9a2a686da0ad747c037b3f0a12b5614d44c5f8890c2c020f318713bded9a2d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "fc23517842f38131c8a2b4c6f8ee735bbd4e00fdac8641b66308008aada533af",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "19b0a07e1fc4752b2ce5cd2381f2fecf8830b1fa33b552ca4fba7a66ff516923",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "6317c2f019a536e23c115bbd15cc9b2f1b1a5994a84feb571d33ec3383068b5c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "145134ad1c9ae907388b139c7c39521217163e8f4b8499fa91208518d24ddb51",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "7f28d3e7b293dae051152fe14002c12563091236fb858f1c55f8fe1ba1080d28",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.5.0",
+      "version_code": 6333,
+      "file": "2.5.0.xapk",
+      "format": "XAPK",
+      "bytes": 95789862,
+      "sha256": "5f1f8c0557ca3237b7c3a1b5c7413e29cba4c497eda29c3f13b33f237bc8ca11",
+      "catalog_id": "fd73e8df8918ef06f4c7ded7ce5eb9b7",
+      "catalog_sha1": "f08372a2a2ba5ea1207584d2d14c14d3bd6db5ba",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "d81bdcc3d105f3d120ded34e35f086f861a3654e8842621474a21819a5ed1eb5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "12dd3266b8c0ca98fef08fc755940f61716a813101c6248ab5e84ee8eda8fbb3",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "252ce504847ac03f41ae3a35b0c761af0af454f25c548f3aaf946d281d1e4ca2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "f6c5be2a06f56354f427a66e9dab786ebfb2d1f091301a1ebef746b9eb6081c4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "06d4ce0a096ce84fda451f2c8a6ec8663189f47fce746f29407cca03dc3d3efc",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "67c4ed5a155eb5174854c6306c4566dc9976fa431f5013024fbb904696320834",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "da0c8cee19d9fd75576d79fc2ca668bc68f1a2256b81e36790b6d699f923a213",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "b317d5ef4f4d0557ff193fd360eca93d578f0c4a5d95a069b085c37b949ef84d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "ea83aaf0422b0fae1fc6cb768e4d60dde92ee58aaa7b7102c17c6256cda52e51",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "039673e1e3f5255b4cbdeba79eaea70592f17ba18de448db7f774c67b4d5a4ca",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "ee97edd473e64029cf01805a13574e02bb54d0a1cbebd326b60da1cee02b7f99",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "8ffb897124399952b9b74a23233d4fbab982002037a17080ddd6c48797bd4b08",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxxhdpi.apk",
+          "sha256": "9011c847a574f3db767e325f42fda5e2ea8dbaf8f45c266392d4135904d5e488",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "ace133229ba9a75b880307a356843ee09dac26e72990d2e680385e9c442cbb3b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "93b64ed32d668cc91a55bb62a0bb680c4ccad1190775303e637b4576f4e9006c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "618e0ac89081e998c2ab94304c0fa25b2662e965b4d9ed216fc0fe43202330c7",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "d18334b889678cfa8a00d32c69baa1a417bec18a427eb7dcbf31259400336bc7",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "88497ec15f4dcc358f584fe0cfebef0fcb0ba0e0d32037cec0113842ea4f2211",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "f4572179f3afe511b9e00766cc0e3ce4792c2124a6b91a161ca14c6eac5d0a99",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "7007fceabcaf1890503c4fd06b1cb35a132fc6c6a6204f465706b6cc35b9583d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.6.0",
+      "version_code": 6430,
+      "file": "2.6.0.apk",
+      "format": "APK",
+      "bytes": 108436033,
+      "sha256": "dd36ca9c59222c1c2e154d1ce39424449b25fc7a8f5fd11cd9bc5fae36ce1fcd",
+      "catalog_id": "55a24e05ac4210ce6049eba3cefc250f",
+      "catalog_sha1": "3adf5eb6d047bbfbb83e53aca3057a11003468ed",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "dd36ca9c59222c1c2e154d1ce39424449b25fc7a8f5fd11cd9bc5fae36ce1fcd",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.7.0",
+      "version_code": 6473,
+      "file": "2.7.0.apk",
+      "format": "APK",
+      "bytes": 108998991,
+      "sha256": "6f879cdd61415c5b959a0feb42de0293d71f72be332745349437ec10ac4451ef",
+      "catalog_id": "6f2a866408ea48424d90c519bca9ddb7",
+      "catalog_sha1": "ec28e086932444c9ddc5fed3d2e4cc0655e198c9",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "6f879cdd61415c5b959a0feb42de0293d71f72be332745349437ec10ac4451ef",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.8.0",
+      "version_code": 6511,
+      "file": "2.8.0.apk",
+      "format": "APK",
+      "bytes": 109019761,
+      "sha256": "b45a5ce70ddfdc5c590907e3b0bf86030ac5720e49026473fee0b5989bd499e1",
+      "catalog_id": "f75f319a81e2a21587e2eceadf5559fc",
+      "catalog_sha1": "2c158fc3a781dd4830b3db7d02f80b1aa3a624df",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "b45a5ce70ddfdc5c590907e3b0bf86030ac5720e49026473fee0b5989bd499e1",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.9.0",
+      "version_code": 6564,
+      "file": "2.9.0.apk",
+      "format": "APK",
+      "bytes": 112214531,
+      "sha256": "512679ffdde9a8a069100e2ed34dc4266ef72ad6b5edb7e3ddb848c25fa23e52",
+      "catalog_id": "3c7d56ac7d3b5c709c51c65026ab4d7a",
+      "catalog_sha1": "7989cc1da4b911104d4f975c55e8e0ce44758c88",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "512679ffdde9a8a069100e2ed34dc4266ef72ad6b5edb7e3ddb848c25fa23e52",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.10.0",
+      "version_code": 6606,
+      "file": "2.10.0.apk",
+      "format": "APK",
+      "bytes": 113002680,
+      "sha256": "ba08c3f49eed2f2cee02de0c1950a8c7a4032d1d9f55f64a1c2c1562238a20a1",
+      "catalog_id": "18758ac448083b8badf60fb4e5eb9f53",
+      "catalog_sha1": "f53189e0030af866ee533fdad4545f83c245e01b",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "ba08c3f49eed2f2cee02de0c1950a8c7a4032d1d9f55f64a1c2c1562238a20a1",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.11.0",
+      "version_code": 6654,
+      "file": "2.11.0-c9973311.xapk",
+      "format": "XAPK",
+      "bytes": 104041144,
+      "sha256": "1178f2848c529e2fc1304fd1b70a124c37e8f2e2bb0e22455e39791e8773e2e8",
+      "catalog_id": "f7b4d88750320ff1495f21d1ae051072",
+      "catalog_sha1": "c997331121ba0443e6070f8356ff10a3e43157bb",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "a39a61fce76796285d600e1361e5f47e740307bc0af0d3c04e8f6b6b1cfaa52b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "f86454807ba8e335e9262a968394db251be321fdc06c0d3287771b675f3e2635",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "0d6e12b908e8ddcb0cac12ff73bfc1e7510293075956bf99d6d8aee5f75e7e58",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.armeabi_v7a.apk",
+          "sha256": "804807ba47aa5777466c35a46f95ea9f34e81c1fc46b671225069031be63b204",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "6aa8c6249f552b901efba60a4c8591467fc276999a91c8286761692f579cd794",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "7b7b9d1466613208811cff383f79b61c5d0ca93c80b4ccf973f7aad560bd9943",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "bde7a6676c7b68facdfb51729af2d0dca168174cb36ad91e0cd843c9fb19074f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "8bf062b8dd3d7137986f5dd9718373d62f5f43421e4ebecb083dff6d5a14de2f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "11cd5b33915b7e48071353198b6c1a5478458a7ba7361bd7f95e545df82e25b5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "3b4316fbcb7835de68ea6755b6085e0a62e4d2a2e5bf1328b3113692fcf3694e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "dc41b59982e6ece0bc743c054bf5c15f8ddc76a9df0edfb6a953feb1e988f76f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hdpi.apk",
+          "sha256": "39decbffc8777d17057ab5a5124317bc0c76d1b380446591365c031be91ca142",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "dd15d812b23d8696d82bab12851d1e98ad211e9b61a0eb7ae7760e54a5d7ee3d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "5b7af900747fe2f3db15860659b4ddc2af5d459e1fa2bac81a8105ed1e38b466",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "6fdff11c3f09f68a1cbd427374bfd21a8d2ac1d89b924e7367cae00cbf293b82",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "b563fa48949ef79db16755246a24930c972bc9b91b117fa0f6fa84b01708c468",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "105a11daec19dbb3205cf92d63bd98ddccb8871fb9bac6ad12b4023cb20dd3cc",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "d03da685d310bb18b50139daca3cc2d19d47b76e66ec02a0226ed12aa38f9e8c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "aa8f50772502684e79dcb10909be8d28d311c02bd49dc1ff4f29261697a737c0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "1257cac4bab3459aa62bb420219abe37f85c92d9fb93e3fb4181dfe25c160973",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.11.0",
+      "version_code": 6654,
+      "file": "2.11.0.apk",
+      "format": "APK",
+      "bytes": 113024877,
+      "sha256": "e7c7feb9d8bb9930d3a674af7755fe91ac12cfbef4059631d52e9311512f6bd3",
+      "catalog_id": "664b94746028fdf2666e07f9cdb181dd",
+      "catalog_sha1": "eafcc7c38500e4e91d664308e5f161797fbe14a8",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "e7c7feb9d8bb9930d3a674af7755fe91ac12cfbef4059631d52e9311512f6bd3",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.12.0",
+      "version_code": 6703,
+      "file": "2.12.0.xapk",
+      "format": "XAPK",
+      "bytes": 103385749,
+      "sha256": "75a6dc609ce44e971f570ea813c35d7ba585f903ba0d09b5abc48a6a97c2b835",
+      "catalog_id": "7a891ea9cbbf7360353e6befce43971c",
+      "catalog_sha1": "00ac1251b6849643c1866df876e334ad8a043d27",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "12714a3ceeea96eeaa6d56b28871b202b6964abbb48c4ef863dc91e0fa7ffd59",
+          "schemes": [
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "79551afe90537c1279a3e4b612e579d450e65ad527723ac4fe919d3c46956a9c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "aca31cfd141b84f0d8d972ce2452aa60370d9fe42904e69107f89e3336607d8d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "003435614a8c2caed06665f6d744f5de6b6915c9cfe385829fd78a22acfa23b0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "2839f77c0877c926eb6d7bc7e24ca128f6b065cf4c5c4e88b886f7035d0d2ccd",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "f5c83638999972ee17304454459cc1f57fbfe78d0d619bab8d99d0a0ffa1dc9f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "781c07f57090911d824a7c0a91efef671bcfd477d12144f57a14b96de7f5c52b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "099501c3d678306738ce55b7ba54d2cd94f31416fb03a23d48bc6247c0aa57d2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "9899d06cdd17b2217bbdbc46cf38fcf902f882c00f91a9284da63cca27747cb8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "b10f469548879fa0d87c94f16b012e6b405a859839ac6a78587e8f8fc2f188e3",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "4840e9292a0f3dc2a21115bb9b2171c61f6b2a1bb4ee4a904809d7e0220e3374",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "02b5fd5a6bc86c2bd8bb9867fd51e9cfa0a12c2c7589886027020b7bed6938a9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hdpi.apk",
+          "sha256": "23147f07bd30e10bc00c7428fcfec0f03515e1104df477e88b7eee6c2808fd19",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "370d9258faffa89fdaab25ce76166aa0c447c3b09d153277d1311d99e64f5222",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "2d32b0d4bc180e487a431b88a25bad5b54d3697e224dec19af39afe5da9dd301",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "ca5392a340dd63c332d65639208387c28bcf9b88aa3a2be2780fce76a06e08b9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "5345b02e34e20db9747363905523ce9fc178e830a2d267a720aa6ce5c244f8aa",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.armeabi_v7a.apk",
+          "sha256": "435a387602ec4e32dcd24ad93da7dedabc839b7c16ffda788ca8d99973810d60",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "f203c1969c86634e1be1b53aa804d65dbfec557a264ef95e7a44150270287393",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "21be22e0ada9249b1232fe28dd8a63abcc4eb03448f59bfb94c8daa0b4f1fc71",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.13.0",
+      "version_code": 6715,
+      "file": "2.13.0-1ca99c1d.apk",
+      "format": "APK",
+      "bytes": 112300113,
+      "sha256": "c3c519d9f3a7dd04164d72e6494a939cba54aeccac4a74f792aab87f6ee8adf4",
+      "catalog_id": "62422acb9216da62644cce5ccbdd4f72",
+      "catalog_sha1": "1ca99c1dca8672ac2094f986d4ae913d51335b5a",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "c3c519d9f3a7dd04164d72e6494a939cba54aeccac4a74f792aab87f6ee8adf4",
+          "schemes": [
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.13.0",
+      "version_code": 6715,
+      "file": "2.13.0.xapk",
+      "format": "XAPK",
+      "bytes": 103402222,
+      "sha256": "c0661b7ec1b0bc6934ebdcedd61540745f877e3b721d44f3d4264cab5cc0f41e",
+      "catalog_id": "9c80ba8efff68c7a1a983de99c94b4d2",
+      "catalog_sha1": "37c566c3fdd1487b7dcd8367bd6424fd6f20cba9",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "cbff33463bc1e5f56a4acd087c291bbcc98efaf24e50dbc229f91a74230de297",
+          "schemes": [
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "9b0fb455e5816bd3bf53ea84a91ffa01375d7a7bc97d39f8de5ca585c4d830f8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "3ab169d1f394966b87da0e05fd46d94f17f5b06e04ecae7eba75e73598eb63d0",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hdpi.apk",
+          "sha256": "019df2fc8e0674c7d4b7de08466fd5172380af57995ddca9ab5a5ec6258f6a4f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "204830af2deaba5fe7fbfaf58be6bdc48fa5fce8d9895c57ac75594525c4a69c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "24f148387f836d8f8d4988754029d08127bfd1837ac02d2c7640c4a6de44f352",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "609477d5461b96e9ad21f09983e2f8ff03186881a0e3d311d6bff9ea3359b71f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "9b61fc0e44478fec161d365a17d29f2126e08ff584d1d19a709f0e48d190dd13",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "ac0ec23c3e58a3997253a9af65d38cede63e4d6339cc63196f9fe5d07b73de9f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.armeabi_v7a.apk",
+          "sha256": "2ee1d35c7ea3ee55eeecf51daacdc7b9c5e86afd0803f09fcadd7bc5882de42f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "2ffa694cda960fad9553f58452a2d4b6bc9c5ca3ba9c3d18e361a8748e1b11b6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "ef87623032debc377cc691b8e7afb22325f9f3a2a367194b6ac3e4298ed7f176",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "27f33d894256ceaf47cc2e729702eb12dfe57cd890191525eb91152dc5624c75",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "ae80130051390a3bb6bb18868d0506f521ca38a069035837ae711460213a8071",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "d8439df1673564990ea870c2effded1c778fd83d461781a434ed44623d87c0df",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "28faeb1065d34205b714a5b25341a118b0940605297be3ff28b60d7754b7c0ea",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "7beee6798a2bf2a23e89658df24d11be1d46a054d55ef7eab69af65873eabd48",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "8686f44750939fd2240ad55e0e20cb673ba205a858dbbe478274af8260636f58",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "cac5eec0316b9779f133db0005bff1a12b0210ebb09c3fcb3bc6cf5da28513dc",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "93fbab5c50c7f9d4340e47d8258f9a20c027655a5cefd26b53f34ae2065c878b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.14.0",
+      "version_code": 6719,
+      "file": "2.14.0-405f9c7a.apk",
+      "format": "APK",
+      "bytes": 112300113,
+      "sha256": "4293cadad532b7f53178b8c4dc975e84fef6b1fcdcba7185a95978195b819766",
+      "catalog_id": "46fc537c0b6c7a08a3e5d629f2869827",
+      "catalog_sha1": "405f9c7a7eabb9d81f34ebec40e5ca3d4f5d5531",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "4293cadad532b7f53178b8c4dc975e84fef6b1fcdcba7185a95978195b819766",
+          "schemes": [
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.14.0",
+      "version_code": 6719,
+      "file": "2.14.0.xapk",
+      "format": "XAPK",
+      "bytes": 103402222,
+      "sha256": "0a788fd72e3022ac1999d1a652500c7be7b58080857b4deb9f891ca6e90a0506",
+      "catalog_id": "1fa90534b408cb7fabe2e45cd08e5fab",
+      "catalog_sha1": "c541fa32418f86781b6ed86b35b739135685fc57",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "f8f14fad58aa4c4c4a95fbc416103d4959d1ee7aa3f480e3f220abec21a19f6e",
+          "schemes": [
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.armeabi_v7a.apk",
+          "sha256": "77e153217e835ace3740bf82c36d10e1e52df587bd5e00dffd47624359b1600b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "fde83cf171e21db1c67d8eafba4cdd0945383d3ec8db2f6b79ef9bb1364a3fc5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "c57e1009ea478bb10e7ffee4310d3fb08ee982ec298251050782c2e65d61cfb9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "b7dd51edc51c03672968bade0fbe4ede2bb4612bdb7ccd831fd95cbe06f04121",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "84a76b053d72c6dc67226d78d9b39772d8c7ef4f4b5a0fbc0e8d015c42d71790",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hdpi.apk",
+          "sha256": "4baab96cab2d9e5fe0542ccc42901a69b438dd1b121f2a7f587448c798c4e928",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "c6c9fa8ac0e8d05da3bc9f3bab08d59d992c8fd4e3db6a4953f6e5453844d4da",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "6eb5f37f3bbbd89a559ea8c06ce83fbdd5570d0741b0ceb5974ae319f6ddcaba",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "e6b18f25c61b56b1ac5da167c22fcd3646229fadb468acc02c0b9c66a2fbf7da",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "fd67c6d6a190b366d1f3e1ca7ad88e05ea48a63129c0a47d53475b60d8dd9c9e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "05e789471ea668e00c1d171e576e3226a038669be6325bba372358957cd506e4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "142fd9d88585b15e94b9f7cc75b7d8d3c77f31fefd3878b46ec88c7f60ac03fe",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "3c92dde2737dbb612ce2745024f804087efcefc666a28009cd67b9127a6d88f8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "2c3ff9b4127523719b4cebb87565e49ef8f61ef578425b10f7418a339c9e359d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "0c46abca36765539e0c9110ee2468ea5ec7d16472de3caba528768bdf57b82b5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "f44dfede1ecef64723b64962d2656eced0facce515c8f78a0b89b46b57c6f398",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "5436862c356760531a46f98b8e8cbd3d7e0602ccd56d808623dcd57caee0230d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "3a0ff100095ce66d5f7b605c1cffc2f5d636afb8fedc9d711a1b96b38372789e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "5535ef015b69ab4ac7f5267121ff5601d71ac3ab4d0d0af5cf05a7ddc23589a8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.15.1",
+      "version_code": 6779,
+      "file": "2.15.1.apk",
+      "format": "APK",
+      "bytes": 112474117,
+      "sha256": "7c07d69e41c10f66f630bfbdc25c1541440f973119f8114ac337bb7af8b70390",
+      "catalog_id": "a526f54eef7f94d1dc6c36f785927c5a",
+      "catalog_sha1": "bd397175d072b3ea9daa3da77deecdd2cebcef1c",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "7c07d69e41c10f66f630bfbdc25c1541440f973119f8114ac337bb7af8b70390",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.16.0",
+      "version_code": 6809,
+      "file": "2.16.0.apk",
+      "format": "APK",
+      "bytes": 113320706,
+      "sha256": "3657e1dbfd7766f4dea85efe674b18576660b76e51bc86e6c8a16abf0e3e79e7",
+      "catalog_id": "f66acfecc739c33e1f091aaf47b4398d",
+      "catalog_sha1": "7d84a5943f75c6500143fdcd989bd2222ed51dd6",
+      "apks": [
+        {
+          "name": "base.apk",
+          "sha256": "3657e1dbfd7766f4dea85efe674b18576660b76e51bc86e6c8a16abf0e3e79e7",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.17.0",
+      "version_code": 6825,
+      "file": "2.17.0-55155d90.xapk",
+      "format": "XAPK",
+      "bytes": 142035991,
+      "sha256": "5f1b4119850c924ccc9988f0164491aba08c6445f80d367a39dcd371bae2e375",
+      "catalog_id": "59e5c6deae523ae3c0837fcfd38738b6",
+      "catalog_sha1": "55155d90beb021b6a5ba8d18fb5aca436bdf85d9",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "402b1702981fc32215f6ab6f3043bc6331bc47c47be1518df7befa922bf6ee7c",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "59e5f436ea4fd5813ffdea6c88f7b18022f9923e38b913f971969de97d14aaa5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "7a45d336650ec317974018f76fa4d9f7f2de645b1ae598f8e48211c075215d0a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "e926400ab9271443c533a68978c1a123c7e092d2e39ff1bfbf7d7cbd2eeeb715",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.17.0",
+      "version_code": 6825,
+      "file": "2.17.0.xapk",
+      "format": "XAPK",
+      "bytes": 127331375,
+      "sha256": "43687db6cfede06325a6d68a08b120f13d8a82afb7d5415b99687d896889d3aa",
+      "catalog_id": "05d466fda368dd61336d5a8e41137a94",
+      "catalog_sha1": "50390343481f9923d4c83314a57a714426f494fc",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "402b1702981fc32215f6ab6f3043bc6331bc47c47be1518df7befa922bf6ee7c",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "59e5f436ea4fd5813ffdea6c88f7b18022f9923e38b913f971969de97d14aaa5",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "7a45d336650ec317974018f76fa4d9f7f2de645b1ae598f8e48211c075215d0a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.armeabi_v7a.apk",
+          "sha256": "d1cdf03bf88855d39bf1de4dc00b8cda4a77422ac337a0995270295cb613836d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.18.0",
+      "version_code": 6829,
+      "file": "2.18.0.xapk",
+      "format": "XAPK",
+      "bytes": 87663369,
+      "sha256": "3346f10e80e11fb94e8183ee6557fb9c608f0644f1708ed6049fac2041ce8782",
+      "catalog_id": "0fd3ce2160bd30987984370b3cb8b2b1",
+      "catalog_sha1": "423fbf10c80412db3d20402080bb736945e7a57f",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "1e885e6865ecd63daa47ed2c786b44047903bfc63212c95f6cbcb3e9e84e3685",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxhdpi.apk",
+          "sha256": "9398782b3b2362aec1af4c99dea68a0b284c4f0fe72d23e495e34b5ff8ea001c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "027b8694c94fa3a73da27227223e723f5a1e3fe613d587579c93b3bbae1d14e3",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "1aa676c58a7b4ad67bfccbdb6b6a9c0e98875b4a9bb830eb254c6e72f295d660",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "85589a357aa91d31daae17668fe8bec6cde79b12ad21d3c93a1719842db82570",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "e54518ca9769b9b00aa16b42453e95e049da0dddea583afacc844a6d9bfc8311",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "15ecb97ddb55cb649434ec6a5fbb5498424296b24177adfcf329f8d804b00581",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "07d07014b4fceb06a372f0dfd27c23614ed9d54e86e117829dc1f5fa04f46f8c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "ed052913890c27d7caf865ecaaa8cfecb34e69a086d56fea863183d2b6fc7c33",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "1d0591673f59cf5e68cf00a87f4669804028d743c32b3e87e5ec58ef6efe02fe",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "c9e4b40202f19978e1fb0b3ac3887c76e9035297a53f287206c8d9c44bbaa91d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "2ba7763a208a4a5848480167c0ce39653b441a78d48019d04ec70ae53e63b364",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "baa1bcd73a3bf25bd25486273dd6a7f890c81e365402bd56a9b4a98c44609f75",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "b68066fd9e2b12dcbf9a17835527e5c3bed0b156487f9c6d1b6642b1e3ff674d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "8447bb81067b6a20d508d9dffe45aecc0cbec552cdd2892789189f2c5bd337de",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "f018147f4f5d7c9d92dbf920e40d63488e943fad44bbd476387faf5611e2a7a2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "50423d2553f5e0a39fa987938312230ff5432103137e6a79a1497b2b3fc514bc",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "bf81c4ea5608c744d0696071021dd7a34493932e82d0d168dccfcee09a94ff1e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "5c261258d1947973b1b215d5914081bd11b1ed98aa46156d4b456ae2262f7ec8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "6ed30d40777a670800dfeb8b9a886aa6c6fa25e6cc8db88c1eb9362f7474d1c1",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.19.0",
+      "version_code": 6930,
+      "file": "2.19.0.xapk",
+      "format": "XAPK",
+      "bytes": 83451111,
+      "sha256": "1536f9849e8a8a8ca8223fbe778ac49f1709abbd5e793b7a14bd058904cf3173",
+      "catalog_id": "0718d82070ed778791460fc59c30b762",
+      "catalog_sha1": "b8a70dc01486d74bd05bca3ade003cfa084b5816",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "6eb83a831a4b598d0dc5d1bac712456750d3b85d025f65ee6a90753cfe43f3bf",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "1ef47720836b69e4f9572c02610478e07f7751f950ccf976c805a3b487850276",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "97ec166fbc55ca5f3f0d34f95d8fab91b62a3ac3a1b7db2280780946bc0ce82b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.armeabi_v7a.apk",
+          "sha256": "89a84d3c238cd8a8c6d6b6ce7491da14177ac119f18970a0db4acc8cc46dd235",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.20.0",
+      "version_code": 6980,
+      "file": "2.20.0.xapk",
+      "format": "XAPK",
+      "bytes": 85129904,
+      "sha256": "aad8952153be38e0310110f4875d72359ae6ab7930e179c353835caa76c4694e",
+      "catalog_id": "e500efb7656b24e0a9d537e5156eb82a",
+      "catalog_sha1": "6107c766667fbc1954d6afde56f8cb2d4a6220a8",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "9143370c027fb19f7a0f66ce729d487074102851210f032415b7fb869ec26367",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "b1952eb3ba603ff74a9a68e7dfc77aa1397e949b4b5879319b7f9c84b173e0b9",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "f6d879d88e43ec17cc557434e01702176daa9cc648b4d1c3cd9bec8575099c51",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "a6528f3fa41b2f035ec1a98135267ea96bbe1986032e8c50193713d5a9822918",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.21.0",
+      "version_code": 6984,
+      "file": "2.21.0.xapk",
+      "format": "XAPK",
+      "bytes": 54994534,
+      "sha256": "9596f3f640448915782c30a8637563b507e62b254c5ac8414c6ac384b4eb5889",
+      "catalog_id": "5429bcb00a8267e99e523bd89e30423b",
+      "catalog_sha1": "2819b82a6689702d6963284107f15e7ee3dc4877",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "8d2b78c2119ae2842d32cbcc8fe5eb5c46832f4c8d042f5ad968a38a0861667f",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.vi.apk",
+          "sha256": "dd57a01f08804f2646a48972e50466ebe8c5a0550c5d2f88675705981dc6cd8c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxhdpi.apk",
+          "sha256": "3d7198553ef20bfa10f347506132206e0dc0dd2de3ea54de669643a9144b83d3",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ja.apk",
+          "sha256": "75c4bf3a1f262469750fde722f6c8874ef9f6bc66d5b3f13ae1c0022ce3a34c8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.de.apk",
+          "sha256": "2fb14294d07d6db5c9b26ac54afb19fd68c69c9d262ca9e5b7d8fdda2de1b625",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.es.apk",
+          "sha256": "eb22efa1796a919d5ad78f19d20f06d7a9f56d7a590fe73aba165903bcdd35d6",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.pt.apk",
+          "sha256": "a893626923ea21e65a10df8c3f8ffad6ce96adc607d861c695cec4557012fe3c",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.th.apk",
+          "sha256": "9d4afda356585072772c802b7267ed9c5adeaf0e153e076fb66ce5f25702854b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ar.apk",
+          "sha256": "8c78b26afdaac9880ecc548430a28acd39664190e0ac0d9789743eec6ecffaee",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.tr.apk",
+          "sha256": "acea5088271aaecbf71a5ea4a676b50fc5d41ef39f705e734c8cb52a9cb53912",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.my.apk",
+          "sha256": "ad9249903dc1529b1f55b2bd94a0711ebec364da24cb68239cffc6b310233280",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.in.apk",
+          "sha256": "6190d1272ba01aa002cb1667d5805a1136bb2bcd9c8054fa6360db9e3ba8eac7",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.fr.apk",
+          "sha256": "db42beec33f1bcfbcd8c73b35a5649b9bc11a9579dedd93befb27a374a1edb7f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.hi.apk",
+          "sha256": "4f87da33095682319a06adc9e86a7f075af9162d8043e715cf1912643cca06c4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.zh.apk",
+          "sha256": "ee4c580e2564d79e4624e50fa5668d687b082ffe1eb0ca55aab2801bdb8a40f7",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ko.apk",
+          "sha256": "58c1fc1f21117f5dc15a2c40d74483ddad51c6ef68ec7c9b032d45e88e1fe4c4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.it.apk",
+          "sha256": "0bcd18f7e005ad162614280ddb709d097628dd918e91cec5a4617e817de5d6ce",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.ru.apk",
+          "sha256": "7d48a17f80e2914214a0ac42b2b8ed425c9095e9a8fe39ba1382cce8c4d01e20",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "f2cb7bcc1b35c375f6f725d1ed07893a477e1a6cbb60ad581f20e401879d6d90",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "8b803b91fc38c26816eef0f76b7db3341c5f42af282b66deefba79af83fb55d8",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.22.0",
+      "version_code": 6988,
+      "file": "2.22.0.xapk",
+      "format": "XAPK",
+      "bytes": 68861927,
+      "sha256": "520ccdeca59ed4dd9eb5c3e80c50ebf3ba2a3139f028eed17cfd6a0153b72b17",
+      "catalog_id": "7824ed5831b53776c2523a16df0fcbfd",
+      "catalog_sha1": "41016262a44e281103e507dc35c5c5479a3b907c",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "5188ce5ed7f43212d03a73eb6f699e1b72a6a0a0edd8cf56deccd0cd349cc1c6",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "039c90d7e4258d719b961d6cededf0e42c49ccbe8b41a08b3dcd3de03c6c8732",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "d8f5d8a2fcd00d8b97069e717849ffc70f4f070022f20296e1299b45b6d695f4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.armeabi_v7a.apk",
+          "sha256": "28d8d02d2418853abafd20a7f6a94a467be4dc998191c30179cdaf3b12460c5e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.23.0",
+      "version_code": 6990,
+      "file": "2.23.0.xapk",
+      "format": "XAPK",
+      "bytes": 52843033,
+      "sha256": "44a8d1fc7b87d02e88ce7b049c4abc4a7c9e858526cb47c53e5dab378693308a",
+      "catalog_id": "03a097b80c7d894894ae690fd0afabf5",
+      "catalog_sha1": "e6f25dbc6119ab1ef81361b01239d60ac82f74bd",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "f96402fa8968523c5a7b99209a9edf88c282dd788e9c64c79acef35d30560bed",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "134d7df708402bf16d5c997b285bb967512d50bbd288977d81105443ff176a8f",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "ecb9b51ffa9810c12f89a683978f24f2cd87c92f8b11c53a9650251918a9faad",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.xxhdpi.apk",
+          "sha256": "85b1b14c7f7d6925f73731d1bc7d4d4ff1c82c62d7b35fe3f0be391ca67d72a2",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.24.1",
+      "version_code": 6995,
+      "file": "2.24.1.xapk",
+      "format": "XAPK",
+      "bytes": 68976601,
+      "sha256": "9c896d5da68992c17894164fdfb6e915a17005b5876492c30fa465964dc98f44",
+      "catalog_id": "b081b100572b78e04c37fe897ada1888",
+      "catalog_sha1": "aaf5806d3bd65798fb2a6f74cfd8070653877920",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "40393eadf535483771fbb757ff069d801ea438f7ecf3b16456c23e38aaec42d0",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "a0db84726239d611ea8190eba6e9502a00ae01ad60ac84992c59bd56328557de",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "d4db3fd704d4a79d9fa17eeb39dcacec9766fffe8dace5c61c817340d8084e0b",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "95e7375ee5acf869cd1dfe01b96e5eb7e3e1f5b5b0b8bd093c0b7d5eaadc4f51",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.25.0",
+      "version_code": 6997,
+      "file": "2.25.0.xapk",
+      "format": "XAPK",
+      "bytes": 68976601,
+      "sha256": "345b5f1c004cd02ac788756eef416a831b2282e599732b3b6b59c39802f8a3e1",
+      "catalog_id": "747b3a4143c968f9f8967826feb8928b",
+      "catalog_sha1": "1bbf7dad825379c85a2fef96b73ec94b5464d81e",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "ef499853dc4bfa8cb69f447e3bdd9a130c8941d3ef66bda8a905a4a4720924f9",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "3ba9c19f269fc040933cfed16b6cf9b23e28fb783b43f178d617149bfd4f9933",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "3b0f934f857cd6be3e3f7e760a6b85a2bca7ac192bec80091b2b6ebb87eebef1",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "fddf7f0fd2711737bd7707e0bf7d2ddf7390e65a8dd85428f898cf4d8d988d1e",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    },
+    {
+      "version": "2.27.0",
+      "version_code": 7002,
+      "file": "2.27.0.xapk",
+      "format": "XAPK",
+      "bytes": 69005273,
+      "sha256": "0c8c8524a814031d48f1f75770d77c30ed79854cb03372f90ad7d1ae07f9bd45",
+      "catalog_id": "1e8d0d8f4c1cc9095e2c3d1867342430",
+      "catalog_sha1": "7689f060b4478ad370bc2d6340152b65ff5933df",
+      "apks": [
+        {
+          "name": "com.colgate.hum.apk",
+          "sha256": "f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a",
+          "schemes": [
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.arm64_v8a.apk",
+          "sha256": "cc61dfe06cc797f1fc399f5b15a5d15fe6305ee99be03d35de0dd637ff3fcd6d",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.en.apk",
+          "sha256": "39f0282c79069d3eb2b9c427b35647bb86874a08476a2f989a69285004f1861a",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        },
+        {
+          "name": "config.mdpi.apk",
+          "sha256": "556f3f0c6b8910bd0e81a544045fdcb4e8100bb953f89ac7d6c070fe3b1737f4",
+          "schemes": [
+            "v1",
+            "v2",
+            "v3"
+          ],
+          "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d"
+        }
+      ]
+    }
+  ]
+}

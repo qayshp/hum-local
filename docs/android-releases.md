@@ -1,6 +1,6 @@
 # Android release evidence
 
-On December 2, 2026 we downloaded three releases of Colgate Connect, package `com.colgate.hum`, and examined them offline. APKPure served the archives. Android SDK Build Tools 35.0.0 verified the signed manifests and every APK, including all configuration splits. The whole 2.11.0 file also matches the SHA-256 published by a second archive. [Independent file and certificate fingerprints](https://www.apkmirror.com/apk/colgate-palmolive-company/hum-by-colgate/hum-by-colgate-2-11-0-release/colgate-connect-2-11-0-android-apk-download/)
+The initial detailed traces used the three releases below. The December 2, 2026 archive subsequently grew to 33 releases of Colgate Connect, package `com.colgate.hum`. Android SDK Build Tools 35.0.0 verified every APK, including the configuration splits. The whole 2.11.0 file also matches the SHA-256 published by a second archive. [Complete release inventory](android-archive-inventory.md) · [Feature matrix](android-feature-matrix.md) · [Independent 2.11.0 file and certificate fingerprints](https://www.apkmirror.com/apk/colgate-palmolive-company/hum-by-colgate/hum-by-colgate-2-11-0-release/colgate-connect-2-11-0-android-apk-download/)
 
 | Release | Version code | Container and size in bytes | SHA-256 of download | Pinned source |
 | --- | ---: | --- | --- | --- |
