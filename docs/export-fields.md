@@ -6,7 +6,26 @@ Android 2.27.0's `a41.a.m` requests the personal export through a Retrofit endpo
 
 Separate Android storage and sync code does have a verified format. The Room brushing table stores `processed_data` as text. Gson maps `coverage`, `duration`, `datetime`, and `processed_data` in `com.kolibree.sdkws.data.model.c`. The sync model `k41.a` represents its `processed_data` field as a Gson JSON element. This identifies a possible input when someone already has these fields and provides no guarantee about the personal export.
 
-Android 2.11.0, 2.13.0 and 2.27.0 all name the Room database `com.kolibree.sdkws.db` and declare the same current `brushing` table. The relevant fields include `uuid`, `profile_id`, `timestamp`, `timestampZoneOffset`, `duration`, `goal_duration`, and nullable `processed_data`. Handle identifiers also reside in this table. The anchors in each build's `classes4.dex` are `com.kolibree.sdkws.room.ApiRoomDatabase$a.<init>` and `ApiRoomDatabase_Impl$a.a`. If an owner already has a readable copy of this database, the local surface reader can use a nonempty version-1 16-zone value from it. Handle attribution and full-history import would still need verification on a real archive. This finding covers the Android cache format. The emailed export and the iPhone app's storage format are separate sources.
+Android 2.11.0, 2.13.0 and 2.27.0 all name the Room database `com.kolibree.sdkws.db` and declare the same current `brushing` table. The relevant fields include `uuid`, `profile_id`, `timestamp`, `timestampZoneOffset`, `duration`, `goal_duration`, and nullable `processed_data`. Handle identifiers also reside in this table. The anchors in each build's `classes4.dex` are `com.kolibree.sdkws.room.ApiRoomDatabase$a.<init>` and `ApiRoomDatabase_Impl$a.a`. The repository has a synthetic sample produced by the Android session serializer, but no sample of the emailed export or any owner's real Room database. [Synthetic processed brushing](../tests/fixtures/native-processed-v1.json)
+
+## Recover rows from a saved Android database
+
+Use this path if you already have a consistent copy of the Android app database. Keep its original name and put any matching `com.kolibree.sdkws.db-wal` or `com.kolibree.sdkws.db-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps its local profile ID, device fields, deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)
+
+```sh
+python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl
+```
+
+Open the JSON Lines file in a text editor. Each line is one row, ordered by local `id`. To examine the surfaces from a particular row, substitute its actual ID for `42` below. A row with null or unrecognized `processed_data` still preserves its recorded time and duration. Surface details can only be decoded for supported payloads. A stored `profile_id` identifies an app profile, and a nullable `serial`, `mac` or `model` describes the handle when the app recorded it. Matching a profile to a family member requires your own records.
+
+```sh
+python -m hum_local.android_room private/com.kolibree.sdkws.db private/session-42.json --row 42
+python -m hum_local.surfaces private/session-42.json
+```
+
+The 2.27.0 row stores `timestamp` as Unix seconds and `duration` as seconds. It stores the original zone offset separately in `timestampZoneOffset`. The Room insert adapter `l41.b$h.o` binds those three values to columns 4, 3 and 5, respectively. Entity `m41.a` builds the timestamp from the offset date-time and passes the duration to `Duration.ofSeconds`. The extractor keeps the original values. The focused tests use a synthetic table matching the signed schema and include a committed session present only in its write-ahead log. The number of recovered rows measures what is in this database copy. Account-wide completeness remains unverified. [Recovery tests](../tests/test_android_room.py)
+
+## Interpreting surface times
 
 The native `ProcessedBrushing::toJSON()` at 0x49722c in the 2.27.0 ARM64 KML library serializes its 16-zone form via 0x49f58c. It writes numeric version 1, capabilities, and the map entries as top-level zone identifiers. The exact zone string table starts at 0x5f1cf8. Its per-zone writer (0x49e94c) opens a `passes` array even if the zone has no passes. Each pass contains integer `pass_datetime` and `effective_time` values. Both divide a chrono millisecond field by 100 before writing the integer. The native zone writer emits the literal `expected_time` value 50. The serialized time unit is one tenth of a second. A missing zone provides no observation for that zone. A present zone with an empty array explicitly reports no passes.
 

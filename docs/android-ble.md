@@ -28,7 +28,7 @@ All commands below go to service 06 / CC01. The app awaits a characteristic noti
 | `01 01` | Count files of type BRUSHING | Byte 1 status, signed 16-bit little-endian count at offset 2 if successful | `yt0.z.e`, `yt0.z$a` |
 | `02 01` | Select a file of this type | Byte 1 must be zero | `yt0.z.d`, `yt0.z$j` |
 | `03` | Stream selected file | Byte 1 must be zero. File data arrives on CC02. | `yt0.z.w`, `yt0.z$k`, `yt0.z.o` |
-| `04` | Normal app sends this optional step after assembling the file | Byte 1 must be zero | `yt0.z.t`, `yt0.z.n`, `yt0.z$b` |
+| `04` | App requests erasure of the selected file after assembling it | Byte 1 must be zero | `yt0.z.t`, `yt0.z.n`, `yt0.z$b` |
 | `00 01` | Close file session | The app waits for a reply then discards its contents | `yt0.z.c`, `yt0.z.m` |
 
 Subscribe to CC02 before starting the stream and allow data to arrive before the command callback finishes. `yt0.z$e` iterates from index zero to the end of each notification, concatenating every byte. The first six bytes form a generic header with a 32-bit little-endian payload length at offset 2. A maximum of 10,240 payload bytes is enforced by `yt0.r0$c`. The following four bytes after the payload are a little-endian CRC32 over the entire header and payload (`yt0.j0`, `yt0.l0$a`, `ts0.d.a`, `yt0.m0`). These checks allow transport code to detect truncation or corrupt data before storing a record.
@@ -41,7 +41,20 @@ All three archived Android releases select a brushing by file **type**. The requ
 | 2.13.0 | `jl0.g.k` at `0x33f8fc`, `jl0.v0.J/K` | `jl0.v0.x` at `0x341318` |
 | 2.27.0 | `yt0.g.k` at `0x479098`, `yt0.z.u` and `yt0.z$i.c` | `yt0.z.n` at `0x47acb4` |
 
-Treat `04` as potentially consuming. The Android code shows the order of requests. A physical handle determines whether it advances a cursor, marks an item as read, or removes it, and whether selection, streaming, closing, or disconnecting can change the queue even without that command. The local first-file reader omits `04`. Test it on a fresh test brushing, compare the queue size, and repeat the identical selection before claiming repeatable non-consuming retrieval. An unchanged first file can keep earlier entries inaccessible.
+The Android 1.16.0 diagnostic in `be0.b0.o` starts with `fileSession.getAndEraseS…`. Its implementation `be0.v0.c` selects the branch in `be0.v0.G` that issues only `04` after assembling the file. A separate `be0.b0.E` diagnostic identifies file selection. The iPhone framework names its corresponding operation `eraseSelectedFile`. The app intends to erase the selected file. Whether a particular handle removes bytes, advances a cursor or marks the file read is a firmware question. The local first-file reader omits `04`. A repeated read on one disposable brushing can establish whether selection, streaming, closing and disconnecting together leave that queue entry available. [iPhone file-service symbols](ios-bluetooth-history.md)
+
+### Checking whether a read keeps the record
+
+Use a handle whose queue was empty and run one disposable brushing with Colgate Connect closed. Put the resulting files in a local private directory.
+
+```sh
+python -m hum_local.history_probe BRUSH_ID --out-dir private/test-brushing
+python -m hum_local.stored_file private/test-brushing/first.brush
+```
+
+The first connection checks for exactly one pending file and saves the selected bytes after CRC verification. The next connection checks the count and repeats the read into a second file. A third connection checks the final count. The selector also rechecks the count within each transfer session. The probe omits command `04`. It stops after an unexpected count or transfer warning and keeps any verified bytes it has saved.
+
+A `repeatable` report means the count was one at all three checkpoints, and both saved files had matching SHA-256 digests. This validates the combined read, close and reconnect sequence for the tested record and firmware. It gives no evidence about the effect of `04` or whether the firmware can expose the next queued record. The three-connection probe passed with a simulated GATT peripheral. A December 2, 2026 count on the spare HE1 (firmware 2.0.18) returned zero on Windows. The disposable brushing trial is pending.
 
 ## Legacy record service
 

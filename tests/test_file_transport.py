@@ -65,6 +65,13 @@ class FileTransport(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("0201", brush.sends)
         self.assertFalse(brush.handlers)
 
+    async def test_probe_count_guard_runs_inside_transfer_session(self):
+        brush = Brush(example(), count=2)
+        with self.assertRaisesRegex(ValueError, "no file selected"):
+            await first_file(brush, expected_count=1)
+        self.assertEqual(brush.sends, ["0000", "0101", "0001"])
+        self.assertFalse(brush.handlers)
+
     async def test_keep_valid_file_on_teardown_failure(self):
         brush = Brush(example())
         async def stop(channel):

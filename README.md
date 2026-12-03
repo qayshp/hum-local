@@ -14,7 +14,9 @@ python -m hum_local demo
 python -m hum_local scan --seconds 15
 ```
 
-For the children's desktop coach, run `python -m hum_local.coach --demo`. The window replays the two-minute routine in 15 seconds. With a known handle in range, run `python -m hum_local.coach --identifier BRUSH_ID --profile blue --out blue-session.jsonl`. The highlighted area is a timed suggestion. The display pauses when a motor-off notification arrives. This window uses Tk, included in the standard Windows Python installer.
+Open the desktop coach with `python -m hum_local.coach`. Choose a nearby brush, select **Connect**, and wait for **Ready** before starting the brush. The highlighted area changes every 30 seconds of observed motor time. The progress bar shows the two-minute goal, and the timer pauses when a motor-off notification arrives. The window stays connected while open so a child can finish a session or start another one. Select **Disconnect** to switch handles. Use `python -m hum_local.coach --demo` to play the same two-minute routine in 15 seconds. The window uses Tk, included in the standard Windows Python installer.
+
+Run `python -m hum_local.coach --archive captures` to save the observations into one private folder per handle. The chooser assigns a stable folder alias from that computer's Bluetooth identifier. Use these aliases in the optional family roster below. An explicit handle and alias also work with `python -m hum_local.coach --identifier BRUSH_ID --profile blue --archive captures`.
 
 The demo replays synthetic motor notifications through the same coach used with a brush. For a live check, close Colgate Connect, bring **one known handle** within range and wake it. Replace `BRUSH_ID` with its identifier from the scan. Windows and Linux typically return a Bluetooth address. macOS uses a local device UUID.
 
@@ -39,7 +41,7 @@ For an adult calibration trial, the project can learn from observer-labeled Hum 
 
 ## Read stored brushings
 
-`count` uses the file service if present, otherwise it reads the older record-count characteristic. On hum electric and hum battery, the file-service count selects the classic brushing file type. Run an initial history trial with a disposable brushing **after saving the account export**. The first-file reader omits the app's separate command that can advance the queue. The behavior of a particular firmware still needs a before-and-after check.
+`count` uses the file service if present, otherwise it reads the older record-count characteristic. On hum electric and hum battery, the file-service count selects the classic brushing file type. Run an initial history trial with a disposable brushing **after saving the account export**. The first-file reader omits the app's separate erase command. A before-and-after trial can check how a particular firmware treats the earlier selection and read.
 
 ```sh
 python -m hum_local count BRUSH_ID
@@ -48,7 +50,7 @@ python -m hum_local.stored_file first.brush
 python -m hum_local count BRUSH_ID
 ```
 
-Retain the first file locally and repeat the peek under a new filename. Compare the count, file hashes, start time and duration with the app. This probes the first pending brushing. A full backlog import needs a verified way to move to the next record after a successful local save.
+For a repeatability trial, use a handle with exactly one disposable test brushing and run `python -m hum_local.history_probe BRUSH_ID --out-dir private/test-brushing`. The command takes three connections, checks the count before each selection and again after the second read, and saves each CRC-verified file before reconnecting. Its report includes the three counts and both SHA-256 values. A full backlog import needs a verified way to move to the next record after a successful local save. [History trial and limitations](docs/android-ble.md#checking-whether-a-read-keeps-the-record)
 
 If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. All three tested hum electric handles exposed the Classic file service on 06.
 
@@ -90,6 +92,8 @@ python -m hum_local.surfaces tests/fixtures/native-processed-v1.json --checkup
 ```
 
 Save the emailed archive outside Git, for example in the checkout's ignored `private/` folder. Check a familiar session for zone fields. The app requests the archive by email and its published instructions do not list the fields in it. [What the export evidence establishes](docs/export-fields.md)
+
+If you already have a copy of the Android app's Room database, `python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl` saves its brushing rows, including any processed coverage. Extract a single row with `--row ID` when you want an input for the surface reader. [Android database recovery](docs/export-fields.md#recover-rows-from-a-saved-android-database)
 
 ## Research and verification
 

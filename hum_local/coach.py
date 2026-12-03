@@ -4,18 +4,39 @@ import argparse
 import asyncio
 from contextlib import suppress
 from dataclasses import asdict
+from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
+from secrets import token_hex
 from time import monotonic
 import tkinter as tk
-from tkinter import font
+from tkinter import font, ttk
+from types import SimpleNamespace
 
 from .cli import observe
 from .motor import MotorCoach, MotorStatus
-from .transport import connect
+from .transport import connect, connect_device, discover_devices
+
+
+def handle_alias(identifier):
+    """Use the local transport identifier to route this handle's captures."""
+    return "hum-" + sha256(identifier.casefold().encode("utf-8")).hexdigest()[:16]
+
+
+def choices_for(scans):
+    choices = {}
+    for row, device in scans:
+        name = row["name"] or "Unnamed brush"
+        identifier = row["identifier"]
+        label = f"{name}  ·  {identifier[-5:]}"
+        if label in choices:
+            label = f"{name}  ·  {identifier}"
+        choices[label] = device
+    return choices
 
 
 class CoachWindow:
-    def __init__(self, root, demo):
+    def __init__(self, root, demo, interactive=False):
         self.root = root
         self.closed = False
         self.running_since = None
@@ -27,15 +48,27 @@ class CoachWindow:
         family = next((f for f in ("Atkinson Hyperlegible Next", "Inter", "Roboto") if f in available),
                       font.nametofont("TkDefaultFont").actual("family"))
         root.title("Brushing coach" + (" • Demo" if demo else ""))
-        root.geometry("560x460")
-        root.minsize(460, 400)
+        root.geometry("620x535")
+        root.minsize(520, 475)
         root.configure(bg="#f3faf7")
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.heading = tk.StringVar(value="Timed practice" if demo else "Looking for your brush…")
         self.clock = tk.StringVar(value="0:00")
+        self.progress = tk.DoubleVar()
+        if interactive:
+            bar = tk.Frame(root, bg="#f3faf7")
+            bar.pack(fill="x", padx=24, pady=(18, 6))
+            self.selected = tk.StringVar()
+            self.selector = ttk.Combobox(bar, state="readonly", textvariable=self.selected)
+            self.selector.pack(side="left", fill="x", expand=True, padx=(0, 8))
+            self.scan_button = ttk.Button(bar, text="Find brushes")
+            self.scan_button.pack(side="left", padx=(0, 8))
+            self.connect_button = ttk.Button(bar, text="Connect", state="disabled")
+            self.connect_button.pack(side="left")
         for variable, style in [(self.heading, (family, 19)), (self.clock, (family, 52, "bold"))]:
             tk.Label(root, textvariable=variable, font=style, wraplength=425,
                      bg="#f3faf7", fg="#12372d").pack(pady=6)
+        ttk.Progressbar(root, maximum=120, variable=self.progress).pack(fill="x", padx=44, pady=(0, 4))
         grid = tk.Frame(root, bg="#f3faf7")
         grid.pack(expand=True, fill="both", padx=24, pady=12)
         for i, name in enumerate(["Upper left", "Upper right", "Lower left", "Lower right"]):
@@ -56,6 +89,23 @@ class CoachWindow:
             elapsed += (monotonic() - self.running_since) * self.speed
         minutes, seconds = divmod(int(elapsed), 60)
         self.clock.set(f"{minutes}:{seconds:02d}")
+        self.progress.set(min(elapsed, 120))
+
+    def reset(self, message):
+        self.running_since = None
+        self.elapsed = 0
+        self.seen_motor = False
+        for cell in self.cells.values():
+            cell.configure(bg="#dce9e3", fg="#26453b")
+        self.heading.set(message)
+        self.refresh()
+
+    def show_choices(self, choices, selected_identifier):
+        labels = list(choices)
+        self.selector.configure(values=labels)
+        default = next((label for label in labels if choices[label].address == selected_identifier), None)
+        self.selected.set(default or (labels[0] if labels else ""))
+        self.heading.set("Choose a brush" if labels else "No brush found • Wake it and try again")
 
     def receive(self, row):
         if row["event"] == "begin":
@@ -81,7 +131,8 @@ class CoachWindow:
                 cell.configure(bg="#085647" if active else "#dce9e3", fg="white" if active else "#26453b")
             self.heading.set("Brush your " + row["prompt"].lower())
         elif kind in {"paused", "ended", "interrupted", "target_reached", "resumed"}:
-            self.heading.set({"paused": "Paused", "ended": "Brushing finished",
+            self.heading.set({"paused": "Paused",
+                              "ended": "Two minutes complete!" if self.elapsed >= 120 else "Brushing finished",
                               "interrupted": "Observation ended", "target_reached": "Two minutes!",
                               "resumed": "Keep brushing"}[kind])
         self.refresh()
@@ -103,41 +154,107 @@ async def demo(window):
 
 async def display(args):
     root = tk.Tk()
-    window = CoachWindow(root, args.demo)
+    interactive = not (args.demo or args.identifier)
+    window = CoachWindow(root, args.demo, interactive)
+    choices = {}
+    task = None
 
-    async def watch():
+    async def watch(identifier=None, device=None):
         if args.demo:
             await demo(window)
             return
-        async with connect(args.identifier) as client:
-            await observe(client, args, on_event=window.receive)
+        connection = connect(identifier) if device is None else connect_device(device)
+        async with connection as client:
+            profile = args.profile or (handle_alias(identifier) if interactive or args.archive else "local")
+            path = args.out
+            if args.archive:
+                folder = args.archive / profile
+                folder.mkdir(parents=True, exist_ok=True)
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                path = folder / f"{stamp}-{token_hex(4)}.jsonl"
+            options = SimpleNamespace(profile=profile, out=path, seconds=float("inf"))
+            await observe(client, options, on_event=window.receive)
 
-    task = asyncio.create_task(watch())
+    async def scan():
+        nonlocal choices
+        selected = choices.get(window.selected.get())
+        choices = choices_for(await discover_devices(6))
+        window.show_choices(choices, selected.address if selected else None)
+
+    def find():
+        nonlocal task
+        if task is not None:
+            return
+        window.scan_button.configure(state="disabled")
+        window.connect_button.configure(state="disabled")
+        window.reset("Looking for nearby brushes…")
+        task = asyncio.create_task(scan())
+
+    def toggle_connection():
+        nonlocal task
+        if task is not None:
+            task.cancel()
+            window.connect_button.configure(state="disabled")
+            return
+        device = choices.get(window.selected.get())
+        if device is None:
+            return
+        window.reset("Connecting…")
+        window.scan_button.configure(state="disabled")
+        window.selector.configure(state="disabled")
+        window.connect_button.configure(text="Disconnect")
+        task = asyncio.create_task(watch(device.address, device))
+
+    if interactive:
+        window.scan_button.configure(command=find)
+        window.connect_button.configure(command=toggle_connection)
+        find()
+    else:
+        task = asyncio.create_task(watch(args.identifier))
     try:
         while not window.closed:
             root.update()
-            if task.done() and not task.cancelled() and (error := task.exception()):
-                window.heading.set(str(error) or type(error).__name__)
+            if task is not None and task.done():
+                if not task.cancelled() and (error := task.exception()):
+                    window.heading.set(str(error) or type(error).__name__)
+                elif task.cancelled():
+                    window.heading.set("Disconnected")
+                task = None
+                if interactive:
+                    window.selector.configure(state="readonly")
+                    window.scan_button.configure(state="normal")
+                    window.connect_button.configure(text="Connect",
+                                                    state="normal" if choices else "disabled")
             window.refresh()
             await asyncio.sleep(0.05)
     finally:
-        task.cancel()
         try:
-            await asyncio.gather(task, return_exceptions=True)
+            if task is not None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
         finally:
             with suppress(tk.TclError):
                 root.destroy()
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    group = parser.add_mutually_exclusive_group(required=True)
+    group = parser.add_mutually_exclusive_group()
     group.add_argument("--demo", action="store_true")
     group.add_argument("--identifier", help="selected handle identifier from hum-local scan")
-    parser.add_argument("--profile", default="local", help="alias for this handle")
-    parser.add_argument("--out", type=Path, help="new observation log file (live mode)")
-    args = parser.parse_args()
-    args.seconds = 300
+    parser.add_argument("--profile", help="alias for a directly selected handle")
+    destination = parser.add_mutually_exclusive_group()
+    destination.add_argument("--out", type=Path, help="new observation log file for a directly selected handle")
+    destination.add_argument("--archive", type=Path, help="save observations in per-handle folders")
+    args = parser.parse_args(argv)
+    if not args.identifier and (args.profile or args.out):
+        parser.error("--profile and --out require --identifier")
+    if args.archive and args.demo:
+        parser.error("--archive captures live observations")
+    if args.profile and args.archive and (Path(args.profile).name != args.profile or
+                                          args.profile in {".", ".."} or ":" in args.profile or
+                                          any(sep in args.profile for sep in "/\\")):
+        parser.error("--profile must be one folder name when using --archive")
     asyncio.run(display(args))
 
 

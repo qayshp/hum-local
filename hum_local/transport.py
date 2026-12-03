@@ -18,13 +18,18 @@ def scan_services():
 
 
 async def discover(seconds: float) -> list[dict]:
+    return [row for row, _ in await discover_devices(seconds)]
+
+
+async def discover_devices(seconds: float):
+    """Return public scan rows alongside their platform BLE device handles."""
     rows = {}
-    normal = set()
+    normal = {}
 
     def receive(device, adv):
         identifier = device.address
         if DEVICE_SERVICE in adv.service_uuids:
-            normal.add(identifier)
+            normal[identifier] = device
         if identifier not in normal and COMPANY_ID not in adv.manufacturer_data:
             return
         row = rows.setdefault(identifier, dict(identifier=identifier, name=None, model_code=None,
@@ -37,7 +42,8 @@ async def discover(seconds: float) -> list[dict]:
 
     async with BleakScanner(receive, service_uuids=scan_services()):
         await asyncio.sleep(seconds)
-    return sorted((rows[key] for key in normal), key=lambda row: row["rssi"], reverse=True)
+    return sorted(((rows[key], device) for key, device in normal.items()),
+                  key=lambda candidate: candidate[0]["rssi"], reverse=True)
 
 
 async def find_for_inventory(identifier: str, *, timeout=20, model_grace=12):

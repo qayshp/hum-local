@@ -75,7 +75,7 @@ async def file_session(client):
             await client.stop_notify(channel)
 
 
-async def first_file(client) -> bytes:
+async def first_file(client, *, expected_count=None) -> bytes:
     """Read one classic brushing file, omitting the application's advance command."""
     data_channel = client.services.get_characteristic(characteristic(6, 2))
     if data_channel is None or not {"notify", "indicate"}.intersection(data_channel.properties):
@@ -99,7 +99,10 @@ async def first_file(client) -> bytes:
     verified = None
     try:
         async with file_session(client) as command:
-            if await file_count(command) == 0:
+            count = await file_count(command)
+            if expected_count is not None and count != expected_count:
+                raise ValueError(f"Expected {expected_count} pending classic files, received {count}; no file selected.")
+            if count == 0:
                 raise ValueError("No classic brushing files are pending.")
             await command(b"\x02\x01")
             await client.start_notify(data_channel, receive)
