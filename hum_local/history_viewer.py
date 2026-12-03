@@ -186,9 +186,9 @@ def _stored_activity(record):
 
 
 def _timeline_records(path, kind, roster, on_coach_warning=None):
-    include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT, HUM_ARCHIVE}
+    include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT, HUM_ARCHIVE, IPHONE_COACH}
     include_activity = kind in {"capture folder", HUM_ARCHIVE, IPHONE_COACH}
-    include_archive_scores = kind == HUM_ARCHIVE
+    include_archive_scores = kind in {HUM_ARCHIVE, IPHONE_COACH}
     columns = report_columns(roster=roster is not None, android_room=kind == ANDROID_ROOM,
                              ios_realm=kind == IPHONE_EXPORT, apple_health=kind == HEALTH_EXPORT,
                              checkups=kind == CHECKUP_ARCHIVE, watch_coredata=kind == WATCH_CORE,

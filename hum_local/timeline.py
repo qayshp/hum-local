@@ -421,7 +421,14 @@ def _stored_row(profile, frame, file, include_activity):
                  summary.active_bout_count, summary.longest_active_bout_ms / 1000)
 
 
-def _coach_rows(path, snapshot, include_activity):
+def _model_score_details(score, include_surfaces):
+    if score is None:
+        return None, None
+    times = surface_times({"processed_data": score["processed_data"]}) if include_surfaces else None
+    return times, (score["coverage_percent"], ARCHIVE_SCORE_SOURCE, score["duration_ms"])
+
+
+def _coach_rows(path, snapshot, include_activity, include_surfaces, include_archive_scores):
     names = Counter(name.casefold() for name in snapshot.people.values())
     prefixes = Counter((name.casefold(), key[:8]) for key, name in snapshot.people.items())
     people = {}
@@ -433,7 +440,7 @@ def _coach_rows(path, snapshot, include_activity):
         start = (UNIX_EPOCH + timedelta(seconds=record.observed_start_unix_s)).isoformat()
         row = (record.brush_id, start, record.motor_seconds, COACH_OBSERVED, "ended", file,
                people.get(record.person_id), record.id, record.person_id, record.brush_name, None, None, None)
-        yield row, None, None
+        yield row, None, None, None
     for record in snapshot.recordings:
         try:
             stored, activity = _stored_row(record.brush_id, record.frame, file, include_activity)
@@ -446,7 +453,9 @@ def _coach_rows(path, snapshot, include_activity):
         row = (record.brush_id, start, active, COACH_RECORDING, status, file,
                people.get(record.person_id), record.receipt_id, record.person_id, record.brush_name,
                saved, record.pending_count, suffix)
-        yield row, None, activity
+        score = record.checkup if include_surfaces or include_archive_scores else None
+        times, score_values = _model_score_details(score, include_surfaces)
+        yield row, times, activity, score_values
 
 
 def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=(), checkups=(),
@@ -505,7 +514,7 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
         if on_coach_warning is not None:
             for warning in snapshot.warnings:
                 on_coach_warning(warning)
-        coach_rows = _coach_rows(iphone_coach, snapshot, include_activity)
+        coach_rows = _coach_rows(iphone_coach, snapshot, include_activity, include_surfaces, include_archive_scores)
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
@@ -559,10 +568,7 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
             file = f"{path} (receipt {receipt_id})"
             try:
                 row, activity = _stored_row(profile, frame, file, include_activity)
-                times = (surface_times({"processed_data": score["processed_data"]})
-                         if include_surfaces and score is not None else None)
-                score_values = (score["coverage_percent"], ARCHIVE_SCORE_SOURCE,
-                                score["duration_ms"]) if score is not None else None
+                times, score_values = _model_score_details(score, include_surfaces)
             except (ValueError, OSError) as exc:
                 raise ValueError(f"{file}: {exc}") from exc
             entry = (row, times, activity, score_values)
@@ -582,23 +588,23 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
         app_padding = (None,) * len(app_fields)
         rows = [((*row, *app_padding), times, activity, score) for row, times, activity, score in rows]
         incoming = (
-            (ROOM_FIELDS, ((row, times, None) for path in room_inputs
+            (ROOM_FIELDS, ((row, times, None, None) for path in room_inputs
                            for row, times in _room_rows(path, room_people, with_person))),
-            (("source_line", *HEALTH_FIELDS), ((row, None, None) for profile, path in health_inputs
+            (("source_line", *HEALTH_FIELDS), ((row, None, None, None) for profile, path in health_inputs
                                                for row in _health_rows(profile, path, health_owners, people))),
-            (("source_line", *IOS_FIELDS), ((row, times, None) for path in ios_inputs
+            (("source_line", *IOS_FIELDS), ((row, times, None, None) for path in ios_inputs
                                             for row, times in _ios_rows(path, ios_people, with_person))),
-            (CHECKUP_FIELDS, ((row, None, None) for path in checkup_inputs
+            (CHECKUP_FIELDS, ((row, None, None, None) for path in checkup_inputs
                               for row in _checkup_rows(path, with_person))),
-            (WATCH_FIELDS, ((row, None, None) for path in watch_inputs
+            (WATCH_FIELDS, ((row, None, None, None) for path in watch_inputs
                             for row in _watch_rows(path, watch_people, with_person))),
             (COACH_FIELDS, coach_rows),
         )
         for fields, source_rows in incoming:
-            for row, times, activity in source_rows:
+            for row, times, activity, score in source_rows:
                 app_values = dict(zip(fields, row[source_index:], strict=True))
                 report_row = (*row[:source_index], *(app_values.get(field) for field in app_fields))
-                rows.append((report_row, times, activity, None))
+                rows.append((report_row, times, activity, score))
         saved_dates = (*IOS_DATES, "checkup_recorded_at", *WATCH_DATES, "coach_saved_at")
         saved_date_indexes = tuple(source_index + app_fields.index(field) for field in saved_dates if field in app_fields)
         def report_order(pair):
@@ -650,13 +656,16 @@ def main(argv=None):
     parser.add_argument("--iphone-coach", type=Path, help="history backup JSON from Hum Coach for iPhone")
     parser.add_argument("--stored-activity", action="store_true",
                         help="include sample span, inactivity, pauses and active bouts for stored Classic/Glimmer files")
+    parser.add_argument("--archive-scores", action="store_true",
+                        help="include verified model score columns, including scores in iPhone backups")
     args = parser.parse_args(argv)
+    include_archive_scores = bool(args.archive) or args.archive_scores
     try:
         health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
         rows = timeline(args.root, args.roster, archives=args.archive, android_room=args.android_room,
                         apple_health=health_inputs, ios_realm=args.ios_realm, checkups=args.checkups,
                         watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach,
-                        include_activity=args.stored_activity, include_archive_scores=bool(args.archive),
+                        include_activity=args.stored_activity, include_archive_scores=include_archive_scores,
                         on_coach_warning=lambda warning: print(warning, file=sys.stderr))
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
@@ -664,7 +673,7 @@ def main(argv=None):
     writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
                                    apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups,
                                    watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach,
-                                   include_activity=args.stored_activity, include_archive_scores=bool(args.archive)))
+                                   include_activity=args.stored_activity, include_archive_scores=include_archive_scores))
     writer.writerows(rows)
 
 

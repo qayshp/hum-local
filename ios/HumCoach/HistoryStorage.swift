@@ -104,7 +104,14 @@ struct HistoryStorage: Sendable {
                 let brush = DiscoveredBrush(id: receipt.brushID, name: receipt.brushName, rssi: 127)
                 let result = try files.storedArchive.save(receipt.frame, brush: brush,
                                                           pendingCount: receipt.pendingCount, at: receipt.savedAt)
-                guard result.added, result.record == receipt else { throw StorageError.invalidReceipt }
+                guard result.added else { throw StorageError.invalidReceipt }
+                let installed: StoredBrushingReceipt
+                if let checkup = receipt.checkup {
+                    installed = try files.storedArchive.attach(checkup, to: result.record.id)
+                } else {
+                    installed = result.record
+                }
+                guard installed == receipt else { throw StorageError.invalidReceipt }
             }
             try encoder.encode(snapshot.warnings).write(to: files.noticesURL)
             activation = try encoder.encode(Activation(version: 1, generation: generation))

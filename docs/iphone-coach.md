@@ -39,19 +39,19 @@ Multiple brushes can belong to one person. The coach records the person selected
 
 ## Back up the iPhone coach's history
 
-Choose **History → Export history backup** and save the JSON file in Files. It contains all family profiles, brush assignments, completed observations, and downloaded recordings available to this app, including their original bytes. The export covers the whole app history even when the list is filtered to one person. Keep it somewhere private.
+Choose **History → Export history backup** and save the JSON file in Files. It contains all family profiles, brush assignments, completed observations, and downloaded recordings available to this app, including their original bytes and any attached check-up scores. The export covers the whole app history even when the list is filtered to one person. Keep it somewhere private.
 
-On Windows, open **History.cmd → Open phone history → Hum Coach iPhone backup**. Filter by person and select a row to see its timing source. Use **Save original recording** to extract the original file from a downloaded brushing, including recordings whose internal format is unfamiliar. The viewer checks every original frame's CRC and SHA-256 before displaying the backup. An export notice indicates that some saved information was unavailable when or before the backup was made. [Windows history viewer](windows-quickstart.md)
+On Windows, open **History.cmd → Open phone history → Hum Coach iPhone backup**. Filter by person and select a row to see its timing source. Use **Save original recording** to extract an original file, including recordings whose internal format is unfamiliar. The viewer checks every original frame's CRC and SHA-256. When a verified score is present, it shows the percentage and enables **View surface times**. An export notice indicates that some saved information was unavailable when or before the backup was made. [Windows history viewer](windows-quickstart.md)
 
 This is the Hum Coach app's history. For historical sessions recorded by Colgate Connect, use the separate [iPhone backup recovery](ios-local-history.md).
 
-The backup uses JSON version 1, with UTC epoch seconds and embedded original bytes. The iOS simulator produced the synthetic example below. Windows read it with its fractional times and family assignments, and recovered both embedded records byte-for-byte. [Synthetic native export](../tests/fixtures/portable-iphone-history.json)
+The backup uses JSON version 1, with UTC epoch seconds and embedded original bytes. A scored recording also carries the original report in an optional `checkup` field. Older backups remain readable. For a family timeline CSV with these scores, run `python -m hum_local.timeline --iphone-coach PATH --archive-scores`. [Synthetic native export](../tests/fixtures/portable-iphone-history.json)
 
 ## Restore coach history on an iPhone
 
 Disconnect the brush, open **History → Restore history backup**, and choose a Hum Coach JSON backup in Files. Review the session counts and any notices before choosing **Restore missing history**.
 
-Restore adds missing people, observations, and recordings. It keeps names and session assignments you already changed on this phone, including sessions you explicitly left unassigned. Opening the same backup again skips entries already present. A new iPhone may assign a brush a different Bluetooth identifier. Connect each brush and check its person under **Family** before the first new brushing.
+Restore adds missing people, observations, recordings, and scores. It can fill in a score for an existing recording and keeps names and session assignments you already changed on this phone, including sessions you explicitly left unassigned. Opening the same backup again skips entries already present. A new iPhone may assign a brush a different Bluetooth identifier. Connect each brush and check its person under **Family** before the first new brushing.
 
 The app verifies the whole backup before writing. It prepares the combined history in a new location and switches to it only after the records are saved. The pre-restore files remain on the phone. Later observations and family edits go to the restored store. The app verifies and preserves unfamiliar original recordings so you can still export them.
 
@@ -62,6 +62,12 @@ With a connected brush and its motor stopped, open **History → Save a stored b
 Under **Saved from a brush**, a decoded Classic v2 row shows the brush's own timestamp and the motor-on time recorded in its activity flags. The app keeps other verified files with their original bytes available for analysis. Repeated bytes from the same brush count as one saved receipt. A locally timed observation and a downloaded recording can both describe the same brushing and remain visible in their named sections.
 
 Use **Export original file** to save a copy for the desktop tools. The app suggests a `.brush` name for a decoded Classic file and `.bin` for an unfamiliar format. Original motion data can be inspected later. [Desktop archive and decoder](../README.md#read-stored-brushings)
+
+## View a stored check-up
+
+Score the original Hum Electric HE1 recording using Hum Local on Android or the offline Android lab. Export the score as JSON and copy it into Files on the iPhone. In **History → Saved from a brush**, find the matching original and choose **Import check-up JSON**. The app checks the original recording's fingerprint, timestamp and motor-on time against the report and recalculates the default coverage before attaching it. [Android scoring](android-standalone-coach.md#score-a-saved-recording) · [iPhone document picker](https://developer.apple.com/documentation/swiftui/view/fileimporter(ispresented:allowedcontenttypes:oncompletion:))
+
+Choose **View check-up** to see the estimated percentage, both measured motor time and model-processed duration, and time and pass counts for all 16 surfaces. The report uses the original Android 2.27.0 model's default five-second goal per surface. The iPhone uses the imported result. The score follows the original recording in backups and inherits that recording's family assignment.
 
 ## Bluetooth and local data
 
@@ -79,4 +85,6 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
-Fifty-five unit tests and three UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration replies, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. The UI tests exercise both practice modes and family history filters. The Garden test checks the paused pot, four completed blooms, and empty history after practice. Speech tests verify cue timing and cancellation without playing audio. Separate tests with simulated Bluetooth callbacks verify interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical iPhone audio playback and Bluetooth validation remain pending.
+Fifty-nine unit tests and three UI tests passed with Xcode 27.2 on isolated iOS 27.2 simulators. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration replies, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. Check-up tests cover mismatched originals, repeat imports, and adding a score while preserving the recording's local family assignment. The UI tests exercise both practice modes and family history filters. The Garden test checks the paused pot, four completed blooms, and empty history after practice. Speech tests verify cue timing and cancellation without playing audio. Separate tests with simulated Bluetooth callbacks verify interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical iPhone audio playback and Bluetooth validation remain pending.
+
+A separate simulator trial used the native Files picker with two invented reports. The app rejected the report for a different recording and displayed the matching Bluetooth fixture's 15% check-up, 16 seconds of motor-on time, and 15.5 seconds of model-processed time. A round trip through the Swift backup encoder and the packaged Windows viewer kept the matching original and all 16 surface rows.

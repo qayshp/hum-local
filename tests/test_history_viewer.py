@@ -695,6 +695,39 @@ class HistoryWindowIntegration(TestCase):
             self.assertEqual(timings["Upper front teeth, inner"], ("3.5 s", "5 s", "1"))
             self.assertEqual(archive.read_bytes(), before)
 
+    def test_opens_model_score_and_surface_times_in_an_iphone_backup(self):
+        from hum_local.history_archive import ARCHIVE_SCORE_SOURCE
+        from test_iphone_coach_history import scored_backup
+
+        self.window = HistoryWindow(self.root)
+        with TemporaryDirectory() as directory:
+            backup = Path(directory) / "fictional-phone.json"
+            document, _ = scored_backup()
+            backup.write_text(json.dumps(document), encoding="utf-8")
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(backup)),
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                self.window.open_iphone_coach()
+                deadline = monotonic() + 5
+                while self.window.phone_request and monotonic() < deadline:
+                    self.root.update()
+                    sleep(0.02)
+            self.apply_filters("Unassigned", "iPhone coach recording")
+            (selection,) = self.window.table.get_children()
+            self.assertEqual(self.window.table.item(selection, "values")[2:],
+                             ("16s", "iPhone coach recording", "8%"))
+            self.window.table.selection_set(selection)
+            self.window.show_detail()
+            detail = self.window.detail.get()
+            self.assertIn("Motor time · 16 s", detail)
+            self.assertIn(f"8% · Estimated coverage from {ARCHIVE_SCORE_SOURCE}", detail)
+            self.assertIn("Model-processed duration · 15.5 s", detail)
+            table = self.window.show_surfaces()
+            self.addCleanup(table.winfo_toplevel().destroy)
+            self.assertEqual(table.heading("time", "text"), "Model-assigned time")
+            self.assertEqual(len(table.get_children()), 16)
+
     def test_opens_extensionless_android_orphan_database_and_retains_unassigned_sessions(self):
         from hum_local.timeline import ROOM_ORPHAN_SOURCE
         from test_android_room import FIXTURE, ORPHAN_INSERT, ORPHAN_TABLE

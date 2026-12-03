@@ -1,6 +1,9 @@
 from base64 import b64encode
 from copy import deepcopy
+from contextlib import redirect_stdout
+from csv import DictReader
 from hashlib import sha256
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
@@ -9,6 +12,8 @@ from unittest.mock import patch
 from zlib import crc32
 
 from hum_local.iphone_coach_history import export_record, read_history
+from hum_local.timeline import ARCHIVE_SCORE_FIELDS, main, report_columns
+from test_timeline_archive import scored_fixture
 
 
 PERSON = "a1000000-0000-4000-8000-000000000001"
@@ -38,6 +43,18 @@ def fixture():
         "recordings": [recording, dict(recording, person_id=PERSON.upper(), **original(UNKNOWN))],
         "warnings": ["One unreadable recording was omitted."],
     }
+
+
+def scored_backup():
+    frame, report = scored_fixture()
+    report["engine"] = "Colgate Connect Android 2.27.0 ARM64"
+    document = fixture()
+    document["recordings"][0].update(original(frame), checkup=score_envelope(report))
+    return document, report
+
+
+def score_envelope(report):
+    return {"report": b64encode(json.dumps(report).encode("utf-8")).decode("ascii")}
 
 
 class IPhoneCoachHistoryTests(unittest.TestCase):
@@ -101,6 +118,50 @@ class IPhoneCoachHistoryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "recordings entry 2.*(" + message + ")"):
                     export_record(self.path, BRUSH + "-" + sha256(CLASSIC).hexdigest(), self.output)
                 self.assertFalse(self.output.exists())
+
+    def test_saved_score_is_optional_and_csv_columns_are_explicit(self):
+        document, report = scored_backup()
+        document["warnings"] = []
+        backup = self.write(document)
+        scored, unscored = read_history(backup).recordings
+        self.assertEqual(scored.checkup, report)
+        self.assertIsNone(unscored.checkup)
+        export_record(backup, scored.receipt_id, self.output)
+        self.assertEqual(self.output.read_bytes(), scored.frame)
+
+        for include_scores in (False, True):
+            output = StringIO()
+            with redirect_stdout(output):
+                main(["--iphone-coach", str(backup), *(["--archive-scores"] if include_scores else [])])
+            csv = DictReader(StringIO(output.getvalue()))
+            self.assertEqual(tuple(csv.fieldnames), report_columns(iphone_coach=True,
+                                                                  include_archive_scores=include_scores))
+            rows = {row["coach_record_id"]: row for row in csv}
+            self.assertEqual(rows[scored.receipt_id]["active_seconds"], "16.0")
+            if include_scores:
+                row = rows[scored.receipt_id]
+                self.assertEqual((row["archive_default_checkup_percent"], row["archive_model_duration_ms"]),
+                                 ("8", "15500"))
+                self.assertTrue(all(rows[unscored.receipt_id][key] == "" for key in ARCHIVE_SCORE_FIELDS))
+
+    def test_rejects_unverifiable_score_envelopes(self):
+        document, report = scored_backup()
+        altered = deepcopy(report)
+        altered["processed_data"].pop("LoMolLeOcc")
+        for envelope, reason in (
+            ({"report": "**"}, "base64"),
+            (score_envelope(dict(report, engine="Unverified model")), r"2\.27\.0 ARM64"),
+            (score_envelope(dict(report, brush_model="HB1")), "HE1"),
+            (score_envelope(dict(report, frame_sha256="0" * 64)), "SHA-256"),
+            (score_envelope(dict(report, timestamp_seconds=report["timestamp_seconds"] + 1)), "timestamp_seconds"),
+            (score_envelope(dict(report, motor_on_ms=15500)), "motor_on_ms"),
+            (score_envelope(dict(report, coverage_percent=11)), "coverage_percent"),
+            (score_envelope(altered), "16 zones"),
+        ):
+            with self.subTest(reason=reason):
+                document["recordings"][0]["checkup"] = envelope
+                with self.assertRaisesRegex(ValueError, rf"recordings entry 1\.checkup\.report.*{reason}"):
+                    read_history(self.write(document))
 
     def test_typed_bounds_and_unresolved_references(self):
         for table, key, value in [

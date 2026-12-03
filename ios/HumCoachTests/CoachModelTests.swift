@@ -191,6 +191,51 @@ final class CoachModelTests: XCTestCase {
     }
 
     @MainActor
+    func testImportStoredCheckupFromSelectedFileMatchesTheOriginalAndPersists() async throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appending(path: "brushings.json")
+        let archive = StoredBrushingArchive(directory: directory.appending(path: "stored-brushings"))
+        let brush = DiscoveredBrush(id: UUID(), name: "Synthetic HE1", rssi: -40)
+        let target = try archive.save(ArchiveCheckupFixture.frame, brush: brush, pendingCount: 1,
+                                      at: Date(timeIntervalSince1970: 1_800_000_000)).record
+        let otherFrame = try XCTUnwrap(Data(base64Encoded: "AQIaAAAAAPFTZQACAPQBgaZaAAAAAAAAAAAAAAAAAAD14ZbP"))
+        let other = try archive.save(otherFrame, brush: brush, pendingCount: 2,
+                                     at: Date(timeIntervalSince1970: 1_800_000_001)).record
+        let checkup = try ArchiveCheckupFixture.checkup()
+        let input = directory.appending(path: "offline-checkup.json")
+        try checkup.rawReport.write(to: input)
+
+        let model = CoachModel(historyURL: destination)
+        XCTAssertTrue(model.addFamilyPerson("Synthetic person"))
+        let person = try XCTUnwrap(model.family.people.first)
+        model.assignStored(target.id, to: person.id)
+        let family = model.family
+
+        do {
+            _ = try await model.importStoredCheckup(input, for: other.id)
+            XCTFail("A check-up was accepted for an unrelated original.")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("different original recording"))
+            XCTAssertEqual(model.storedHistory, [other, target])
+            XCTAssertFalse(model.isImportingStoredCheckup)
+        }
+
+        var expected = target
+        expected.checkup = checkup
+        let imported = try await model.importStoredCheckup(input, for: target.id)
+        XCTAssertEqual(imported, expected)
+        XCTAssertEqual(imported.checkup?.coveragePercent, 15)
+        XCTAssertEqual(model.storedHistory, [other, expected])
+        let reopened = CoachModel(historyURL: destination)
+        XCTAssertEqual(reopened.storedHistory, [other, expected])
+        XCTAssertEqual(reopened.family, family)
+        let backup = try PortableHistory.decode(reopened.exportHistory())
+        XCTAssertEqual(backup.recordings, reopened.storedHistory)
+        XCTAssertEqual(backup.family, family)
+    }
+
+    @MainActor
     func testDamagedFamilySettingsArePreservedWhileObservationsContinue() async throws {
         let directory = try testDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

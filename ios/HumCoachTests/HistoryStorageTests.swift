@@ -119,6 +119,23 @@ final class HistoryStorageTests: XCTestCase {
         }
     }
 
+    func testRestoreGenerationInstallsVerifiedCheckupWithItsOriginalRecording() throws {
+        try withStorage { storage, _ in
+            let legacy = try storage.active()
+            let brush = DiscoveredBrush(id: UUID(), name: "Archive fixture", rssi: 127)
+            var receipt = try legacy.storedArchive.save(ArchiveCheckupFixture.frame, brush: brush, pendingCount: 1,
+                                                         at: Date(timeIntervalSince1970: 1_800_000_000)).record
+            XCTAssertNil(receipt.checkup)
+            receipt.checkup = try ArchiveCheckupFixture.checkup()
+            let snapshot = PortableHistorySnapshot(family: FamilyProfiles(), observations: [], recordings: [receipt],
+                                                   warnings: [])
+            let installed = try storage.install(snapshot, replacing: legacy)
+            XCTAssertEqual(try storage.active().historyURL, installed.historyURL)
+            XCTAssertEqual(try storage.active().storedArchive.load().records, [receipt])
+            XCTAssertNil(try legacy.storedArchive.load().records.first?.checkup)
+        }
+    }
+
     func testInstallerCannotReplaceHistoryThatWasActivatedAfterItsPreview() throws {
         try withStorage { storage, root in
             let expected = try storage.active()

@@ -227,6 +227,9 @@ private struct HistorySheet: View {
     @State private var exported: HistoryExport?
     @State private var exportError: String?
     @State private var importing = false
+    @State private var importTarget = HistoryImportTarget.backup
+    @State private var checkupError: String?
+    @State private var presentedCheckup: StoredBrushingReceipt?
     @State private var restorePreview: HistoryRestorePreview?
     @State private var restoreError: String?
     @State private var restoreResult: HistoryRestoreResult?
@@ -292,6 +295,9 @@ private struct HistorySheet: View {
                 }
                 if !stored.isEmpty {
                     Section("Saved from a brush") {
+                        if model.isImportingStoredCheckup {
+                            ProgressView("Checking score…")
+                        }
                         ForEach(stored) { receipt in
                             storedRow(receipt)
                         }
@@ -328,12 +334,31 @@ private struct HistorySheet: View {
         }
         .interactiveDismissDisabled(model.isRestoringHistory)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            let target = importTarget
             switch result {
             case .success(let url):
-                Task { await prepareRestore(url) }
+                switch target {
+                case .backup: Task { await prepareRestore(url) }
+                case .checkup(let id): Task { await importCheckup(url, for: id) }
+                }
             case .failure(let error):
-                if (error as? CocoaError)?.code != .userCancelled { restoreError = error.localizedDescription }
+                guard (error as? CocoaError)?.code != .userCancelled else { return }
+                switch target {
+                case .backup: restoreError = error.localizedDescription
+                case .checkup: checkupError = error.localizedDescription
+                }
             }
+        }
+        .sheet(item: $presentedCheckup) { receipt in
+            if let checkup = receipt.checkup { StoredCheckupSheet(checkup: checkup) }
+        }
+        .alert("Could not import check-up", isPresented: Binding(
+            get: { checkupError != nil },
+            set: { if !$0 { checkupError = nil } }
+        )) {
+            Button("OK", role: .cancel) { checkupError = nil }
+        } message: {
+            Text(checkupError ?? "")
         }
         .fileExporter(isPresented: $exporting, document: exported?.document,
                       contentType: exported?.type ?? .data, defaultFilename: exported?.name) { result in
@@ -353,6 +378,7 @@ private struct HistorySheet: View {
             Button("Restore history backup", systemImage: "square.and.arrow.down") {
                 restoreError = nil
                 restoreResult = nil
+                importTarget = .backup
                 importing = true
             }
             .disabled(!model.canRestoreHistory)
@@ -367,6 +393,9 @@ private struct HistorySheet: View {
                 LabeledContent("People added", value: String(result.peopleAdded))
                 LabeledContent("Observed sessions added", value: String(result.observationsAdded))
                 LabeledContent("Stored recordings added", value: String(result.recordingsAdded))
+                if result.checkupsAdded > 0 {
+                    LabeledContent("Check-up scores added", value: String(result.checkupsAdded))
+                }
             }
             if let error = restoreError { Text(error).foregroundStyle(.secondary) }
         } header: {
@@ -388,6 +417,14 @@ private struct HistorySheet: View {
         }
     }
 
+    private func importCheckup(_ url: URL, for id: String) async {
+        do {
+            presentedCheckup = try await model.importStoredCheckup(url, for: id)
+        } catch {
+            if !(error is CancellationError) { checkupError = error.localizedDescription }
+        }
+    }
+
     private func restoreReview(_ preview: HistoryRestorePreview) -> some View {
         List {
             Section("In this backup") {
@@ -395,6 +432,10 @@ private struct HistorySheet: View {
                 LabeledContent("People", value: String(preview.snapshot.family.people.count))
                 LabeledContent("Observed sessions", value: String(preview.snapshot.observations.count))
                 LabeledContent("Stored recordings", value: String(preview.snapshot.recordings.count))
+                let scored = preview.snapshot.recordings.filter { $0.checkup != nil }.count
+                if scored > 0 {
+                    LabeledContent("Check-up scores", value: String(scored))
+                }
             }
             if !preview.snapshot.warnings.isEmpty {
                 Section("Warnings from the backup") {
@@ -475,6 +516,22 @@ private struct HistorySheet: View {
             PersonAssignmentPicker(family: model.family, selection: Binding(
                 get: { knownPerson(model.family.storedAssignments[receipt.id]) },
                 set: { model.assignStored(receipt.id, to: $0) }))
+            if let checkup = receipt.checkup {
+                Button("View check-up · \(checkup.coveragePercent)%", systemImage: "chart.bar") {
+                    presentedCheckup = receipt
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("open-stored-checkup")
+            } else if timing?.motorSeconds != nil {
+                Button("Import check-up JSON", systemImage: "square.and.arrow.down") {
+                    checkupError = nil
+                    importTarget = .checkup(receipt.id)
+                    importing = true
+                }
+                .buttonStyle(.borderless)
+                .disabled(!model.canImportStoredCheckup)
+                .accessibilityIdentifier("import-stored-checkup")
+            }
             Button("Export original file", systemImage: "square.and.arrow.up") {
                 exportError = nil
                 exported = HistoryExport(document: HistoryDocument(contents: receipt.frame), type: .data,
@@ -483,6 +540,48 @@ private struct HistorySheet: View {
             }
             .buttonStyle(.borderless)
         }
+    }
+}
+
+private enum HistoryImportTarget {
+    case backup
+    case checkup(String)
+}
+
+private struct StoredCheckupSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let checkup: StoredCheckup
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    LabeledContent("Estimated coverage", value: "\(checkup.coveragePercent)%")
+                    LabeledContent("Motor-on time", value: seconds(checkup.motorOnMilliseconds))
+                    LabeledContent("Model-processed duration", value: seconds(checkup.modelDurationMilliseconds))
+                } footer: {
+                    Text("Colgate Connect 2.27.0 model · Default five-second goal per surface")
+                }
+                Section("Model-assigned surface times") {
+                    ForEach(checkup.surfaces) { surface in
+                        let passes = surface.passCount == 1 ? "1 pass" : "\(surface.passCount) passes"
+                        LabeledContent(surface.label, value: "\(seconds(surface.effectiveMilliseconds)) · \(passes)")
+                            .accessibilityIdentifier("checkup-surface-\(surface.id)")
+                    }
+                }
+            }
+            .navigationTitle("Stored check-up")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func seconds(_ milliseconds: Int) -> String {
+        (Double(milliseconds) / 1_000).formatted(.number.precision(.fractionLength(0...3))) + " s"
     }
 }
 

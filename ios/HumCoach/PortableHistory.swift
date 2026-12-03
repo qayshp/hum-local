@@ -37,9 +37,11 @@ struct PortableHistory {
         let pendingCount: Int
         let sha256, frameBase64: String
         let personId: String?
+        let checkup: StoredCheckup?
         enum CodingKeys: String, CodingKey {
             case brushId = "brush_id", brushName = "brush_name", savedAtUnixS = "saved_at_unix_s"
             case pendingCount = "pending_count", sha256, frameBase64 = "frame_base64", personId = "person_id"
+            case checkup
         }
     }
     private struct Document: Codable {
@@ -79,6 +81,9 @@ struct PortableHistory {
             guard row.frame.count <= 10_250 else { throw ExportError("A stored brushing exceeds the frame size limit.") }
             try reserve(row.brushName.utf8.count)
             try reserve(36 + 64 + 4 * ((row.frame.count + 2) / 3))
+            if let checkup = row.checkup {
+                try reserve(4 * ((checkup.rawReport.count + 2) / 3))
+            }
         }
         let knownPeople = Set(people.map(\.id))
         guard knownPeople.count == people.count, people.allSatisfy({ hasName($0.name) }) else {
@@ -119,10 +124,11 @@ struct PortableHistory {
             }
             let digest = SHA256.hash(data: row.frame).map { String(format: "%02x", $0) }.joined()
             guard digest == row.sha256 else { throw ExportError("A stored brushing failed its SHA-256 check.") }
+            try row.checkup?.validate(for: row)
             return Recording(brushId: uuid(row.brushID), brushName: row.brushName,
                              savedAtUnixS: try unixSeconds(row.savedAt), pendingCount: row.pendingCount,
                              sha256: digest, frameBase64: row.frame.base64EncodedString(),
-                             personId: owner(storedAssignments[row.id]))
+                             personId: owner(storedAssignments[row.id]), checkup: row.checkup)
         }
         var notes = warnings
         if missingOwner {
@@ -289,7 +295,9 @@ struct PortableHistory {
             try checkTimestamp(row.savedAtUnixS)
             let receipt = StoredBrushingReceipt(brushID: try id(row.brushId), brushName: row.brushName,
                                                 savedAt: Date(timeIntervalSince1970: row.savedAtUnixS),
-                                                pendingCount: row.pendingCount, sha256: digest, frame: bytes)
+                                                pendingCount: row.pendingCount, sha256: digest, frame: bytes,
+                                                checkup: row.checkup)
+            try receipt.checkup?.validate(for: receipt)
             guard seenRecordings.insert(receipt.id).inserted else {
                 throw ExportError("The export contains duplicate recordings for the same brush.")
             }
@@ -327,14 +335,23 @@ struct PortableHistory {
         }
         var recordings: [String: StoredBrushingReceipt] = [:]
         for row in current.recordings {
+            try row.checkup?.validate(for: row)
             guard recordings.updateValue(row, forKey: row.id) == nil else {
                 throw ExportError("The local history contains duplicate recordings for the same brush.")
             }
         }
         var stored = current.family.storedAssignments
         for row in incoming.recordings {
-            if let existing = recordings[row.id] {
+            try row.checkup?.validate(for: row)
+            if var existing = recordings[row.id] {
                 guard existing.frame == row.frame else { throw ExportError("A saved recording has conflicting original bytes.") }
+                if let incomingCheckup = row.checkup {
+                    if let localCheckup = existing.checkup, localCheckup != incomingCheckup {
+                        throw ExportError("A saved recording has conflicting check-ups.")
+                    }
+                    existing.checkup = incomingCheckup
+                    recordings[row.id] = existing
+                }
             } else {
                 recordings[row.id] = row
                 if stored[row.id] == nil { stored[row.id] = incoming.family.storedAssignments[row.id] }

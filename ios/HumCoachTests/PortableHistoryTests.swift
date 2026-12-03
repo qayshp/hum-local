@@ -144,6 +144,39 @@ final class PortableHistoryTests: XCTestCase {
         XCTAssertThrowsError(try PortableHistory.merge(collision, into: local))
     }
 
+    func testPortableCheckupFillsOnlyTheMatchingReceiptAndPreservesLocalAttribution() throws {
+        let original = Fixture.recording(frame: ArchiveCheckupFixture.frame, hash: ArchiveCheckupFixture.sha)
+        var scored = original
+        scored.checkup = try ArchiveCheckupFixture.checkup()
+        let exported = try PortableHistory.encode(people: [Fixture.first, Fixture.second], brushAssignments: [:],
+                                                  observations: [], recordings: [scored],
+                                                  storedAssignments: [original.id: Fixture.first.id], warnings: [])
+        let remote = try PortableHistory.decode(exported)
+        XCTAssertEqual(remote.recordings, [scored])
+        var family = remote.family
+        try family.assignStored(original.id, to: Fixture.second.id)
+        let localRecording = Fixture.recording(frame: original.frame, hash: original.sha256, count: 4,
+                                               savedAt: 1_800_000_000)
+        let local = PortableHistorySnapshot(family: family, observations: [], recordings: [localRecording], warnings: [])
+        let merged = try PortableHistory.merge(remote, into: local)
+        var expected = localRecording
+        expected.checkup = scored.checkup
+        XCTAssertEqual(merged.recordings, [expected])
+        XCTAssertEqual(merged.family.storedAssignments[original.id], Fixture.second.id)
+        XCTAssertEqual(try PortableHistory.merge(remote, into: merged), merged)
+        XCTAssertEqual(try PortableHistory.merge(local, into: merged), merged)
+
+        scored.checkup = try ArchiveCheckupFixture.checkup(duration: 15_000)
+        let conflicting = PortableHistorySnapshot(family: remote.family, observations: [], recordings: [scored], warnings: [])
+        XCTAssertThrowsError(try PortableHistory.merge(conflicting, into: merged))
+
+        var foreign = Fixture.recording()
+        foreign.checkup = scored.checkup
+        XCTAssertThrowsError(try PortableHistory.encode(people: [], brushAssignments: [:],
+                                                         observations: [], recordings: [foreign],
+                                                         storedAssignments: [:], warnings: []))
+    }
+
     func testEncoderProducesPortableFixture() throws {
         let encoded = try Fixture.export()
         let value = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])

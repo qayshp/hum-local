@@ -64,10 +64,70 @@ final class StoredBrushingArchiveTests: XCTestCase {
         }
     }
 
+    func testAttachingCheckupIsBoundToTheExactOriginalAndIdempotent() throws {
+        try withArchive { archive in
+            let brush = DiscoveredBrush(id: UUID(), name: "Brush", rssi: -42)
+            let original = try archive.save(ArchiveCheckupFixture.frame, brush: brush, pendingCount: 1,
+                                            at: Date(timeIntervalSince1970: 1_800_000_000)).record
+            let wrong = try archive.save(classic, brush: brush, pendingCount: 2, at: Date()).record
+            let checkup = try ArchiveCheckupFixture.checkup()
+            XCTAssertNil(original.checkup)
+            XCTAssertThrowsError(try archive.attach(checkup, to: wrong.id))
+            XCTAssertThrowsError(try archive.attach(checkup, to: "../unrelated"))
+            let attached = try archive.attach(checkup, to: original.id)
+            XCTAssertEqual(attached.frame, original.frame)
+            XCTAssertEqual(attached.checkup?.coveragePercent, 15)
+            XCTAssertEqual(attached.id, original.id)
+            XCTAssertEqual(try archive.attach(checkup, to: original.id), attached)
+            XCTAssertEqual(try archive.save(original.frame, brush: brush, pendingCount: 2, at: Date()).record, attached)
+
+            let file = archive.directory.appending(path: "\(original.id).json")
+            let savedBytes = try Data(contentsOf: file)
+            let conflict = try ArchiveCheckupFixture.checkup(duration: 15_000)
+            XCTAssertThrowsError(try archive.attach(conflict, to: original.id))
+            XCTAssertEqual(try Data(contentsOf: file), savedBytes)
+            XCTAssertEqual(try archive.load().records.first(where: { $0.id == original.id }), attached)
+
+            var mismatched = wrong
+            mismatched.checkup = checkup
+            let wrongFile = archive.directory.appending(path: "\(wrong.id).json")
+            try JSONEncoder().encode(mismatched).write(to: wrongFile)
+            let loaded = try archive.load()
+            XCTAssertEqual(loaded.unreadableCount, 1)
+            XCTAssertEqual(loaded.records, [attached])
+        }
+    }
+
     private func withArchive(_ operation: (StoredBrushingArchive) throws -> Void) throws {
         let parent = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: parent) }
         try operation(StoredBrushingArchive(directory: parent.appending(path: "stored")))
+    }
+}
+
+enum ArchiveCheckupFixture {
+    static let frame = Data(base64Encoded: "AQI2AQAAvlgQawAlAPQB/+D7EwQMCBgR4foSBQ8JGhTi+RMGEgocF+H4FAcVCx4a4PcVCA0MIB3f+BYJEA0iE975FQoTDiQW3/oUCxYIJhn54PsTDA4JGRz+BgIEEQobEv8FAwUUCx0VIA/uBgwMHxgfDu8HDw0hGx4P8AgSDiMRHRDvCRUIJRQeEe4KDQkYF/8fEu0LEAoaGiAR7AwTCxwdIRDtBBYMHhMgD+4FDg0gFh8O7wYRDiIZHg/wBxQIJBwdEO8IDAkmEh4R7gkPChkV+AcdCAoSCxsYCBwHCxUMHRsJGwgMDQ0fEfMjIAQQDiEU8iIhBRMIIxfxIyIGFgklGvAkIQcOChgd8SUgCBELGhMf8iYfCRQMHBbzJR4KDA0eGfQkHwsPDiAc8yMgDBIIIhLyIiEEFQkkFbHiCag=")!
+    static let sha = "03c6b9d51dd8cd90dfadfbe3229fe6cf61b50fd5d4af361a3f8bf2861c7f4b9b"
+
+    static func checkup(duration: Int = 15_500) throws -> StoredCheckup {
+        let zones = ["UpIncInt", "UpIncExt", "UpMolRiInt", "UpMolRiExt", "UpMolRiOcc", "UpMolLeInt",
+                     "UpMolLeExt", "UpMolLeOcc", "LoIncInt", "LoIncExt", "LoMolRiInt", "LoMolRiExt",
+                     "LoMolRiOcc", "LoMolLeInt", "LoMolLeExt", "LoMolLeOcc"]
+        let effective = ["UpIncInt": [25, 45], "UpMolRiInt": [40], "UpMolLeInt": [30]]
+        var processed: [String: Any] = ["version": 1, "capabilities": []]
+        for zone in zones {
+            let passes = (effective[zone] ?? []).enumerated().map {
+                ["pass_datetime": 80 + 30 * $0.offset, "effective_time": $0.element]
+            }
+            processed[zone] = ["expected_time": 50, "passes": passes]
+        }
+        let report: [String: Any] = [
+            "engine": "Colgate Connect Android 2.27.0 ARM64",
+            "brush_model": "HE1", "frame_sha256": sha, "timestamp_seconds": 1_796_233_406,
+            "motor_on_ms": 16_000, "duration_ms": duration, "coverage_percent": 15,
+            "processed_data": processed
+        ]
+        return try StoredCheckup.decode(JSONSerialization.data(withJSONObject: report))
     }
 }
 

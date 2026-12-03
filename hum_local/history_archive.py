@@ -242,7 +242,7 @@ def _archive_rows(path, *, scores=False):
                 if row["report"] is not None:
                     try:
                         report = json.loads(row["report"])
-                        _checked_score(report, frame, row["sha256"])
+                        validate_model_score(report, frame, row["sha256"])
                     except (TypeError, ValueError) as error:
                         raise ValueError(f"Archive receipt {row['id']} has an invalid model score. {error}") from error
                 yield alias, row["id"], bytes.fromhex(row["sha256"]), frame, report
@@ -274,7 +274,8 @@ def read_recorded_frame(path: Path, number: int) -> bytes:
         return _receipt_frame(connection, number)
 
 
-def _checked_score(report, frame, digest):
+def validate_model_score(report, frame, digest):
+    """Check an HE1 replay report against a previously verified Classic frame and its digest."""
     if not isinstance(report, dict) or report.get("brush_model") != "HE1":
         raise ValueError("Expected an offline HE1 replay report.")
     if report.get("frame_sha256") != digest:
@@ -310,7 +311,7 @@ def save_model_score(path: Path, number: int, report: dict) -> dict:
             _archive_alias(connection)
             frame = _receipt_frame(connection, number)
             digest = sha256(frame).hexdigest()
-            coverage = _checked_score(report, frame, digest)
+            coverage = validate_model_score(report, frame, digest)
             try:
                 document = json.dumps(report, allow_nan=False, sort_keys=True, separators=(",", ":"))
             except (TypeError, ValueError) as error:

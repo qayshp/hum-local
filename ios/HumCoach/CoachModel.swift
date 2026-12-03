@@ -14,9 +14,10 @@ struct HistoryRestoreResult {
     let peopleAdded: Int
     let observationsAdded: Int
     let recordingsAdded: Int
+    let checkupsAdded: Int
 }
 
-private struct HistoryRestoreIssue: LocalizedError {
+private struct HistoryFileIssue: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
 }
@@ -36,6 +37,7 @@ final class CoachModel {
     private(set) var detailsMessage: String?
     private(set) var storedMessage: String?
     private(set) var isReadingStored = false
+    private(set) var isImportingStoredCheckup = false
     private(set) var isPractice = false
     private(set) var isDemoRunning = false
     private(set) var isRestoringHistory = false
@@ -188,7 +190,7 @@ final class CoachModel {
     }
 
     var canReadStoredBrushing: Bool {
-        canOperateOnStoppedBrush && detailsOperation == nil && historyFiles != nil
+        !isImportingStoredCheckup && canOperateOnStoppedBrush && detailsOperation == nil && historyFiles != nil
     }
 
     private var canOperateOnStoppedBrush: Bool {
@@ -332,6 +334,32 @@ final class CoachModel {
         changeFamily { _ = try $0.addPerson(named: name) }
     }
 
+    var canImportStoredCheckup: Bool {
+        historyFiles != nil && !isImportingStoredCheckup && !isRestoringHistory && !isReadingStored
+    }
+
+    func importStoredCheckup(_ url: URL, for receiptID: String) async throws -> StoredBrushingReceipt {
+        guard canImportStoredCheckup, let files = historyFiles,
+              storedHistory.contains(where: { $0.id == receiptID && $0.timing?.motorSeconds != nil }) else {
+            throw HistoryFileIssue("Choose a saved Classic recording after any current history operation finishes.")
+        }
+        isImportingStoredCheckup = true
+        defer { isImportingStoredCheckup = false }
+        let checkup = try await Task.detached(priority: .userInitiated) {
+            let data = try Self.readPickedFile(url, maximumBytes: StoredCheckup.maximumReportBytes,
+                                               prompt: "Choose a Hum Electric check-up JSON file.")
+            return try StoredCheckup.decode(data)
+        }.value
+        try Task.checkCancellation()
+        guard !isRestoringHistory, historyFiles?.historyURL == files.historyURL,
+              let index = storedHistory.firstIndex(where: { $0.id == receiptID }) else {
+            throw HistoryFileIssue("History changed during import. Open the saved recording and try again.")
+        }
+        let saved = try files.storedArchive.attach(checkup, to: receiptID)
+        storedHistory[index] = saved
+        return saved
+    }
+
     var canExportHistory: Bool {
         historyFiles != nil && !isRestoringHistory && (!history.isEmpty || !storedHistory.isEmpty || !family.people.isEmpty ||
             historyError != nil || storedArchiveError != nil || !canSaveFamily || !historyNotices.isEmpty)
@@ -346,7 +374,7 @@ final class CoachModel {
     }
 
     var canRestoreHistory: Bool {
-        guard historyFiles != nil, !isRestoringHistory, !isReadingStored, detailsOperation == nil,
+        guard historyFiles != nil, !isRestoringHistory, !isImportingStoredCheckup, !isReadingStored, detailsOperation == nil,
               !isDemoRunning, timer.phase != .running, timer.phase != .paused else { return false }
         switch connection.state {
         case .idle, .unavailable: return true
@@ -355,26 +383,29 @@ final class CoachModel {
     }
 
     func prepareHistoryRestore(_ url: URL) async throws -> PortableHistorySnapshot {
-        guard canRestoreHistory else { throw HistoryRestoreIssue("Finish brushing and disconnect before restoring history.") }
+        guard canRestoreHistory else { throw HistoryFileIssue("Finish brushing and disconnect before restoring history.") }
         isRestoringHistory = true
         defer { isRestoringHistory = false }
         return try await Task.detached(priority: .userInitiated) {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey])
-            guard values.isRegularFile == true else {
-                throw HistoryRestoreIssue("Choose a Hum Coach JSON backup file.")
-            }
-            let file = try FileHandle(forReadingFrom: url)
-            defer { try? file.close() }
-            let data = try file.read(upToCount: PortableHistory.maximumBytes + 1) ?? Data()
+            let data = try Self.readPickedFile(url, maximumBytes: PortableHistory.maximumBytes,
+                                               prompt: "Choose a Hum Coach JSON backup file.")
             return try PortableHistory.decode(data)
         }.value
     }
 
+    private nonisolated static func readPickedFile(_ url: URL, maximumBytes: Int, prompt: String) throws -> Data {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey])
+        guard values.isRegularFile == true else { throw HistoryFileIssue(prompt) }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        return try file.read(upToCount: maximumBytes + 1) ?? Data()
+    }
+
     func restoreHistory(_ snapshot: PortableHistorySnapshot) async throws -> HistoryRestoreResult {
         guard canRestoreHistory, let expected = historyFiles else {
-            throw HistoryRestoreIssue("Finish brushing and disconnect before restoring history.")
+            throw HistoryFileIssue("Finish brushing and disconnect before restoring history.")
         }
         isRestoringHistory = true
         defer { isRestoringHistory = false }
@@ -406,7 +437,9 @@ final class CoachModel {
         }
         return HistoryRestoreResult(peopleAdded: merged.family.people.count - current.family.people.count,
                                     observationsAdded: merged.observations.count - current.observations.count,
-                                    recordingsAdded: merged.recordings.count - current.recordings.count)
+                                    recordingsAdded: merged.recordings.count - current.recordings.count,
+                                    checkupsAdded: merged.recordings.filter { $0.checkup != nil }.count
+                                        - current.recordings.filter { $0.checkup != nil }.count)
     }
 
     func renameFamilyPerson(_ id: UUID, to name: String) -> Bool {

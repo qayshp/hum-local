@@ -1,4 +1,4 @@
-"""Read the local Hum Coach iPhone export and recover its verified original recordings."""
+"""Read the local Hum Coach iPhone export with verified recordings and check-ups."""
 
 from base64 import b64decode
 from binascii import crc32
@@ -11,12 +11,14 @@ from pathlib import Path
 import re
 from uuid import UUID
 
+from .history_archive import MAX_SCORE_REPORT_BYTES, validate_model_score
 from .history_probe import save_frame
 
 
 FORMAT = "hum-local-iphone-history"
 MAX_EXPORT_BYTES = 128 * 1024**2
 MAX_FRAME_BYTES = 6 + 10240 + 4
+CHECKUP_ENGINE = "Colgate Connect Android 2.27.0 ARM64"
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +40,7 @@ class CoachRecording:
     sha256: str
     frame: bytes
     person_id: str | None
+    checkup: dict | None = None
 
     @property
     def receipt_id(self) -> str:
@@ -154,6 +157,26 @@ def _original(row, where):
     return digest, frame
 
 
+def _checkup(row, where, frame, digest):
+    checkup = row.get("checkup")
+    if checkup is None:
+        return None
+    encoded = checkup.get("report") if isinstance(checkup, dict) else None
+    if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_SCORE_REPORT_BYTES + 2) // 3):
+        raise ValueError(f"{where}.checkup.report is missing or too large.")
+    try:
+        data = b64decode(encoded, validate=True)
+        if len(data) > MAX_SCORE_REPORT_BYTES:
+            raise ValueError("The replay report exceeds the input limit.")
+        report = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
+        if not isinstance(report, dict) or report.get("engine") != CHECKUP_ENGINE:
+            raise ValueError("Expected a Colgate Connect Android 2.27.0 ARM64 report.")
+        validate_model_score(report, frame, digest)
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f"{where}.checkup.report: {error}") from error
+    return report
+
+
 def _snapshot(document, path):
     if not isinstance(document, dict) or document.get("format") != FORMAT:
         raise ValueError("Expected a Hum Coach iPhone history export.")
@@ -196,7 +219,7 @@ def _snapshot(document, path):
             _uuid(row.get("brush_id"), f"{where}.brush_id"),
             _text(row.get("brush_name"), f"{where}.brush_name"),
             _unix_time(row.get("saved_at_unix_s"), f"{where}.saved_at_unix_s"),
-            count, digest, frame, _person_id(row, people, where))
+            count, digest, frame, _person_id(row, people, where), _checkup(row, where, frame, digest))
         if recording.receipt_id in recordings:
             raise ValueError(f"{where} duplicates a saved recording for this brush.")
         recordings[recording.receipt_id] = recording

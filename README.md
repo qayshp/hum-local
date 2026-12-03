@@ -6,7 +6,7 @@ Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop
 
 ## Try the local coach
 
-The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts, with a Garden activity and optional spoken cues. It includes an offline demo, local family profiles, and a history that can be filtered by person. A connected brush can report battery and firmware details, and a supported hum electric can have its clock set explicitly. The app can save original Classic recordings and restore its history from a portable backup. [Run the iPhone prototype](docs/iphone-coach.md)
+The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts, with a Garden activity and optional spoken cues. It includes an offline demo, local family profiles, and a history that can be filtered by person. A connected brush can report battery and firmware details, and a supported hum electric can have its clock set explicitly. The app can save original Classic recordings, import check-ups scored on Android, and restore both from a portable backup. [Run the iPhone prototype](docs/iphone-coach.md)
 
 On ARM64 Android 15 or later, **Hum Local** can read and save one queued Classic brushing from a selected Hum Electric HE1. Import the model from a local Colgate Connect 2.27.0 XAPK to use the two-minute coach or score a Classic recording. The app keeps coaching summaries and original recordings on the phone. It can export the original files and check-up results. [Android app setup and verification](docs/android-standalone-coach.md)
 

@@ -31,6 +31,7 @@
 		A0000000000000000000005A /* CoachGardenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000019 /* CoachGardenView.swift */; };
 		A0000000000000000000005B /* CoachSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000A /* CoachSpeech.swift */; };
 		A0000000000000000000005C /* CoachSpeechTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000B /* CoachSpeechTests.swift */; };
+		A0000000000000000000005D /* StoredCheckup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000C /* StoredCheckup.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -79,6 +80,7 @@
 		A00000000000000000000019 /* CoachGardenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachGardenView.swift; sourceTree = "<group>"; };
 		A0000000000000000000000A /* CoachSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSpeech.swift; sourceTree = "<group>"; };
 		A0000000000000000000000B /* CoachSpeechTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSpeechTests.swift; sourceTree = "<group>"; };
+		A0000000000000000000000C /* StoredCheckup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredCheckup.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -120,6 +122,7 @@
 				A00000000000000000000017 /* HistoryStorage.swift */,
 				A00000000000000000000019 /* CoachGardenView.swift */,
 				A0000000000000000000000A /* CoachSpeech.swift */,
+				A0000000000000000000000C /* StoredCheckup.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -244,6 +247,7 @@
 				A0000000000000000000004E /* HistoryStorage.swift in Sources */,
 				A0000000000000000000005A /* CoachGardenView.swift in Sources */,
 				A0000000000000000000005B /* CoachSpeech.swift in Sources */,
+				A0000000000000000000005D /* StoredCheckup.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
