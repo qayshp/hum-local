@@ -10,6 +10,8 @@ The native **Hum Coach** prototype for iPhone uses the same motor notifications 
 
 On ARM64 Android 15 or later, **Hum Local** can save one Classic brushing or try successive queued recordings from a selected Hum Electric HE1. Import the model from a local Colgate Connect 2.27.0 XAPK to use the two-minute coach or score Classic recordings. The app can back up its saved recording library or add check-ups to identified Hum Electric recordings in an iPhone history backup. Both files can be opened on iPhone and Windows. [Android app setup and verification](docs/android-standalone-coach.md)
 
+On an Apple Silicon Mac, the offline emulator tool can add those same check-ups to a Hum Coach iPhone backup. It reads the model from the local XAPK and writes a scored backup that the iPhone can restore. [Score an iPhone backup on the Mac](docs/android-offline-scorer.md#score-a-hum-coach-phone-backup-on-the-mac)
+
 On Windows, a portable build includes the Python runtime and Bluetooth dependencies. Open `Coach.cmd` from the extracted folder. [Windows quick start and bundle builder](docs/windows-quickstart.md)
 
 Install Python 3.11 or newer and run these from the checkout. A Python virtual environment keeps the Bluetooth dependency local to the project.

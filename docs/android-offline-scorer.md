@@ -1,6 +1,6 @@
 # Score saved Hum Electric recordings offline
 
-On an ARM64 Android phone, Hum Local can open and score an original `.brush` recording through the system file picker. It exports the same JSON for the Windows history viewer. Use the emulator workflow below to score an archive of saved recordings in one batch. [Score a file on Android](android-standalone-coach.md#score-a-saved-recording)
+On an ARM64 Android phone, Hum Local can open and score an original `.brush` recording through the system file picker. It exports the same JSON for the Windows history viewer. An Apple Silicon Mac can use an offline Android emulator to score a whole Hum Coach backup from an iPhone. [Score a file on Android](android-standalone-coach.md#score-a-saved-recording)
 
 The replay tool takes a Hum Electric (HE1) Classic v2 brushing file and runs the trained model from the archived **Colgate Connect Android 2.27.0** release. It returns the default check-up, the native per-zone passes and the original recording's motor-active time. The record itself does not identify the handle model, so this tool always uses HE1. It accepts the original file including its four-byte transfer CRC. [Original file format](stored-files.md) · [Coverage and timing fields](native-coverage.md)
 
@@ -28,6 +28,21 @@ python -m hum_local.surfaces private/saved-coverage.json --passes
 ```
 
 The result gives the Unix start time, the native processed duration, the whole-mouth coverage for the default five-second per-zone goal, the time the motor was active in the original recording and the source SHA-256. `processed_data` contains the native pass and quality fields. Hum Local independently recomputes the whole-mouth percentage from the serialized passes before emitting the result. Keep the input and output local if they describe an actual brushing.
+
+## Score a Hum Coach phone backup on the Mac
+
+In Hum Coach on the iPhone, choose **History → Export history backup** and copy the resulting JSON to the Mac. Build the lab APK once using the emulator setup above. Start a dedicated Android 16 ARM64 emulator, turn on airplane mode, and turn off Wi-Fi if it stays enabled. Check its serial with Android SDK `adb devices`, then substitute that serial and the paths to your files below. This mode uses Python's standard library on the Mac.
+
+```sh
+python3 tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
+  --adb "$HOME/Library/Android/sdk/platform-tools/adb" --serial emulator-5554 \
+  --lab-apk private/hum-score-lab.apk --phone-backup private/iphone-history.json \
+  --output private/iphone-history-scored.json
+```
+
+The command writes a new portable backup and prints only the counts. It scores confirmed Hum Electric HE1 recordings and keeps existing check-ups, original files, brush identities, family assignments, and timed observations. It leaves recordings from other models as originals. Add `--include-unlabeled-he1` only if you know the recordings without a model code came from Hum Electric HE1 handles.
+
+Copy the scored file back to the iPhone. Use **History → Restore history backup**, review the added check-ups, and choose **Restore missing history**. The original recording IDs let Hum Coach match the scores to the existing history. The same scored file opens in the Windows history viewer. The diagnostic does not communicate with a brush during this run. [iPhone restore](iphone-coach.md#restore-coach-history-on-an-iphone) · [Windows history viewer](windows-quickstart.md#view-brushing-history)
 
 ## Add coverage to a family archive
 
@@ -57,6 +72,8 @@ The pinned 320-byte fixture produced **15%** whole-mouth coverage, a **15.5-seco
 The short recording produced the same pass JSON and check-up using either normal installed-package resources or the archived APK alone. For the second test, Colgate Connect was removed from the disposable guest. The network was disabled throughout. The repository tool uses the archive-only route.
 
 In the archive workflow, the offline model scored two distinct invented receipts at 15% each. A repeated copy of the first recording shared its score, and a second brush archive with the same bytes stayed unscored. Rerunning the scorer reused both saved scores. The combined timeline kept the separate 16-second motor-on time and 15.5-second model duration for each scored row. The original CRC-bearing bytes still matched their receipts.
+
+The Mac phone-backup command added one check-up to a synthetic mixed-model backup in identified-only mode and two with the older-recording option. Both scored files matched the corresponding standalone Android exports byte for byte. The iPhone restore code and Windows viewer had independently verified both files. The Mac command kept the input and an existing destination file intact. Invalid input published no new backup, and test runs left no per-run files in the emulator. The diagnostic also replayed the existing single-file and live-motion fixtures successfully.
 
 The Android lab app loads the pinned base APK's resources through `ResourcesProvider` and its Java classes through `DexClassLoader`. It loads the exact ARM64 JNI library from the matching split and calls the app's local HE1 providers and stored-brushing processor. It has no network permission, uses its own app identity and removes its per-run files from the emulator. The source repository contains the lab code. The original binaries and model resources come from the local archive and stay on the computer and in the temporary emulator workspace during the test. [Android resource loader](https://developer.android.com/reference/android/content/res/loader/ResourcesProvider) · [Android class loader](https://developer.android.com/reference/dalvik/system/DexClassLoader) · [Read-only file requirements](https://developer.android.com/about/versions/14/behavior-changes-14#safer-dynamic-code-loading)
 

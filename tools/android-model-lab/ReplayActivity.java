@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.res.Resources;
 import android.os.Bundle;
 import android.util.Log;
+import android.util.MalformedJsonException;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -12,12 +13,15 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class ReplayActivity extends Activity {
@@ -46,7 +50,15 @@ public final class ReplayActivity extends Activity {
         File input = new File(getFilesDir(), run);
         boolean live = getIntent().getBooleanExtra("live", false);
         boolean bluetooth = getIntent().getBooleanExtra("bluetooth", false);
-        boolean guided = bluetooth && getIntent().getBooleanExtra("guided", false);
+        boolean guidedRequested = getIntent().getBooleanExtra("guided", false);
+        boolean guided = bluetooth && guidedRequested;
+        boolean phoneBackup = getIntent().getBooleanExtra("phone_backup", false);
+        boolean includeUnidentified = getIntent().getBooleanExtra("include_unidentified", false);
+        if ((phoneBackup && (live || bluetooth || guidedRequested)) || (includeUnidentified && !phoneBackup)) {
+            checkpoint("choose replay mode");
+            report(new IOException("Choose phone backup scoring separately from other replay modes."), view, input, true);
+            return;
+        }
         if (bluetooth) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
@@ -61,7 +73,11 @@ public final class ReplayActivity extends Activity {
                     checkpoint("load SDK code");
                     ArchivedEngine engine = new ArchivedEngine(this, input, archive, resources);
                     JSONObject result;
-                    if (bluetooth) {
+                    if (phoneBackup) {
+                        checkpoint("score phone history");
+                        runOnUiThread(() -> view.setText("Scoring phone history backup"));
+                        result = scorePhoneBackup(input, engine, includeUnidentified);
+                    } else if (bluetooth) {
                         checkpoint("coach over Bluetooth");
                         result = GattCoach.run(this, engine, message -> runOnUiThread(() -> view.setText(message)),
                                                guided);
@@ -72,13 +88,18 @@ public final class ReplayActivity extends Activity {
                         checkpoint("process brushing");
                         result = score(input, engine);
                     }
-                    result.put("engine", "Colgate Connect Android 2.27.0 ARM64");
-                    result.put("brush_model", "HE1");
+                    if (!phoneBackup) {
+                        result.put("engine", "Colgate Connect Android 2.27.0 ARM64");
+                        result.put("brush_model", "HE1");
+                    }
                     writeResult(input, "result.json", result.toString());
                     checkpoint("success");
                     String finished = bluetooth ? "Coaching session complete" : "Brushing replay complete";
                     if (guided && !result.getJSONObject("guidance").isNull("completion")) {
                         finished = "Two minutes complete";
+                    }
+                    if (phoneBackup) {
+                        finished = "Phone history scoring complete";
                     }
                     String status = finished;
                     runOnUiThread(() -> {
@@ -86,11 +107,11 @@ public final class ReplayActivity extends Activity {
                         view.setText(status);
                     });
                 } catch (Throwable error) {
-                    report(error, view, input);
+                    report(error, view, input, phoneBackup);
                 }
             }, "score-replay").start();
         } catch (Throwable error) {
-            report(error, view, input);
+            report(error, view, input, phoneBackup);
         }
     }
 
@@ -99,12 +120,15 @@ public final class ReplayActivity extends Activity {
         Log.i(TAG, step);
     }
 
-    private void report(Throwable error, TextView view, File input) {
+    private void report(Throwable error, TextView view, File input, boolean phoneBackup) {
         if (error instanceof InvocationTargetException && error.getCause() != null) {
             error = error.getCause();
         }
         String message = "Failed at " + phase + " with " + error.getClass().getName();
         Log.e(TAG, message);
+        if (phoneBackup && error.getClass() == IOException.class && error.getMessage() != null) {
+            message += ". " + error.getMessage();
+        }
         try {
             writeResult(input, "error.txt", message);
         } catch (IOException reportError) {
@@ -147,6 +171,34 @@ public final class ReplayActivity extends Activity {
     private JSONObject score(File input, ArchivedEngine engine) throws Exception {
         try (InputStream recording = Files.newInputStream(new File(input, "recording.brush").toPath())) {
             return StoredScorer.score(engine, StoredScorer.readFrame(recording));
+        }
+    }
+
+    private JSONObject scorePhoneBackup(File input, ArchivedEngine engine, boolean includeUnidentified) throws Exception {
+        Path directory = input.toPath();
+        Path temporary = Files.createTempFile(directory, "scored-history-", ".part");
+        try {
+            PortableBackupScorer.Result result;
+            try (InputStream source = Files.newInputStream(directory.resolve("history-input.json"));
+                 OutputStream destination = Files.newOutputStream(temporary)) {
+                result = PortableBackupScorer.score(source, destination,
+                        frame -> StoredCheckup.parse(StoredScorer.score(engine, frame)),
+                        includeUnidentified, () -> false, processed -> {});
+            } catch (MalformedJsonException | JSONException malformed) {
+                throw new IOException("The phone history backup contains invalid JSON or an invalid check-up.", malformed);
+            }
+            JSONObject summary = new JSONObject()
+                    .put("recordings", result.recordings)
+                    .put("scores_added", result.scoresAdded)
+                    .put("scores_kept", result.scoresKept)
+                    .put("other_model", result.otherModel)
+                    .put("unidentified", result.unidentified)
+                    .put("unsupported", result.unsupported)
+                    .put("failed_scores", result.failedScores);
+            Files.move(temporary, directory.resolve("scored-history.json"), StandardCopyOption.ATOMIC_MOVE);
+            return summary;
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 }

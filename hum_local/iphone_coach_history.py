@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from uuid import UUID
 
-from .history_archive import MAX_SCORE_REPORT_BYTES, validate_model_score
+from .surfaces import MAX_SCORE_REPORT_BYTES, validate_model_score
 from .history_probe import save_frame
 
 

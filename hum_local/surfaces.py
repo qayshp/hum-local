@@ -9,6 +9,10 @@ from pathlib import Path
 import sys
 
 from .legacy_history import ZONES
+from .stored_file import decode_stored_file
+
+
+MAX_SCORE_REPORT_BYTES = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -160,6 +164,31 @@ def default_checkup(record: dict) -> dict:
         per_zone[row.zone] = min(100, percent)
     total = (sum(per_zone.values()) + len(ZONES) // 2) // len(ZONES)
     return {"zone_goal_ms": goal_ms, "coverage_percent": total, "zone_percent": per_zone}
+
+
+def validate_model_score(report, frame, digest):
+    """Check an HE1 replay report against a previously verified Classic frame and its digest."""
+    if not isinstance(report, dict) or report.get("brush_model") != "HE1":
+        raise ValueError("Expected an offline HE1 replay report.")
+    if report.get("frame_sha256") != digest:
+        raise ValueError("The replay SHA-256 differs from the selected archive receipt.")
+    decoded = decode_stored_file(frame)
+    if decoded.family != "Classic" or decoded.header_status or not decoded.samples:
+        raise ValueError("Scoring requires a successful Classic v2 recording with motion samples.")
+    for field, expected in (("timestamp_seconds", decoded.timestamp_seconds), ("motor_on_ms", decoded.active_time_ms)):
+        if type(report.get(field)) is not int or report[field] != expected:
+            raise ValueError(f"The replay {field} differs from the original recording.")
+    duration = report.get("duration_ms")
+    if type(duration) is not int or duration < 0:
+        raise ValueError("The replay duration_ms must be a nonnegative integer.")
+    coverage = report.get("coverage_percent")
+    if type(coverage) is not int or not 0 <= coverage <= 100:
+        raise ValueError("The replay coverage_percent must be an integer from 0 to 100.")
+    if not isinstance(report.get("processed_data"), dict):
+        raise ValueError("The replay must contain a processed_data object for all 16 surfaces.")
+    if coverage != default_checkup({"processed_data": report["processed_data"]})["coverage_percent"]:
+        raise ValueError("The replay coverage_percent disagrees with the saved surface passes.")
+    return coverage
 
 
 def main():

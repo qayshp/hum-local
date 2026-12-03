@@ -16,13 +16,12 @@ from . import transport
 from .history import file_count, file_session, selected_classic_file
 from .history_probe import save_frame
 from .stored_file import StoredFileError, decode_stored_file
-from .surfaces import default_checkup
+from .surfaces import MAX_SCORE_REPORT_BYTES, validate_model_score
 
 
 APPLICATION_ID = int.from_bytes(b"HUML", "big")
 RECEIPT_FIELDS = "id, saved_utc, sha256, length(frame) AS bytes, pending_before, pending_after, state"
 ARCHIVE_SCORE_SOURCE = "Colgate Connect 2.27.0 HE1 offline replay"
-MAX_SCORE_REPORT_BYTES = 1024 * 1024
 
 
 def check_schema(connection):
@@ -272,31 +271,6 @@ def read_recorded_frame(path: Path, number: int) -> bytes:
     """Read one original receipt after checking its stored SHA-256."""
     with open_archive(path) as connection:
         return _receipt_frame(connection, number)
-
-
-def validate_model_score(report, frame, digest):
-    """Check an HE1 replay report against a previously verified Classic frame and its digest."""
-    if not isinstance(report, dict) or report.get("brush_model") != "HE1":
-        raise ValueError("Expected an offline HE1 replay report.")
-    if report.get("frame_sha256") != digest:
-        raise ValueError("The replay SHA-256 differs from the selected archive receipt.")
-    decoded = decode_stored_file(frame)
-    if decoded.family != "Classic" or decoded.header_status or not decoded.samples:
-        raise ValueError("Scoring requires a successful Classic v2 recording with motion samples.")
-    for field, expected in (("timestamp_seconds", decoded.timestamp_seconds), ("motor_on_ms", decoded.active_time_ms)):
-        if type(report.get(field)) is not int or report[field] != expected:
-            raise ValueError(f"The replay {field} differs from the original recording.")
-    duration = report.get("duration_ms")
-    if type(duration) is not int or duration < 0:
-        raise ValueError("The replay duration_ms must be a nonnegative integer.")
-    coverage = report.get("coverage_percent")
-    if type(coverage) is not int or not 0 <= coverage <= 100:
-        raise ValueError("The replay coverage_percent must be an integer from 0 to 100.")
-    if not isinstance(report.get("processed_data"), dict):
-        raise ValueError("The replay must contain a processed_data object for all 16 surfaces.")
-    if coverage != default_checkup({"processed_data": report["processed_data"]})["coverage_percent"]:
-        raise ValueError("The replay coverage_percent disagrees with the saved surface passes.")
-    return coverage
 
 
 def save_model_score(path: Path, number: int, report: dict) -> dict:
