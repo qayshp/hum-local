@@ -13,13 +13,37 @@ Colgate Connect 2.27.0 evaluates the prompted zone on the phone for Hum Electric
 | Feedback | `SupervisedCallback16.onSupervisedResult` receives `SupervisedResult16`, which exposes a zone, correctness flag, orientation angles, and an optional performance result. Normal CoachPlus feedback credits the zone when the correctness flag is true **and** the returned zone matches the current target. | `oe0.c$a$a`, `pe0.a.e`, `com.kolibree.kml.SupervisedResult16` |
 | Summary | When the native context reports sufficient data, the app obtains `ProcessedBrushing16`, a checkup and updated zone-validator state. It has an explicit insufficient-data path. | `oe0.c.G` |
 
-The native constructor takes model-specific recurrent-network weights, angle and speed parameters, user/default zone-validator inputs, and a model flag. Some configuration resources are packaged in the APK, including protected GRU, KPI and zone-validator assets. The normal per-sample call and result callback stay within the app and its on-device KML library. The trace establishes a local scoring path. It does not establish that a fresh stock installation can start a session after the retirement or that another application has a supported API to call the scorer. No subscriptions, API keys or cloud requests occur in the traced per-sample call chain. The model-provider initialization is a separate prerequisite. Subjects, model settings, firmware and samples have not been validated here against an actual brush. See `se0.k.a`, `oe0.c.G` and `libkml_jni.so`.
+The native constructor takes model-specific recurrent-network weights, angle and speed parameters, user/default zone-validator inputs, and a model flag. Some configuration resources are packaged in the APK, including protected GRU, KPI and zone-validator assets. The normal per-sample call and result callback stay within the app and its on-device KML library. The separate Android replay prototype has run this path offline with the trained HE1 model. Stock-app onboarding and anatomical accuracy remain separate tests. See `se0.k.a`, `oe0.c.G` and `libkml_jni.so`.
 
 **Smart Rhythm (LC1) uses time-based result processing.** The model predicate in `if0.i.m` selects LC1 and Pulse Adopt. In `se0.g.a` this selects `pe0.d`, whose own string representation is `CoachPlusTimeBasedResultProcessor`. It advances through the zone schedule using ticks and durations without examining the supervised zone result in `pe0.d.c`. The signed resource `guidedBrushing_noCoverageBrush_feedback` tells the user to follow the indicated zone. HE1 and HB1 take the default result processor `pe0.a`. Share the timer interface across these models and report motion-derived credit only on a model and workflow that has been validated.
 
 The app also has a free-brushing path. Android class `fy0.l` passes motion and pause state to `FreeBrushingAppContext.addRawData` and retrieves a 16-zone result after `processFullBrushing()`. Its factory `cy0.a` takes the same kinds of model and validator inputs. The HE1 motion subscription in `wt0.x$a.W1` resolves the raw sensor and streaming-control characteristics. The inspected code supplies no evidence of a continuously reported anatomical zone on HE1's sensor fusion or detection characteristic.
 
 In Android 2.27.0, the raw stream setter `tt0.n2.W` (`0x3f9e38`) and encoder `E1` (`0x3f75f0`) address service 01, characteristic 04. Motor status arrives on service 04, characteristic 02, while file retrieval uses service 06. The offline retriever observes the inactive session flag through `rm0.s.c` (`0x3d5174`) and `rm0.s$a.b` (`0x3d4d7c`). The app applies a 500 ms debounce in `rm0.s.b` (`0x3d5120`), whose timer replacement is in `w81.l$b.f` (`0x38a0d4`). Those paths establish separate controls and a host scheduling stage. Whether the firmware queues a Classic file while raw streaming is enabled, and how long that takes, require the paired hardware trial. [Paired hardware trial](hardware-trial.md#capture-live-motion-during-the-same-trial)
+
+## Replay the archived live model
+
+Build the [Android lab APK](android-offline-scorer.md#run-in-a-disposable-android-emulator) from the current source. In the same offline ARM64 emulator, run the live replay with your local original 2.27.0 XAPK. The default fixture is an invented stream of 1,200 packets at 50 Hz. The replay feeds samples in order and records the feedback the original engine emits as it processes each window. The JSON report is written after the replay completes.
+
+```sh
+python tools/android-model-lab/live.py /path/to/2.27.0.xapk \
+  --lab-apk private/hum-score-lab.apk --serial emulator-5554 --output private/live-replay.json
+```
+
+The first result arrived on sample 25, at 480 ms on the supplied input timeline. The runtime then returned one result every 25 samples. In all four tests below, the reported zone followed the supplied target. Changing only the target changed the native correctness verdict for 26 results. The callback provides target-conditioned feedback. Anatomical zone detection still requires validation against observed brush positions.
+
+| Fixture | Input | Feedback updates | Updates earning prompt credit |
+| --- | --- | ---: | ---: |
+| `moving` | Invented motion, four targets and a 1.4-second pause | 48 | 26 |
+| `retargeted` | Same motion and pause, one different target | 48 | 0 |
+| `stationary` | Constant acceleration and zero gyro, same targets and pause as `moving` | 48 | 22 |
+| `paused` | Same moving packets, with pause set on every sample | 48 | 0 |
+
+Pass any of the fixture names with `--fixture`. `prompt_credit` is the conjunction of the supplied running state, the returned correctness flag and agreement between the target and reported zone. All 22 credited stationary updates reported `Underspeed`. The archived scorer also reported a full result available in the all-paused trial. The brush's motor notifications supply separate evidence of whether it is running. The replay passes motion and pause state to the scorer, whose quality output includes a pressure flag even with no measured pressure input.
+
+For a supplied input, pass `--motion` with version 1 JSON containing `accelerometer_scale`, `gyroscope_scale` and a `samples` array. Each sample contains the original 20-byte `raw_hex`, its `elapsed_ms` on a normalized motion timeline, a `paused` boolean and the prompted `target_zone` enum name. Use scale factors from the same handle. A Bluetooth capture or Windows motion log needs to be converted to this format with explicit target and pause information. In the invented fixture, the 16-bit sensor tick wraps while the supplied timeline continues in 20 ms steps. This verifies that the report retains the wrapped tick and input timestamp. It leaves the stock app's live clock handling and Windows receipt-time alignment unverified. [Capture original live packets](att-trace.md#save-live-motor-and-motion-evidence-from-an-existing-capture) · [Motion and calibration fields](clock-calibration.md#read-a-handles-motion-calibration)
+
+The lab loads the original default HE1 providers and the standard E2 and restricted validators. Its empty personal calibration vector represents a fresh profile. A small callback class compiled against signature declarations receives the live results. The runtime loads the original SDK classes and the lab's callback implementation. It copies the feedback before releasing the native objects. A stock app installation, account and network connection were absent from the verified emulator. [Android in-memory class loader](https://developer.android.com/reference/dalvik/system/InMemoryDexClassLoader)
 
 ## Independent offline implementation
 

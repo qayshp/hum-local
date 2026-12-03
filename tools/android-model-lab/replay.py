@@ -24,7 +24,6 @@ from stock_classic_fixture import stock_classic_frame
 PACKAGE = "org.humlocal.scorelab"
 BASE_SHA = "f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a"
 LIB_SHA = "869e4da994adf90996a766dd61c98581228d002fafe0004e526e162d2b1f4da2"
-INPUTS = ("archive.apk", "libkml_jni.so", "recording.brush")
 MAX_FRAME = 10250
 
 
@@ -108,31 +107,46 @@ class AndroidReplay:
                 raise ValueError(message)
             print(message, file=sys.stderr)
 
-    def replay(self, lab_apk, inputs):
+    def replay(self, lab_apk, inputs, *, live=False):
         self.check_guest()
         self.command("install", "-r", str(lab_apk))
         self.shell(f"run-as {PACKAGE} mkdir -p {self.directory}")
         try:
-            for name, content in zip(INPUTS, inputs, strict=True):
+            names = ("archive.apk", "libkml_jni.so", "motion.json" if live else "recording.brush")
+            for name, content in zip(names, inputs, strict=True):
                 path = f"{self.directory}/{name}"
                 self.shell(f"run-as {PACKAGE} sh -c 'exec 3>{path} && chmod 444 {path} && cat >&3'",
                            data=content)
             self.shell(f"am force-stop {PACKAGE}")
-            self.shell(f"am start -W -n {PACKAGE}/.ReplayActivity --es run {self.run_id}")
+            mode = " --ez live true" if live else ""
+            self.shell(f"am start -W -n {PACKAGE}/.ReplayActivity --es run {self.run_id}{mode}")
             return self.wait_result()
         finally:
             self.clean_up()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def replay_arguments(parser):
     parser.add_argument("xapk", type=Path, help="your local, original Colgate Connect 2.27.0 XAPK")
     parser.add_argument("--lab-apk", type=Path, required=True, help="APK built by the companion build.py")
-    parser.add_argument("--record", type=Path, help="Classic v2 file from a Hum Electric HE1 (default is invented)")
     parser.add_argument("--output", type=Path, help="new local JSON file instead of printing the result")
     parser.add_argument("--adb", default="adb", help="Android SDK adb executable")
     parser.add_argument("--adb-port", type=int, default=5037, help="local ADB server port")
     parser.add_argument("--serial", required=True, help="explicit isolated ARM64 emulator serial")
+
+
+def write_report(result, output):
+    answer = json.dumps(result, indent=2, allow_nan=False)
+    if output:
+        with output.open("x", encoding="utf-8", newline="\n") as destination:
+            destination.write(answer + "\n")
+    else:
+        print(answer)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    replay_arguments(parser)
+    parser.add_argument("--record", type=Path, help="Classic v2 file from a Hum Electric HE1 (default is invented)")
     args = parser.parse_args()
     try:
         if args.output and args.output.exists():
@@ -147,12 +161,7 @@ def main():
         if result["coverage_percent"] != default_checkup(result)["coverage_percent"]:
             raise ValueError("The Android and Hum Local default coverage computations disagree.")
         result["motor_on_ms"] = decoded.active_time_ms
-        answer = json.dumps(result, indent=2, allow_nan=False)
-        if args.output:
-            with args.output.open("x", encoding="utf-8", newline="\n") as destination:
-                destination.write(answer + "\n")
-        else:
-            print(answer)
+        write_report(result, args.output)
     except (OSError, ValueError, KeyError, BadZipFile, subprocess.SubprocessError) as error:
         parser.exit(1, f"Could not replay the stored brushing. {error}\n")
 

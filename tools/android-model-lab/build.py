@@ -18,6 +18,29 @@ def jdk(name):
     return name
 
 
+def compile_dex(android, d8, directory, sources, *, stubs=()):
+    classes, dex = directory / "classes", directory / "dex"
+    classes.mkdir(parents=True)
+    dex.mkdir()
+    subprocess.run([jdk("javac"), "-encoding", "UTF-8", "-source", "8", "-target", "8",
+                    "-classpath", android, "-d", classes, *sources, *stubs], check=True)
+    jar = directory / "classes.jar"
+    stub_jar = directory / "stubs.jar"
+    # Only the authored callback implementation is executable. The two signature
+    # stubs are available to the build tools and stay out of the generated DEX.
+    with ZipFile(jar, "w") as compiled, ZipFile(stub_jar, "w") as declarations:
+        for item in classes.rglob("*.class"):
+            name = item.relative_to(classes).as_posix()
+            if stubs and name.startswith("com/kolibree/kml/"):
+                declarations.write(item, name)
+            else:
+                compiled.write(item, name)
+    classpath = ["--classpath", stub_jar] if stubs else []
+    subprocess.run([d8, "--lib", android, *classpath, "--min-api", "35",
+                    "--output", dex, jar], check=True)
+    return dex / "classes.dex"
+
+
 def build(sdk, output, signing_key):
     android = sdk / "platforms" / "android-35" / "android.jar"
     tools = sdk / "build-tools" / "36.0.0"
@@ -35,22 +58,17 @@ def build(sdk, output, signing_key):
 
     with TemporaryDirectory(prefix="hum-score-build-") as temp:
         work = Path(temp)
-        classes, dex = work / "classes", work / "dex"
-        classes.mkdir()
-        dex.mkdir()
-        subprocess.run([jdk("javac"), "-encoding", "UTF-8", "-source", "8", "-target", "8",
-                        "-classpath", android, "-d", classes, SOURCE / "ReplayActivity.java"], check=True)
-        jar = work / "lab.jar"
-        with ZipFile(jar, "w") as compiled:
-            for item in classes.rglob("*.class"):
-                compiled.write(item, item.relative_to(classes).as_posix())
-        subprocess.run([d8, "--lib", android, "--min-api", "35", "--output", dex, jar], check=True)
+        bridge = SOURCE / "bridge"
+        app_dex = compile_dex(android, d8, work / "app", sorted(SOURCE.glob("*.java")))
+        callback_dex = compile_dex(android, d8, work / "bridge", [bridge / "LiveCallback.java"],
+                                   stubs=sorted((bridge / "stubs").glob("*.java")))
 
         unsigned, aligned, signed = (work / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
         subprocess.run([aapt, "link", "-I", android, "--manifest", SOURCE / "AndroidManifest.xml",
                         "-o", unsigned], check=True)
         with ZipFile(unsigned, "a") as apk:
-            apk.write(dex / "classes.dex", "classes.dex")
+            apk.write(app_dex, "classes.dex")
+            apk.write(callback_dex, "assets/hum-local-live-callback.dex")
         subprocess.run([align, "-f", "4", unsigned, aligned], check=True)
         if not signing_key.exists():
             subprocess.run([jdk("keytool"), "-genkeypair", "-storetype", "PKCS12", "-keystore", signing_key,

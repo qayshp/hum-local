@@ -47,6 +47,8 @@ Add `--with-scales` to save sensitivity-scaled axes or `--with-calibration` to a
 
 The desktop coach can collect observer-confirmed motion for an adult calibration trial. The project can then learn from those recordings and print experimental surface estimates during replay or a live Bluetooth stream. In public electric-brush recordings, a correction based on the sensor mounting diagrams raised cross-study exact-surface balanced accuracy from 0.42% to 36.88%. A separate within-study test reached 45.96% using three earlier labeled sessions from the same person. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
 
+The archived Android HE1 model also runs in the offline lab. It accepts motion packets with a prompted zone and emits successive correctness and quality updates. On an invented stationary stream, the model still awarded prompt credit while reporting underspeed. [Live replay and controls](docs/live-zones.md#replay-the-archived-live-model)
+
 The live evaluator can compare when to report or withhold a zone estimate and count false credit in deliberate wrong-surface trials. For saved Classic recordings there is a separate evaluator. It checks the observer labels against each original file and measures the estimate on whole held-out brushings. [Feedback evaluation](docs/labeled-trials.md#test-when-to-withhold-feedback) · [Stored Classic calibration and evaluation](docs/stored-calibration.md)
 
 ## Check brush status
