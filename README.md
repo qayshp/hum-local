@@ -82,9 +82,10 @@ Open `History.cmd` from the Windows bundle to view local captures saved by the c
 
 - **Open report** reads a saved Hum Local timeline CSV.
 - **Open captures** reads a folder with one local capture subfolder per handle.
+- **Open archive** reads a SQLite archive created by `hum_local.history_archive`.
 - **Open iPhone export** reads the JSON Lines file produced by the iPhone Realm reader.
 
-Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures or iPhone exports. Use `--report FILE` or `--captures DIR` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
+Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or iPhone exports. Use `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
 
 Create one folder per handle alias in a private directory, for example `captures/blue` and `captures/green`. Save each handle's `.brush` and `.legacy.json` files there, along with `observe` logs whose `--profile` matches the folder name. To generate the family CSV, run
 
@@ -93,6 +94,8 @@ python -m hum_local.timeline captures > family-history.csv
 ```
 
 The CSV keeps the start time, active seconds, alias, original filename and source of each observation. Within each alias, identical device files or observation logs count once. Repeated legacy peeks also count once when the queue grows and the saved session content matches. A live observation and a separately saved device file can describe the same brushing. They appear as separate source rows for comparison.
+
+Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include recordings directly from a saved archive. Repeat `--archive` for other handles. The reader checks each receipt's SHA-256 digest and decodes the stored timestamp and active duration. It uses the same handle alias as the coach's brush chooser on the computer that made the capture. Repeated copies of the same bytes under that alias count once, including copies present in the captures folder. The output identifies the source file and, for a row taken from a database, its receipt number.
 
 If a person has used multiple handles, give each physical handle its own capture folder and map both to the same person in a private roster. For example, a `private/family-roster.json` file could contain the following entries.
 

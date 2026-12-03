@@ -144,19 +144,48 @@ async def capture(path, identifier, *, erase_test_digest=None, connect=transport
         return result
 
 
-def read_archive(path: Path, output=None):
+@contextmanager
+def open_archive(path: Path):
     uri = path.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as connection:
         connection.row_factory = sqlite3.Row
+        connection.execute("BEGIN")
         check_schema(connection)
+        yield connection
+
+
+def checked_frame(row):
+    frame = row["frame"]
+    if not isinstance(frame, bytes) or sha256(frame).hexdigest() != row["sha256"]:
+        raise ValueError(f"Archive receipt {row['id']} failed the SHA-256 check.")
+    return frame
+
+
+def archived_frames(path: Path):
+    """Yield alias, receipt ID, verified digest, and original file bytes."""
+    try:
+        with open_archive(path) as connection:
+            handles = connection.execute("SELECT id FROM handle LIMIT 2").fetchall()
+            if len(handles) != 1 or not isinstance(handles[0][0], str) or not handles[0][0].strip():
+                raise ValueError("Expected exactly one handle identity in the archive.")
+            alias = transport.handle_alias(handles[0][0])
+            for row in connection.execute("SELECT id, sha256, frame FROM recording ORDER BY id"):
+                frame = checked_frame(row)
+                yield alias, row["id"], bytes.fromhex(row["sha256"]), frame
+    except (sqlite3.Error, ValueError) as error:
+        raise ValueError(f"{path}: {error}") from error
+
+
+def read_archive(path: Path, output=None):
+    with open_archive(path) as connection:
         rows = [dict(row) for row in
                 connection.execute(f"SELECT {RECEIPT_FIELDS} FROM recording ORDER BY id")]
         if output is not None:
             output.mkdir(mode=0o700, exist_ok=False)
             for row in rows:
-                frame = connection.execute("SELECT frame FROM recording WHERE id = ?", (row["id"],)).fetchone()[0]
-                if sha256(frame).hexdigest() != row["sha256"]:
-                    raise ValueError(f"Archive receipt {row['id']} failed the SHA-256 check.")
+                stored = connection.execute("SELECT id, sha256, frame FROM recording WHERE id = ?",
+                                            (row["id"],)).fetchone()
+                frame = checked_frame(stored)
                 filename = f"record-{row['id']:06d}.brush"
                 row["exported"] = save_frame(output / filename, frame)["path"]
     return rows

@@ -18,13 +18,14 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 
 ## View brushing history
 
-**History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open report** for a saved Hum Local timeline CSV, or **Open iPhone export** for brushing rows recovered from an iPhone Realm database.
+**History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open archive** for a Hum Local brushing database, **Open report** for a saved Hum Local timeline CSV, or **Open iPhone export** for brushing rows recovered from an iPhone Realm database.
 
-Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people and handles in local captures or iPhone exports. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline) · [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
+Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people and handles in local captures, archives, or iPhone exports. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline) · [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
 
 ```powershell
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --report "C:\path\family-history.csv"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --captures "$env:LOCALAPPDATA\HumLocal\captures" --roster "C:\path\family-roster.json"
+.\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --archive "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 ```
 
 ## Capture and export from PowerShell
@@ -43,6 +44,7 @@ The offline archive can save the first queued file to a SQLite database. A norma
 New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
 .\runtime\python.exe -I -m hum_local.history_archive capture BRUSH_ID "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 .\runtime\python.exe -I -m hum_local.history_archive inspect "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
+.\runtime\python.exe -I -m hum_local.timeline --archive "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 ```
 
 To bring in iPhone brushing history that has already synced to Apple Health, export your Health data on the phone and copy the ZIP to this computer. Replace the input path and person alias with your own. The bundle includes the extractor.

@@ -145,15 +145,18 @@ class HistoryWindow:
         style.map("History.Open.TButton", background=[("active", "#247764"), ("pressed", "#114a3d")])
 
         heading = tk.Frame(root, bg=PAPER)
-        heading.pack(fill="x", padx=24, pady=(20, 12))
+        heading.pack(fill="x", padx=24, pady=(20, 8))
         tk.Label(heading, text="Brushing history", bg=PAPER, fg=INK,
                  font=(family, 24, "bold")).pack(side="left")
+        actions = tk.Frame(root, bg=PAPER)
+        actions.pack(fill="x", padx=24, pady=(0, 12))
         for text, command, button_style in (
             ("Open report…", self.open_report, "History.Open.TButton"),
             ("Open captures…", self.open_captures, "History.TButton"),
+            ("Open archive…", self.open_archive, "History.TButton"),
             ("Open iPhone export…", self.open_iphone, "History.TButton"),
         ):
-            ttk.Button(heading, text=text, style=button_style, command=command).pack(side="right", padx=(6, 0))
+            ttk.Button(actions, text=text, style=button_style, command=command).pack(side="left", padx=(0, 6))
 
         filters = tk.Frame(root, bg=PAPER)
         filters.pack(fill="x", padx=24, pady=(0, 10))
@@ -251,7 +254,9 @@ class HistoryWindow:
                 records = read_report(path)
             else:
                 ios = kind == "iPhone export"
-                rows = timeline(None if ios else path, self.roster, ios_realm=(path,) if ios else ())
+                archive = kind == "Hum archive"
+                rows = timeline(path if kind == "capture folder" else None, self.roster,
+                                archives=(path,) if archive else (), ios_realm=(path,) if ios else ())
                 columns = report_columns(roster=self.roster is not None, ios_realm=ios)
                 records = [dict(zip(columns, row, strict=True)) for row in rows]
             self.load_records(records, path.name)
@@ -271,6 +276,13 @@ class HistoryWindow:
         folder = filedialog.askdirectory(parent=self.root, title="Open a folder of brush captures", mustexist=True)
         if folder:
             self._load(Path(folder), "capture folder")
+
+    def open_archive(self):
+        filename = filedialog.askopenfilename(parent=self.root, title="Open a Hum Local brushing archive",
+                                              filetypes=[("SQLite archives", "*.sqlite3 *.sqlite *.db"),
+                                                         ("All files", "*")])
+        if filename:
+            self._load(Path(filename), "Hum archive")
 
     def open_iphone(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a saved iPhone brushing export",
@@ -294,7 +306,7 @@ class HistoryWindow:
             if not self._load(*self.loaded_input):
                 self.roster = previous
         else:
-            self.status.set("Roster selected for local captures and iPhone exports.")
+            self.status.set("Roster selected for local history files.")
 
 
 def main(argv=None):
@@ -302,12 +314,15 @@ def main(argv=None):
     start = parser.add_mutually_exclusive_group()
     start.add_argument("--report", type=Path, help="open a saved Hum Local CSV report")
     start.add_argument("--captures", type=Path, help="open a directory of local capture subfolders")
-    parser.add_argument("--roster", type=Path, help="optional roster for opening captures or iPhone exports")
+    start.add_argument("--archive", type=Path, help="open a Hum Local brushing archive database")
+    parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
     root = tk.Tk()
     window = HistoryWindow(root, options.roster)
     if options.report:
         root.after_idle(window._load, options.report, "report")
+    elif options.archive:
+        root.after_idle(window._load, options.archive, "Hum archive")
     elif options.captures and options.captures.is_dir():
         root.after_idle(window._load, options.captures, "capture folder")
     root.mainloop()

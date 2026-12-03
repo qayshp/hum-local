@@ -192,3 +192,34 @@ class HistoryWindowIntegration(TestCase):
                 self.apply_filters("Unassigned", "iOS Realm")
                 unmapped, = self.visible_rows()
                 self.assertTrue({"Unassigned", "36s", "iOS Realm"}.issubset(unmapped))
+
+    def test_open_archive_displays_a_saved_receipt_and_refreshes_its_roster(self):
+        from hum_local.history_archive import open_for_capture, record_frame
+        from hum_local.transport import handle_alias
+        from test_history_archive import classic
+
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            archive = base / "synthetic.sqlite3"
+            identifier = "fictional-brush"
+            with open_for_capture(archive, identifier) as connection:
+                record_frame(connection, classic(), 1)
+            roster = base / "roster.json"
+            alias = handle_alias(identifier)
+            roster.write_text(json.dumps({"people": [{"id": "Alex", "handles": [{"id": alias}]}]}),
+                              encoding="utf-8")
+            self.window = HistoryWindow(self.root)
+            with patch("hum_local.history_viewer.filedialog.askopenfilename",
+                       side_effect=[str(archive), str(roster)]):
+                self.window.open_archive()
+                item, = self.window.table.get_children()
+                self.assertTrue({f"Handle · {alias}", "0.5s", "stored Classic"}
+                                .issubset(self.window.table.item(item, "values")))
+                self.window.open_roster()
+            self.apply_filters("Person · Alex", "stored Classic")
+            item, = self.window.table.get_children()
+            self.window.table.selection_set(item)
+            self.window.show_detail()
+            detail = self.window.detail.get()
+            self.assertIn("synthetic.sqlite3 (receipt 1)", detail)
+            self.assertNotIn(identifier, detail)

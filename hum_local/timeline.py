@@ -10,6 +10,7 @@ from math import isfinite
 from pathlib import Path
 import sys
 
+from .history_archive import archived_frames
 from .stored_file import decode_stored_file
 from .surfaces import default_checkup, surface_times
 
@@ -280,17 +281,26 @@ def _chronological_date(row, ios_indexes):
     return datetime.max.replace(tzinfo=timezone.utc)
 
 
-def timeline(root, roster=None, *, android_room=(), apple_health=(), ios_realm=()):
+def _stored_row(profile, frame, file):
+    record = decode_stored_file(frame)
+    start = datetime.fromtimestamp(record.timestamp_seconds, timezone.utc).isoformat()
+    active_seconds = record.active_time_ms / 1000 if record.active_time_ms is not None else None
+    return (profile, start, active_seconds, "stored " + record.family,
+            f"device status {record.header_status}", file)
+
+
+def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=()):
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
     rows = []
     seen = set()
     owners, room_people, ios_people, people = _roster(roster) if roster is not None else (None, {}, {}, set())
+    archive_inputs = list(archives)
     room_inputs = list(android_room)
     health_inputs = list(apple_health)
     ios_inputs = list(ios_realm)
-    if root is None and not (room_inputs or health_inputs or ios_inputs):
-        raise ValueError("Supply a capture directory or at least one app export.")
+    if root is None and not (archive_inputs or room_inputs or health_inputs or ios_inputs):
+        raise ValueError("Supply a capture directory, a Hum archive, or an app export.")
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
         raise ValueError("An Android Room export was supplied more than once.")
@@ -302,7 +312,11 @@ def timeline(root, roster=None, *, android_room=(), apple_health=(), ios_realm=(
     ios_paths = {path.resolve() for path in ios_inputs}
     if len(ios_paths) != len(ios_inputs) or ios_paths & (room_paths | health_paths):
         raise ValueError("An iOS Realm export was supplied more than once.")
+    archive_paths = {path.resolve() for path in archive_inputs}
     imported_paths = room_paths | health_paths | ios_paths
+    if len(archive_paths) != len(archive_inputs) or archive_paths & imported_paths:
+        raise ValueError("A Hum archive was supplied more than once.")
+    imported_paths |= archive_paths
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
@@ -334,15 +348,22 @@ def timeline(root, roster=None, *, android_room=(), apple_health=(), ios_realm=(
                 rows.extend(observed(path, profile))
                 continue
             with path.open("rb") as stream:
-                record = decode_stored_file(stream.read(10251))
-            start = datetime.fromtimestamp(record.timestamp_seconds, timezone.utc).isoformat()
-            active = record.active_time_ms
-            rows.append((profile, start, active / 1000 if active is not None else None,
-                         "stored " + record.family, f"device status {record.header_status}", path.name))
+                rows.append(_stored_row(profile, stream.read(10251), path.name))
         except (ValueError, OSError, KeyError, TypeError) as exc:
             raise ValueError(f"{path}: {exc}") from exc
+    for path in archive_inputs:
+        for profile, receipt_id, content_hash, frame in archived_frames(path):
+            digest = (profile, ".brush", content_hash)
+            if digest in seen:
+                continue
+            file = f"{path} (receipt {receipt_id})"
+            try:
+                rows.append(_stored_row(profile, frame, file))
+            except (ValueError, OSError) as exc:
+                raise ValueError(f"{file}: {exc}") from exc
+            seen.add(digest)
     if owners is not None:
-        rows = [(*row, owners[row[0]]) for row in rows]
+        rows = [(*row, owners.get(row[0])) for row in rows]
     app_fields = _app_columns(room_inputs, health_inputs, ios_inputs)
     if app_fields:
         source_index = len(FIELDS) + int(owners is not None)
@@ -375,6 +396,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path, nargs="?", help="directory containing one subfolder per local alias")
     parser.add_argument("--roster", type=Path, help="JSON mapping handle aliases to people; adds a person CSV column")
+    parser.add_argument("--archive", type=Path, action="append", default=[],
+                        help="Hum Local brushing archive database (repeat to add more)")
     parser.add_argument("--android-room", type=Path, action="append", default=[],
                         help="JSON Lines export from hum_local.android_room (repeat to add more)")
     parser.add_argument("--apple-health", nargs=2, metavar=("PROFILE", "FILE"), action="append", default=[],
@@ -384,8 +407,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
-        rows = timeline(args.root, args.roster, android_room=args.android_room, apple_health=health_inputs,
-                        ios_realm=args.ios_realm)
+        rows = timeline(args.root, args.roster, archives=args.archive, android_room=args.android_room,
+                        apple_health=health_inputs, ios_realm=args.ios_realm)
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
