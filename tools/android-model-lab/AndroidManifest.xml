@@ -4,13 +4,15 @@
     <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-    <application android:label="Hum Local Score Lab" android:debuggable="true"
+    <application android:label="Hum Local" android:debuggable="true"
         android:allowBackup="false">
-        <activity android:name=".ReplayActivity" android:exported="true">
+        <activity android:name=".CoachActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".ReplayActivity" android:exported="true"/>
     </application>
 </manifest>

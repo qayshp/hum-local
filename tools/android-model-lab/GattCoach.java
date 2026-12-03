@@ -43,12 +43,13 @@ final class GattCoach extends BluetoothGattCallback {
     private static final UUID MARKER = UUID.fromString("c24721d1-f15d-4a35-bf80-65d0786894cc");
     private static final UUID DEVICE = UUID.fromString("04000000-a1d0-4989-b640-cfb64e5c34e0");
     private static final UUID SENSORS = UUID.fromString("01000000-a1d0-4989-b640-cfb64e5c34e0");
+    private static final UUID VERSION = UUID.fromString("01000004-55d0-4989-b640-cfb64e5c34e0");
     private static final UUID PARAMS = UUID.fromString("02000004-55d0-4989-b640-cfb64e5c34e0");
     private static final UUID RAW = UUID.fromString("01000001-55d0-4989-b640-cfb64e5c34e0");
     private static final UUID CONTROL = UUID.fromString("04000001-55d0-4989-b640-cfb64e5c34e0");
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
-    private enum Stage { SCAN, CONNECT, DISCOVER, MARKER, MOTOR_NOTIFY, RAW_NOTIFY, SCALES, ENABLE, LIVE, DISABLE }
+    private enum Stage { SCAN, CONNECT, DISCOVER, MARKER, VERSION, MOTOR_NOTIFY, RAW_NOTIFY, SCALES, ENABLE, LIVE, DISABLE }
     private enum Motor { UNKNOWN, IDLE, RUNNING, PAUSED, ENDED }
 
     private final Context context;
@@ -56,6 +57,9 @@ final class GattCoach extends BluetoothGattCallback {
     private final Handler handler;
     private final Consumer<String> show;
     private final GuidedPlan guide;
+    private final BluetoothDevice selected;
+    private final boolean labFixture;
+    private final byte hand;
     private final CountDownLatch done = new CountDownLatch(1);
     private final JSONArray motor = new JSONArray();
     private final Runnable motionTimeout = this::motionTimedOut;
@@ -87,24 +91,38 @@ final class GattCoach extends BluetoothGattCallback {
     private long readyAt;
     private long lastMotionArrival = -1;
 
-    private GattCoach(Context context, ArchivedEngine engine, Handler handler, Consumer<String> show, boolean guided) {
+    private GattCoach(Context context, ArchivedEngine engine, Handler handler, Consumer<String> show, boolean guided,
+                      BluetoothDevice selected, boolean rightHanded) {
         this.context = context;
         this.engine = engine;
         this.handler = handler;
         this.show = show;
         guide = new GuidedPlan(guided);
+        this.selected = selected;
+        labFixture = selected == null || ADDRESS.equals(selected.getAddress());
+        hand = (byte) (rightHanded ? 1 : 0);
     }
 
     static JSONObject run(Context context, ArchivedEngine engine, Consumer<String> show, boolean guided)
             throws Exception {
+        return run(context, engine, show, guided, null, true);
+    }
+
+    static JSONObject runSelected(Context context, ArchivedEngine engine, Consumer<String> show,
+                                  BluetoothDevice device, boolean rightHanded) throws Exception {
+        return run(context, engine, show, true, device, rightHanded);
+    }
+
+    private static JSONObject run(Context context, ArchivedEngine engine, Consumer<String> show, boolean guided,
+                                  BluetoothDevice selected, boolean rightHanded) throws Exception {
         HandlerThread thread = new HandlerThread("hum-gatt");
         thread.start();
         Handler handler = new Handler(thread.getLooper());
-        GattCoach coach = new GattCoach(context, engine, handler, show, guided);
-        handler.post(() -> coach.step(coach::scan));
+        GattCoach coach = new GattCoach(context, engine, handler, show, guided, selected, rightHanded);
+        handler.post(() -> coach.step(coach::start));
         try {
-            if (!coach.done.await(guided ? 145 : 24, TimeUnit.SECONDS)) {
-                throw new IOException("The synthetic brush did not finish its Bluetooth session");
+            if (!coach.done.await(selected != null ? 300 : guided ? 145 : 24, TimeUnit.SECONDS)) {
+                throw new IOException("The brush did not finish its Bluetooth session");
             }
             if (coach.failure != null) {
                 throw coach.failure;
@@ -165,6 +183,22 @@ final class GattCoach extends BluetoothGattCallback {
         scanner.startScan(Collections.singletonList(filter), settings, scanEvents);
     }
 
+    private void start() throws IOException {
+        if (selected == null) {
+            scan();
+        } else {
+            connect(selected);
+        }
+    }
+
+    private void connect(BluetoothDevice device) throws IOException {
+        stage = Stage.CONNECT;
+        show.accept("Connecting to the brush");
+        gatt = device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE,
+                                  BluetoothDevice.PHY_LE_1M_MASK, handler);
+        check(gatt != null, "Android did not start a Bluetooth connection");
+    }
+
     private final ScanCallback scanEvents = new ScanCallback() {
         @Override
         public void onScanResult(int type, ScanResult result) {
@@ -178,10 +212,7 @@ final class GattCoach extends BluetoothGattCallback {
                 check(model != null && model.length >= 6 && model[5] == 6,
                         "The lab advertisement did not identify model 6");
                 stopScan();
-                stage = Stage.CONNECT;
-                gatt = result.getDevice().connectGatt(context, false, GattCoach.this,
-                        BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, handler);
-                check(gatt != null, "Android did not start a Bluetooth connection");
+                connect(result.getDevice());
             }));
         }
 
@@ -221,16 +252,20 @@ final class GattCoach extends BluetoothGattCallback {
             params = characteristic(DEVICE, PARAMS);
             raw = characteristic(SENSORS, RAW);
             control = characteristic(SENSORS, CONTROL);
-            BluetoothGattCharacteristic marker = characteristic(MARKER_SERVICE, MARKER);
-            stage = Stage.MARKER;
-            check(gatt.readCharacteristic(marker), "Could not read the lab marker");
+            if (labFixture) {
+                BluetoothGattCharacteristic marker = characteristic(MARKER_SERVICE, MARKER);
+                stage = Stage.MARKER;
+                check(gatt.readCharacteristic(marker), "Could not read the lab marker");
+            } else {
+                readVersions();
+            }
         });
     }
 
     private BluetoothGattCharacteristic characteristic(UUID serviceId, UUID valueId) throws IOException {
         BluetoothGattService service = gatt.getService(serviceId);
         BluetoothGattCharacteristic value = service == null ? null : service.getCharacteristic(valueId);
-        check(value != null, "The selected brush is missing a required lab characteristic");
+        check(value != null, "The selected brush is missing a required characteristic");
         return value;
     }
 
@@ -240,11 +275,36 @@ final class GattCoach extends BluetoothGattCallback {
             if (link != gatt) {
                 return;
             }
-            check(stage == Stage.MARKER && MARKER.equals(value.getUuid()) && status == BluetoothGatt.GATT_SUCCESS
-                    && Arrays.equals(bytes, NAME.getBytes(StandardCharsets.US_ASCII)), "Lab marker did not verify");
-            stage = Stage.MOTOR_NOTIFY;
-            subscribe(params);
+            if (stage == Stage.MARKER) {
+                check(MARKER.equals(value.getUuid()) && status == BluetoothGatt.GATT_SUCCESS
+                        && Arrays.equals(bytes, NAME.getBytes(StandardCharsets.US_ASCII)), "Lab marker did not verify");
+                if (selected == null) {
+                    subscribeMotor();
+                } else {
+                    readVersions();
+                }
+            } else {
+                check(stage == Stage.VERSION && VERSION.equals(value.getUuid())
+                        && status == BluetoothGatt.GATT_SUCCESS && normalVersions(bytes),
+                      "The selected brush did not report a supported normal firmware response");
+                subscribeMotor();
+            }
         });
+    }
+
+    private void readVersions() throws IOException {
+        stage = Stage.VERSION;
+        check(gatt.readCharacteristic(characteristic(DEVICE, VERSION)), "Could not read the brush version");
+    }
+
+    private static boolean normalVersions(byte[] bytes) {
+        return (bytes.length == 16 || bytes.length == 17) && bytes[11] == 0
+                && (bytes.length == 16 || bytes[16] == 0 || bytes[16] == 1);
+    }
+
+    private void subscribeMotor() throws IOException {
+        stage = Stage.MOTOR_NOTIFY;
+        subscribe(params);
     }
 
     private void subscribe(BluetoothGattCharacteristic value) throws IOException {
@@ -293,7 +353,8 @@ final class GattCoach extends BluetoothGattCallback {
             } else if (stage == Stage.ENABLE && CONTROL.equals(value.getUuid())) {
                 stage = Stage.LIVE;
                 if (state == Motor.UNKNOWN || state == Motor.IDLE) {
-                    showCoach("Ready", SystemClock.elapsedRealtime());
+                    showCoach(selected == null ? "Ready" : "Press the brush’s power button to start",
+                              SystemClock.elapsedRealtime());
                 }
             } else {
                 check(stage == Stage.DISABLE && CONTROL.equals(value.getUuid()), "Unexpected BLE write reply");
@@ -332,8 +393,8 @@ final class GattCoach extends BluetoothGattCallback {
         write(control, streamCommand(true));
     }
 
-    private static byte[] streamCommand(boolean active) {
-        return new byte[] {(byte) (active ? 1 : 0), 0, 0x32, 1};
+    private byte[] streamCommand(boolean active) {
+        return new byte[] {(byte) (active ? 1 : 0), 0, 0x32, hand};
     }
 
     private void motorStatus(byte[] bytes) throws Exception {
@@ -347,7 +408,11 @@ final class GattCoach extends BluetoothGattCallback {
             return;
         }
         if (state == Motor.UNKNOWN) {
-            check(next == Motor.IDLE, "The lab brush did not send its initial idle state");
+            if (next == Motor.PAUSED && selected != null) {
+                show.accept("Start the brush to begin counting motor-on time");
+                return;
+            }
+            check(selected != null || next == Motor.IDLE, "The lab brush did not send its initial idle state");
         }
         if (state == Motor.RUNNING) {
             motorTime += now - runningSince;
@@ -513,12 +578,15 @@ final class GattCoach extends BluetoothGattCallback {
     }
 
     private void finish() throws Exception {
-        result = scorer.report().put("fixture", NAME).put("guidance", guide.report())
+        result = scorer.report().put("guidance", guide.report())
                 .put("motor", motor).put("motor_on_ms", motorTime)
                 .put("sensor_packets_received", receivedPackets).put("sensor_tick_wraps", wraps)
                 .put("duplicate_ticks", duplicates).put("missing_ticks", missingTicks)
                 .put("motion_timeouts", motionTimeouts)
                 .put("movement_feedback_count", positiveCues).put("stream_disable_acknowledged", true);
+        if (labFixture) {
+            result.put("fixture", NAME);
+        }
         if (guide.mode().equals("single_area")) {
             result.put("target_zone", guide.zone());
         }

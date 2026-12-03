@@ -3,12 +3,8 @@ package org.humlocal.scorelab;
 import android.app.Activity;
 import static org.humlocal.scorelab.ArchivedEngine.KML;
 
-import android.content.res.Configuration;
 import android.content.res.Resources;
-import android.content.res.loader.ResourcesLoader;
-import android.content.res.loader.ResourcesProvider;
 import android.os.Bundle;
-import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -62,7 +58,8 @@ public final class ReplayActivity extends Activity {
         }
         try {
             File archive = pinned(input, "archive.apk", APK_SHA);
-            Resources resources = loadResources(archive);
+            checkpoint("read resources");
+            Resources resources = ArchivedEngine.loadResources(this, archive);
             new Thread(() -> {
                 try {
                     checkpoint("verify inputs");
@@ -129,19 +126,6 @@ public final class ReplayActivity extends Activity {
         File temporary = new File(parent, name + ".part");
         Files.write(temporary.toPath(), content.getBytes(StandardCharsets.UTF_8));
         Files.move(temporary.toPath(), new File(parent, name).toPath(), StandardCopyOption.ATOMIC_MOVE);
-    }
-
-    private Resources loadResources(File archive) throws IOException {
-        checkpoint("read resources");
-        // Keep vendor resources in a managed resource context separate from the UI.
-        Configuration configuration = new Configuration(getResources().getConfiguration());
-        Resources resources = createConfigurationContext(configuration).getResources();
-        ResourcesLoader loader = new ResourcesLoader();
-        try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(archive, ParcelFileDescriptor.MODE_READ_ONLY)) {
-            loader.addProvider(ResourcesProvider.loadFromApk(descriptor));
-        }
-        resources.addLoaders(loader);
-        return resources;
     }
 
     static String hexDigest(byte[] bytes) {

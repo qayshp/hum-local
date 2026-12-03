@@ -6,10 +6,12 @@ from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 
 SOURCE = Path(__file__).resolve().parent
+ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
 def jdk(name):
@@ -41,7 +43,26 @@ def compile_dex(android, d8, directory, sources, *, stubs=()):
     return dex / "classes.dex"
 
 
-def build(sdk, output, signing_key):
+def manifest_for(work, standalone):
+    manifest = SOURCE / "AndroidManifest.xml"
+    if not standalone:
+        return manifest
+    tree = ElementTree.parse(manifest)
+    tree.getroot().set("package", "org.humlocal.coach")
+    application = tree.find("application")
+    application.set(ANDROID + "debuggable", "false")
+    for activity in list(application.findall("activity")):
+        if activity.get(ANDROID + "name") == ".ReplayActivity":
+            application.remove(activity)
+        else:
+            activity.set(ANDROID + "name", "org.humlocal.scorelab.CoachActivity")
+    ElementTree.register_namespace("android", ANDROID[1:-1])
+    result = work / "AndroidManifest.xml"
+    tree.write(result, encoding="utf-8", xml_declaration=True)
+    return result
+
+
+def build(sdk, output, signing_key, *, standalone=False):
     android = sdk / "platforms" / "android-35" / "android.jar"
     tools = sdk / "build-tools" / "36.0.0"
     aapt = tools / ("aapt2.exe" if os.name == "nt" else "aapt2")
@@ -64,7 +85,7 @@ def build(sdk, output, signing_key):
                                    stubs=sorted((bridge / "stubs").glob("*.java")))
 
         unsigned, aligned, signed = (work / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
-        subprocess.run([aapt, "link", "-I", android, "--manifest", SOURCE / "AndroidManifest.xml",
+        subprocess.run([aapt, "link", "-I", android, "--manifest", manifest_for(work, standalone),
                         "-o", unsigned], check=True)
         with ZipFile(unsigned, "a") as apk:
             apk.write(app_dex, "classes.dex")
@@ -86,10 +107,12 @@ def main():
     parser.add_argument("sdk", type=Path, help="SDK with Android API 35 and Build Tools 36.0.0")
     parser.add_argument("output", type=Path, help="new destination for the lab APK")
     parser.add_argument("--lab-key", type=Path, help="lab signing key (default is hum-score-lab.p12 beside the APK)")
+    parser.add_argument("--standalone", action="store_true",
+                        help="build the non-debuggable coaching app with no lab entry activity")
     args = parser.parse_args()
     try:
         signing_key = args.lab_key or args.output.with_name("hum-score-lab.p12")
-        build(args.sdk.resolve(), args.output.resolve(), signing_key.resolve())
+        build(args.sdk.resolve(), args.output.resolve(), signing_key.resolve(), standalone=args.standalone)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Could not build the Android lab APK. {error}\n")
     print(args.output.resolve())

@@ -3,9 +3,14 @@ package org.humlocal.scorelab;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.AssetManager;
+import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.content.res.loader.ResourcesLoader;
+import android.content.res.loader.ResourcesProvider;
+import android.os.ParcelFileDescriptor;
 import dalvik.system.DexClassLoader;
 import java.io.File;
+import java.io.IOException;
 
 final class ArchivedEngine {
     static final String KML = "com.kolibree.kml.";
@@ -15,6 +20,18 @@ final class ArchivedEngine {
     private final Object speed;
     private final Object angle;
     private final Object validator;
+
+    static Resources loadResources(Context caller, File archive) throws IOException {
+        // Vendor resource IDs stay in a managed context separate from the UI.
+        Configuration configuration = new Configuration(caller.getResources().getConfiguration());
+        Resources resources = caller.createConfigurationContext(configuration).getResources();
+        ResourcesLoader loader = new ResourcesLoader();
+        try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(archive, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            loader.addProvider(ResourcesProvider.loadFromApk(descriptor));
+        }
+        resources.addLoaders(loader);
+        return resources;
+    }
 
     ArchivedEngine(Context caller, File input, File archive, Resources resources) throws Exception {
         sdk = new DexClassLoader(archive.getPath(), null, input.getPath(), caller.getClassLoader());

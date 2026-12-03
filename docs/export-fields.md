@@ -4,7 +4,7 @@ Sync each handle and check the date and time of its most recent session in Colga
 
 ## What the emailed request returned
 
-On December 3, 2026, four Colgate Connect requests from one shared account each downloaded a two-page PDF. Changing the selected profile did not change which profiles appeared. Each PDF included account metadata and a `profiles` list with identifiers, owner flags, and settings such as `brushing_goal_time`. Comparing the extracted text showed differences only in two account timestamp fields and a profile picture URL. None contained individual brushing records, duration or coverage measurements, or embedded attachments. The result describes the tested Connect account.
+On December 3, 2026, four Colgate Connect requests from one shared account each downloaded a two-page PDF. Every PDF listed the same four profiles across all four selections. Each PDF included account metadata and a `profiles` list with identifiers, owner flags, and settings such as `brushing_goal_time`. Comparing the extracted text showed differences only in two account timestamp fields and a profile picture URL. None contained individual brushing records, duration or coverage measurements, or embedded attachments. The result describes the tested Connect account.
 
 The retirement FAQ describes how to request the emailed link and gives it a ten-minute lifetime. In Android 1.16.0, 2.11.0, 2.13.0 and 2.27.0, the signed app annotates the same account export-request route. In 2.27.0, `a41.a.m` makes that request, and `a41.c$k.a` treats HTTP 204 as acknowledgment. The request handler does not declare a download format. [Colgate retirement FAQ](https://shop.colgate.com/pages/colgate-connect-retirement)
 
