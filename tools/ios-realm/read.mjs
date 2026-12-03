@@ -6,6 +6,9 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const TABLE = "KLBrushing";
+const PROFILE_TABLE = "KLProfile";
+const PROFILE_IDS = ["key", "remoteObjectId"];
+const PROFILE_NAMES = ["firstName", "lastName"];
 // Accessor names observed in Colgate Connect 2.18.2, 2.19.0 and 2.20.0.
 // A getter alone does not establish persistence, type, units or semantics.
 const FIELDS = [
@@ -15,10 +18,11 @@ const FIELDS = [
   "checkupAverage",
 ];
 
-const USAGE = `Usage: node read.mjs COPY.realm [--out NEW.jsonl] [--row N] [--upgrade-copy]
+const USAGE = `Usage: node read.mjs COPY.realm [--out NEW.jsonl | --profile-report NEW.json] [--row N] [--upgrade-copy]
 
 With no output argument, list KLBrushing fields and count without reading row values.
 With --out, save only the known brushing fields to a new local file.
+With --profile-report, save private profile fields and observed link evidence to a new local file.
 Use --row with --out for one 1-based export row. It is not a persistent ID.
 Use --upgrade-copy if needed to open an older format on a disposable copy.`;
 
@@ -42,36 +46,127 @@ function assignedDay(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : undefined;
 }
 
-function exportRows(path, records, fields, row, Realm, schema) {
-  const first = row === undefined ? 1 : row;
-  const last = row === undefined ? records.length : row;
-  if (row !== undefined && row > records.length) throw new Error(`Row ${row} is outside the table.`);
+function writePrivate(path, write) {
   const directory = mkdtempSync(join(dirname(path), ".hum-realm-"));
   try {
-    const staged = join(directory, "brushings.jsonl");
-    const unsupportedFields = new Set();
+    const staged = join(directory, "output");
     const writer = openSync(staged, "wx", 0o600);
+    let result;
     try {
-      for (let i = first; i <= last; i++) {
-        const fieldsOut = {};
-        for (const field of fields) {
-          const stored = records[i - 1][field];
-          const value = stored && field === "assignedDate" && schema.properties[field].objectType === "KLAssignableDate"
-            ? assignedDay(stored) : scalar(stored, Realm);
-          if (value === undefined) unsupportedFields.add(field);
-          else fieldsOut[field] = value;
-        }
-        writeFileSync(writer, JSON.stringify({ source: "iOS Realm", table: TABLE, row: i, fields: fieldsOut }) + "\n");
-      }
+      result = write(writer);
       fsyncSync(writer);
     } finally {
       closeSync(writer);
     }
     linkSync(staged, path);
-    return { written: last - first + 1, unsupported_fields: [...unsupportedFields] };
+    return result;
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+function exportRows(path, records, fields, row, Realm, schema) {
+  const first = row === undefined ? 1 : row;
+  const last = row === undefined ? records.length : row;
+  if (row !== undefined && row > records.length) throw new Error(`Row ${row} is outside the table.`);
+  return writePrivate(path, (writer) => {
+    const unsupportedFields = new Set();
+    for (let i = first; i <= last; i++) {
+      const fieldsOut = {};
+      for (const field of fields) {
+        const stored = records[i - 1][field];
+        const value = stored && field === "assignedDate" && schema.properties[field].objectType === "KLAssignableDate"
+          ? assignedDay(stored) : scalar(stored, Realm);
+        if (value === undefined) unsupportedFields.add(field);
+        else fieldsOut[field] = value;
+      }
+      writeFileSync(writer, JSON.stringify({ source: "iOS Realm", table: TABLE, row: i, fields: fieldsOut }) + "\n");
+    }
+    return { written: last - first + 1, unsupported_fields: [...unsupportedFields] };
+  });
+}
+
+function identifier(value, Realm) {
+  if (typeof value === "string" && value.trim()) return value;
+  if (Number.isSafeInteger(value)) return value;
+  if (value instanceof Realm.BSON.ObjectId || value instanceof Realm.BSON.UUID) return value.toHexString();
+  return null;
+}
+
+function profileFields(profile, schema, Realm) {
+  const fields = {};
+  for (const name of PROFILE_IDS) {
+    if (!Object.hasOwn(schema.properties, name)) continue;
+    const value = identifier(profile[name], Realm);
+    if (value !== null) fields[name] = value;
+  }
+  for (const name of PROFILE_NAMES) {
+    if (Object.hasOwn(schema.properties, name) && typeof profile[name] === "string") fields[name] = profile[name];
+  }
+  return fields;
+}
+
+function linksTo(schema, table) {
+  return Object.entries(schema.properties).filter(([, property]) =>
+    property.objectType === table && ["object", "list", "set"].includes(property.type));
+}
+
+function profileReport(realm, records, brushingSchema, Realm, sourceHash) {
+  const profileSchema = realm.schema.find((object) => object.name === PROFILE_TABLE);
+  const hasProfileId = Object.hasOwn(brushingSchema.properties, "profileObjectId");
+  const idOf = (brushing) => hasProfileId ? identifier(brushing.profileObjectId, Realm) : null;
+  const groups = new Map();
+  for (const brushing of records) {
+    const id = idOf(brushing);
+    if (!groups.has(id)) groups.set(id, { profileObjectId: id, brushing_count: 0, candidates: [], links: [] });
+    groups.get(id).brushing_count++;
+  }
+
+  const profiles = [];
+  if (profileSchema) {
+    const fromBrushing = linksTo(brushingSchema, PROFILE_TABLE);
+    const fromProfile = linksTo(profileSchema, TABLE);
+    for (const profile of realm.objects(PROFILE_TABLE)) {
+      const row = profiles.length + 1;
+      const fields = profileFields(profile, profileSchema, Realm);
+      profiles.push({ row, fields });
+      for (const group of groups.values()) {
+        if (group.profileObjectId === null) continue;
+        const matchingFields = PROFILE_IDS.filter((field) => fields[field] === group.profileObjectId);
+        if (matchingFields.length) group.candidates.push({ profile_row: row, fields: matchingFields });
+      }
+
+      const countLinks = (field, brushings) => {
+        const distinct = new Set();
+        const counts = new Map();
+        for (const brushing of brushings) {
+          // Realm's object key is unique within this table in the open copy. Keep it out of the report.
+          const key = brushing._objectKey();
+          if (distinct.has(key)) continue;
+          distinct.add(key);
+          const id = idOf(brushing);
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+        for (const [id, count] of counts) {
+          groups.get(id).links.push({ profile_row: row, field, brushing_count: count });
+        }
+      };
+      for (const [name] of fromBrushing) {
+        countLinks(`${TABLE}.${name}`, profile.linkingObjects(TABLE, name));
+      }
+      for (const [name, property] of fromProfile) {
+        const links = profile[name];
+        if (links) countLinks(`${PROFILE_TABLE}.${name}`, property.type === "object" ? [links] : links);
+      }
+    }
+  }
+  return {
+    source: "iOS Realm profile evidence",
+    source_sha256: sourceHash,
+    profile_table_present: Boolean(profileSchema),
+    profiles,
+    brushing_profiles: [...groups.values()],
+  };
 }
 
 async function fingerprint(path) {
@@ -99,6 +194,7 @@ async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     help: { type: "boolean", short: "h" }, out: { type: "string" }, row: { type: "string" },
     "upgrade-copy": { type: "boolean" },
+    "profile-report": { type: "string" },
   } });
   if (values.help) {
     writeFileSync(1, USAGE + "\n");
@@ -107,6 +203,9 @@ async function main() {
   if (positionals.length !== 1) throw new Error(USAGE);
   const path = resolve(positionals[0]);
   if (!statSync(path).isFile()) throw new Error("Supply one saved Realm file.");
+  if (values.out !== undefined && values["profile-report"] !== undefined) {
+    throw new Error("Use either --out or --profile-report in one invocation.");
+  }
   const row = values.row === undefined ? undefined : Number(values.row);
   if (row !== undefined && (!values.out || !/^[1-9][0-9]*$/.test(values.row) || !Number.isSafeInteger(row))) {
     throw new Error("--row requires --out and a positive integer.");
@@ -139,6 +238,15 @@ async function main() {
     if (values.out) {
       if (!fields.length) throw new Error(`No recognized brushing fields in ${TABLE}.`);
       Object.assign(summary, exportRows(resolve(values.out), records, fields, row, Realm, schema));
+    }
+    if (values["profile-report"]) {
+      const evidence = profileReport(realm, records, schema, Realm, sourceHash);
+      writePrivate(resolve(values["profile-report"]), (writer) => {
+        writeFileSync(writer, JSON.stringify(evidence, null, 2) + "\n");
+      });
+      summary.profile_table_present = evidence.profile_table_present;
+      summary.profile_rows = evidence.profiles.length;
+      summary.profile_identifier_groups = evidence.brushing_profiles.length;
     }
     writeFileSync(1, JSON.stringify(summary, null, 2) + "\n");
   } finally {

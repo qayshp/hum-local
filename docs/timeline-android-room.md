@@ -12,6 +12,10 @@ If you only have a Room export, omit the `captures` directory argument.
 
 Room records supply `app_duration_seconds` from the cached app duration. The `active_seconds` column remains the duration measured by the local observation or stored-record decoder. The Room profile identifies an app profile that may have used several handles. Its physical alias is blank. To identify the person, add an explicit mapping to your private roster. The export path is relative to the roster file.
 
+In signed Android 2.27.0, the account response's `profiles[].id` flows through the account mapper and profile merge to `profiles.id`. When a new brushing is saved through the traced local path, the app passes the selected profile's ID to the brushing factory. For a synced brushing, the remote record's `profile` field supplies the ID. Room writes both values to `brushing.profile_id`. The `brushing.id` column separately identifies each row. Room's profile insert can generate an ID when supplied zero. Verify the mapping against the cached database or a known session before applying it to a family timeline. Equality with an emailed PDF ID or an iPhone Realm ID remains unverified.
+
+The 2.27.0 anchors are the account mapper `c41.a.a`, profile merge `ez.b.b`, profile insert `cz.b$g`, selected-profile save `a51.w.H`, brushing factory `m41.a$a.a`, remote brushing mapper `k41.c.f`, and brushing insert `l41.b$h.o`. [Signed build inventory](android-releases.md) · [Room extraction notes](export-fields.md#recover-rows-from-a-saved-android-database)
+
 ```json
 {
   "people": [

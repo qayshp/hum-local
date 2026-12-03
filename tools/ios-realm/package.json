@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node --test read.test.mjs"
+    "test": "node --test read.test.mjs profile-report.test.mjs"
   },
   "dependencies": {
     "realm": "20.2.0"

@@ -61,7 +61,7 @@ npm --prefix tools/ios-realm ci --ignore-scripts
 node tools/ios-realm/read.mjs private/colgate.realm
 ```
 
-Without `--out`, the reader reports the `KLBrushing` field names and types, row count, file format, and source hash. If the reader reports that an older file format requires an upgrade, add `--upgrade-copy`. It upgrades a disposable copy, opens it read-only, and removes the temporary copy when finished. The supplied Realm file stays intact. Encrypted or incompatible files may still fail to open.
+With no output option, the reader reports the `KLBrushing` field names and types, row count, file format, and source hash. If the reader reports that an older file format requires an upgrade, add `--upgrade-copy`. It upgrades a disposable copy, opens it read-only, and removes the temporary copy when finished. The supplied Realm file stays intact. Encrypted or incompatible files may still fail to open.
 
 ```sh
 node tools/ios-realm/read.mjs private/colgate.realm --out private/iphone-brushings.jsonl
@@ -74,6 +74,22 @@ The export contains one JSON line per brushing with the present, supported acces
 The surface reader recognizes a complete, version-1, 16-zone payload in `kmlJson` or `jsonData`. Its optional `--checkup` calculation applies the verified Android default formula. The actual iPhone scoring and whether any recovered row contains this payload are still unverified. [Native score and time units](native-coverage.md)
 
 Backup inspection and copy passed tests on Windows and the MacBook using synthetic encrypted and unencrypted inputs. A separate MacBook check entered a synthetic password at the hidden prompt, preserved every source backup file byte-for-byte, and exported a brushing row from the recovered Realm. The Realm reader also passed checks against synthetic format-24 and format-23 databases, including the disposable upgrade for format 23. macOS denied SSH access to the standard backup folder, so recovery from a real iPhone backup remains unverified. The emailed PDF preserves profile details, and Apple Health may preserve intervals already shared by the iPhone app. [Account export](export-fields.md#what-the-emailed-request-returned) · [Apple Health export](apple-health.md)
+
+## Review profile links before assigning history
+
+The signed iPhone releases 2.18.2, 2.19.0, and 2.20.0 expose `KLProfile.key`, `remoteObjectId`, `firstName`, and `lastName`. The first archived build 1.0.2 already exposes these four getters. In 2.20.0 both `KLProfile` and `KLBrushing` inherit Realm's `RLMObject`. Account export PDFs include numeric profile IDs, and how those IDs relate to `KLBrushing.profileObjectId` in a real phone database remains unverified. The report checks the runtime schema of the recovered file for the stored fields and relationships. [iPhone release inventory](ios-release-history.md) · [Account export](export-fields.md#what-the-emailed-request-returned)
+
+```sh
+node tools/ios-realm/read.mjs private/colgate.realm --profile-report private/iphone-profile-evidence.json
+```
+
+The JSON includes the source hash and available profile keys, remote IDs, and names. The terminal prints counts and schema information. Keep the report in the private directory.
+
+- `brushing_profiles` groups rows by stored `profileObjectId`. Text and numeric IDs form separate groups. Rows with a missing or unsupported ID appear under `null`.
+- `links` counts distinct sessions with a stored Realm link for each profile and field. Links can point from a brushing to a profile or from a profile to its brushings. Use the field name and count to see which links exist and how many rows they cover. [Realm relationship schema](https://github.com/realm/realm-js/blob/v20.2.0/packages/realm/src/schema/types.ts#L1490-L1536) · [Realm backlink lookup](https://github.com/realm/realm-js/blob/v20.2.0/packages/realm/src/Object.ts)
+- `candidates` lists profiles with an equal exported `key` or `remoteObjectId`. Check direct links or independently confirmed sessions before assigning the ID in the roster. A roster entry assigns every row with that ID in the selected export. Leave that mapping out if the evidence points to different profiles or the ID is `null`.
+
+A synthetic MacBook test verified both directions of stored links, duplicate candidate IDs, and conflicting links. The family’s actual Realm profile and session rows have yet to be inspected.
 
 ## Combine iPhone rows with local brush history
 
