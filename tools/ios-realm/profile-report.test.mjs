@@ -15,6 +15,12 @@ const profiles = [
 ];
 const privateNote = "fictional unrelated account note";
 
+function runFixture(path, script, ...args) {
+  const create = spawnSync(process.execPath, ["--input-type=commonjs", "-e", script, path, ...args],
+    { cwd: dirname(tool), encoding: "utf8", timeout: 10000 });
+  assert.equal(create.status, 0, create.stderr || create.error?.message);
+}
+
 function createFixture(path) {
   const script = `
     const Realm = require("realm");
@@ -38,10 +44,7 @@ function createFixture(path) {
     database.close();
     process.exit(0);
   `;
-  const create = spawnSync(process.execPath,
-    ["--input-type=commonjs", "-e", script, path, JSON.stringify(profiles), privateNote],
-    { cwd: dirname(tool), encoding: "utf8", timeout: 10000 });
-  assert.equal(create.status, 0, create.stderr || create.error?.message);
+  runFixture(path, script, JSON.stringify(profiles), privateNote);
 }
 
 test("keeps exact profile fields, typed candidates and persisted links in the private report", (t) => {
@@ -100,4 +103,64 @@ test("keeps exact profile fields, typed candidates and persisted links in the pr
   assert.match(run("--out", output, "--profile-report", output).stderr, /Use either --out or --profile-report/);
   assert.equal(readFileSync(output, "utf8"), saved);
   assert.deepEqual(readFileSync(path), original);
+});
+
+test("keeps BSON identifiers separate from text with the same encoded value", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "hum-local-realm-profile-types-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, "synthetic.realm");
+  const objectId = "512409bb3f84512b0022ee99";
+  const uuid = "cd8af119-65af-4b44-9863-12bcf9f6d2cb";
+  const date = "2026-11-09T08:12:04.000Z";
+  runFixture(path, `
+    const Realm = require("realm");
+    const [path, objectId, uuid, date] = process.argv.slice(1);
+    const database = new Realm({ path, schema: [{
+      name: "KLProfile", properties: { key: "mixed", remoteObjectId: "mixed", allBrushings: "KLBrushing[]" },
+    }, {
+      name: "KLBrushing", properties: { profileObjectId: "mixed", profile: "KLProfile?" },
+    }] });
+    database.write(() => {
+      for (const id of [objectId, new Realm.BSON.ObjectId(objectId), uuid, new Realm.BSON.UUID(uuid), 77,
+                        date, new Date(date)]) {
+        const profile = database.create("KLProfile", { key: id, remoteObjectId: id });
+        const brushing = database.create("KLBrushing", { profileObjectId: id, profile });
+        profile.allBrushings.push(brushing);
+      }
+    });
+    database.close();
+    process.exit(0);
+  `, objectId, uuid, date);
+
+  const rowsFile = join(directory, "brushings.jsonl");
+  const reportFile = join(directory, "profile-evidence.json");
+  for (const args of [["--out", rowsFile], ["--profile-report", reportFile]]) {
+    const read = spawnSync(process.execPath, [tool, path, ...args], { encoding: "utf8", timeout: 10000 });
+    assert.equal(read.status, 0, read.stderr || read.error?.message);
+    assert.ok(!read.stdout.includes(objectId));
+    assert.ok(!read.stdout.includes(uuid));
+  }
+
+  const rows = readFileSync(rowsFile, "utf8").trimEnd().split("\n").map((line) => JSON.parse(line));
+  const report = JSON.parse(readFileSync(reportFile, "utf8"));
+  const ids = [[objectId], [objectId, "objectId"], [uuid], [uuid, "uuid"], [77], [date], [null]];
+  assert.deepEqual(rows, ids.map(([profileObjectId, type], index) => ({
+    source: "iOS Realm", table: "KLBrushing", row: index + 1,
+    fields: profileObjectId === null ? {} : { profileObjectId },
+    ...(type ? { profile_object_id_type: type } : {}),
+  })));
+  assert.deepEqual(report.profiles, ids.map(([value, type], index) => ({
+    row: index + 1,
+    fields: value === null ? {} : { key: value, remoteObjectId: value },
+    ...(type ? { field_types: { key: type, remoteObjectId: type } } : {}),
+  })));
+  assert.deepEqual(report.brushing_profiles, ids.map(([profileObjectId, type], index) => ({
+    profileObjectId,
+    ...(type ? { profile_object_id_type: type } : {}),
+    brushing_count: 1,
+    candidates: profileObjectId === null ? [] : [{ profile_row: index + 1, fields: ["key", "remoteObjectId"] }],
+    links: ["KLBrushing.profile", "KLProfile.allBrushings"].map((field) => ({
+      profile_row: index + 1, field, brushing_count: 1,
+    })),
+  })));
 });

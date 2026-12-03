@@ -155,11 +155,40 @@ class IOSRealmTimeline(TestCase):
             with self.assertRaisesRegex(ValueError, "supplied more than once"):
                 timeline(None, ios_realm=[path, path.resolve()])
 
+    def test_typed_profile_ids_match_only_roster_entries_of_the_same_type(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "export.jsonl"
+            object_id = "000000000000000000000042"
+            uuid = "00000000-0000-4000-8000-000000000042"
+            write_rows(path, realm_row(1, profileObjectId=object_id),
+                       dict(realm_row(2, profileObjectId=object_id), profile_object_id_type="objectId"),
+                       dict(realm_row(3, profileObjectId=uuid), profile_object_id_type="uuid"),
+                       realm_row(4, profileObjectId=uuid))
+            roster = root / "roster.json"
+            roster.write_text(json.dumps({"people": [
+                {"id": "text-owner", "handles": [], "ios_realm": [
+                    {"file": path.name, "profile_object_id": object_id},
+                ]},
+                {"id": "typed-owner", "handles": [], "ios_realm": [
+                    {"file": path.name, "profile_object_id": object_id, "profile_object_id_type": "objectId"},
+                    {"file": path.name, "profile_object_id": uuid, "profile_object_id_type": "uuid"},
+                ]},
+            ]}), encoding="utf-8")
+
+            rows = run_timeline("--roster", roster, "--ios-realm", path)
+            self.assertEqual([(row["ios_profile_object_id"], row["ios_profile_object_id_type"], row["person"])
+                              for row in rows], [(object_id, "", "text-owner"),
+                                                (object_id, "objectId", "typed-owner"),
+                                                (uuid, "uuid", "typed-owner"), (uuid, "", "")])
+
     def test_reports_invalid_export_shape_with_line_provenance(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "export.jsonl"
             valid = realm_row(1, profileObjectId="profile-a")
-            for invalid in ({**valid, "table": "Other"}, {**valid, "fields": []}):
+            for invalid in ({**valid, "table": "Other"}, {**valid, "fields": []},
+                            dict(valid, profile_object_id_type="unknown"),
+                            dict(realm_row(1, profileObjectId=42), profile_object_id_type="uuid")):
                 with self.subTest(invalid=invalid):
                     write_rows(path, valid, invalid)
                     with self.assertRaisesRegex(ValueError, r"export.jsonl:2:"):

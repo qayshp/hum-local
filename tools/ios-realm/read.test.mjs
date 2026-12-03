@@ -63,7 +63,7 @@ test("reads a real Realm and saves only brushing fields without modifying the in
   const extraction = run("--row", "2", "--out", output);
   assert.equal(extraction.status, 0, extraction.stderr);
   const exported = readFileSync(output, "utf8");
-  assert.deepEqual(JSON.parse(exported), { source: "iOS Realm", table: "KLBrushing", row: 2,
+  assert.deepEqual(JSON.parse(exported), { source: "iOS Realm", table: "KLBrushing", row: 2, profile_object_id_type: "objectId",
     fields: { key: "test-1", createdByUserAt: date, assignedDate: "2028-02-29", durationMs: 124010, profileObjectId: profile,
       kmlJson: data, jsonData: { encoding: "base64", data: Buffer.from(data).toString("base64") } } });
   const invalidDate = join(directory, "invalid-date.jsonl");

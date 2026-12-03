@@ -25,7 +25,7 @@ HEALTH_INPUT_FIELDS = {"start", "end", "duration_seconds", "source_name", "sourc
 IOS_DATES = ("ios_created_by_user_at", "ios_assigned_date", "ios_end_date")
 IOS_FIELDS = ("ios_realm_row", "ios_profile_object_id", *IOS_DATES, "ios_reported_timestamp",
               "ios_duration_ms", "ios_reported_duration", "ios_coverage_status",
-              "ios_surfaces_with_times", "ios_reported_checkup_average")
+              "ios_surfaces_with_times", "ios_reported_checkup_average", "ios_profile_object_id_type")
 
 
 def observed(path, profile):
@@ -87,9 +87,11 @@ def _roster(path):
         for entry in ios_profiles:
             export = entry.get("file") if isinstance(entry, dict) else None
             profile_id = entry.get("profile_object_id") if isinstance(entry, dict) else None
-            if not isinstance(export, str) or not export.strip() or _ios_profile(profile_id) is None:
+            kind = entry.get("profile_object_id_type") if isinstance(entry, dict) else None
+            profile_key = _ios_profile_key(profile_id, kind)
+            if not isinstance(export, str) or not export.strip() or profile_key is None:
                 raise ValueError("Each ios_realm mapping requires a file path and a text or integer profile_object_id.")
-            key = ((path.parent / export).resolve(), profile_id)
+            key = ((path.parent / export).resolve(), *profile_key)
             if key in ios_people:
                 raise ValueError(f"Duplicate iOS Realm profile {profile_id!r} for {export!r}.")
             ios_people[key] = person_id
@@ -198,9 +200,13 @@ def _health_rows(profile, path, owners, people):
         yield (*row, line_number, end.isoformat(), duration, name, version)
 
 
-def _ios_profile(value):
+def _ios_profile_key(value, kind):
+    if kind is not None:
+        if kind not in ("objectId", "uuid") or not isinstance(value, str) or not value.strip():
+            raise ValueError("Expected a text profile ID for profile_object_id_type objectId or uuid.")
+        return kind, value
     if type(value) is int or (isinstance(value, str) and value.strip()):
-        return value
+        return None, value
     return None
 
 
@@ -231,11 +237,13 @@ def _ios_rows(path, people, with_person):
                 ordinal = record.get("row")
                 if type(ordinal) is not int or ordinal < 1:
                     raise ValueError("Expected a positive integer Realm row number.")
+                fields = record["fields"]
+                kind = record.get("profile_object_id_type")
+                profile_key = _ios_profile_key(fields.get("profileObjectId"), kind)
             except ValueError as error:
                 raise ValueError(f"{path}:{line_number}: {error}") from error
 
-            fields = record["fields"]
-            profile = _ios_profile(fields.get("profileObjectId"))
+            profile = profile_key[1] if profile_key is not None else None
             dates = tuple(_ios_scalar(fields.get(field)) for field in ("createdByUserAt", "assignedDate", "endDate"))
             timestamp = _ios_scalar(fields.get("timestamp"))
             duration_ms = _ios_scalar(fields.get("durationMs"))
@@ -246,9 +254,9 @@ def _ios_rows(path, people, with_person):
             average = _ios_scalar(fields.get("checkupAverage"))
             row = (None, None, None, "iOS Realm", "cached", str(path))
             if with_person:
-                row = (*row, people.get((resolved, profile)))
+                row = (*row, people.get((resolved, *profile_key)) if profile_key is not None else None)
             yield (*row, line_number, ordinal, profile, *dates, timestamp, duration_ms, reported_duration,
-                   *coverage, average)
+                   *coverage, average, kind)
 
 
 def _app_columns(room, health, ios):

@@ -31,8 +31,7 @@ function scalar(value, Realm) {
   if (typeof value === "number" && Number.isFinite(value) &&
       (!Number.isInteger(value) || Number.isSafeInteger(value))) return value;
   if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString();
-  if (value instanceof Realm.BSON.ObjectId) return value.toHexString();
-  if (value instanceof Realm.BSON.UUID) return value.toHexString();
+  if (bsonIdentifierType(value, Realm)) return value.toHexString();
   if (value instanceof ArrayBuffer) return { encoding: "base64", data: Buffer.from(value).toString("base64") };
   return undefined;
 }
@@ -73,37 +72,59 @@ function exportRows(path, records, fields, row, Realm, schema) {
     const unsupportedFields = new Set();
     for (let i = first; i <= last; i++) {
       const fieldsOut = {};
+      let profileIdType;
       for (const field of fields) {
         const stored = records[i - 1][field];
+        if (field === "profileObjectId") {
+          const { value, type } = identifier(stored, Realm);
+          profileIdType = type;
+          if (value === null && stored !== null) unsupportedFields.add(field);
+          else fieldsOut[field] = value;
+          continue;
+        }
         const value = stored && field === "assignedDate" && schema.properties[field].objectType === "KLAssignableDate"
           ? assignedDay(stored) : scalar(stored, Realm);
         if (value === undefined) unsupportedFields.add(field);
         else fieldsOut[field] = value;
       }
-      writeFileSync(writer, JSON.stringify({ source: "iOS Realm", table: TABLE, row: i, fields: fieldsOut }) + "\n");
+      const output = { source: "iOS Realm", table: TABLE, row: i, fields: fieldsOut };
+      if (profileIdType) output.profile_object_id_type = profileIdType;
+      writeFileSync(writer, JSON.stringify(output) + "\n");
     }
     return { written: last - first + 1, unsupported_fields: [...unsupportedFields] };
   });
 }
 
+function bsonIdentifierType(value, Realm) {
+  if (value instanceof Realm.BSON.ObjectId) return "objectId";
+  if (value instanceof Realm.BSON.UUID) return "uuid";
+  return undefined;
+}
+
 function identifier(value, Realm) {
-  if (typeof value === "string" && value.trim()) return value;
-  if (Number.isSafeInteger(value)) return value;
-  if (value instanceof Realm.BSON.ObjectId || value instanceof Realm.BSON.UUID) return value.toHexString();
-  return null;
+  const type = bsonIdentifierType(value, Realm);
+  if (type) return { value: value.toHexString(), type };
+  if ((typeof value === "string" && value.trim()) || Number.isSafeInteger(value)) return { value };
+  return { value: null };
+}
+
+function identifierKey(value, type) {
+  return JSON.stringify([type ?? typeof value, value]);
 }
 
 function profileFields(profile, schema, Realm) {
   const fields = {};
+  const fieldTypes = {};
   for (const name of PROFILE_IDS) {
     if (!Object.hasOwn(schema.properties, name)) continue;
-    const value = identifier(profile[name], Realm);
+    const { value, type } = identifier(profile[name], Realm);
     if (value !== null) fields[name] = value;
+    if (type) fieldTypes[name] = type;
   }
   for (const name of PROFILE_NAMES) {
     if (Object.hasOwn(schema.properties, name) && typeof profile[name] === "string") fields[name] = profile[name];
   }
-  return fields;
+  return { fields, fieldTypes };
 }
 
 function linksTo(schema, table) {
@@ -114,12 +135,17 @@ function linksTo(schema, table) {
 function profileReport(realm, records, brushingSchema, Realm, sourceHash) {
   const profileSchema = realm.schema.find((object) => object.name === PROFILE_TABLE);
   const hasProfileId = Object.hasOwn(brushingSchema.properties, "profileObjectId");
-  const idOf = (brushing) => hasProfileId ? identifier(brushing.profileObjectId, Realm) : null;
+  const idOf = (brushing) => identifier(hasProfileId ? brushing.profileObjectId : null, Realm);
   const groups = new Map();
   for (const brushing of records) {
-    const id = idOf(brushing);
-    if (!groups.has(id)) groups.set(id, { profileObjectId: id, brushing_count: 0, candidates: [], links: [] });
-    groups.get(id).brushing_count++;
+    const { value, type } = idOf(brushing);
+    const key = identifierKey(value, type);
+    if (!groups.has(key)) {
+      const group = { profileObjectId: value, brushing_count: 0, candidates: [], links: [] };
+      if (type) group.profile_object_id_type = type;
+      groups.set(key, group);
+    }
+    groups.get(key).brushing_count++;
   }
 
   const profiles = [];
@@ -128,11 +154,14 @@ function profileReport(realm, records, brushingSchema, Realm, sourceHash) {
     const fromProfile = linksTo(profileSchema, TABLE);
     for (const profile of realm.objects(PROFILE_TABLE)) {
       const row = profiles.length + 1;
-      const fields = profileFields(profile, profileSchema, Realm);
-      profiles.push({ row, fields });
-      for (const group of groups.values()) {
+      const { fields, fieldTypes } = profileFields(profile, profileSchema, Realm);
+      const published = { row, fields };
+      if (Object.keys(fieldTypes).length) published.field_types = fieldTypes;
+      profiles.push(published);
+      for (const [key, group] of groups) {
         if (group.profileObjectId === null) continue;
-        const matchingFields = PROFILE_IDS.filter((field) => fields[field] === group.profileObjectId);
+        const matchingFields = PROFILE_IDS.filter((field) => Object.hasOwn(fields, field) &&
+          identifierKey(fields[field], fieldTypes[field]) === key);
         if (matchingFields.length) group.candidates.push({ profile_row: row, fields: matchingFields });
       }
 
@@ -144,8 +173,9 @@ function profileReport(realm, records, brushingSchema, Realm, sourceHash) {
           const key = brushing._objectKey();
           if (distinct.has(key)) continue;
           distinct.add(key);
-          const id = idOf(brushing);
-          counts.set(id, (counts.get(id) ?? 0) + 1);
+          const { value, type } = idOf(brushing);
+          const idKey = identifierKey(value, type);
+          counts.set(idKey, (counts.get(idKey) ?? 0) + 1);
         }
         for (const [id, count] of counts) {
           groups.get(id).links.push({ profile_row: row, field, brushing_count: count });

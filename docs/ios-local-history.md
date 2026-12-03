@@ -85,9 +85,9 @@ node tools/ios-realm/read.mjs private/colgate.realm --profile-report private/iph
 
 The JSON includes the source hash and available profile keys, remote IDs, and names. The terminal prints counts and schema information. Keep the report in the private directory.
 
-- `brushing_profiles` groups rows by stored `profileObjectId`. Text and numeric IDs form separate groups. Rows with a missing or unsupported ID appear under `null`.
+- `brushing_profiles` groups rows by stored `profileObjectId` and its type. Text, numeric IDs, BSON ObjectIds, and BSON UUIDs form separate groups. BSON values have a `profile_object_id_type` marker on the group and a `field_types` entry on the matching profile row. Rows with a missing or unsupported ID appear under `null`.
 - `links` counts distinct sessions with a stored Realm link for each profile and field. Links can point from a brushing to a profile or from a profile to its brushings. Use the field name and count to see which links exist and how many rows they cover. [Realm relationship schema](https://github.com/realm/realm-js/blob/v20.2.0/packages/realm/src/schema/types.ts#L1490-L1536) · [Realm backlink lookup](https://github.com/realm/realm-js/blob/v20.2.0/packages/realm/src/Object.ts)
-- `candidates` lists profiles with an equal exported `key` or `remoteObjectId`. Check direct links or independently confirmed sessions before assigning the ID in the roster. A roster entry assigns every row with that ID in the selected export. Leave that mapping out if the evidence points to different profiles or the ID is `null`.
+- `candidates` lists profiles with a `key` or `remoteObjectId` of the same type and exported value. Check direct links or independently confirmed sessions before assigning the ID in the roster. A roster entry applies to every row with the same typed ID in the selected export. Leave that mapping out if the evidence points to different profiles or the ID is `null`.
 
 A synthetic MacBook test verified both directions of stored links, duplicate candidate IDs, and conflicting links. The family’s actual Realm profile and session rows have yet to be inspected.
 
@@ -104,7 +104,7 @@ Each iPhone row keeps the export filename, JSON line number, Realm row number, a
 
 `ios_coverage_status` shows `decoded` for a supported payload, `unsupported` when a stored payload could not be decoded, and `absent` when both payload fields are missing or null. `ios_surfaces_with_times` counts surfaces with explicit time measurements. That includes surfaces with zero time. `ios_reported_checkup_average` preserves the stored value when available. Use a single-row export with `hum_local.surfaces` to see the time on each surface.
 
-After verifying the profile against your own records, add it to the corresponding person's private roster. The `file` path is relative to the roster and `profile_object_id` must match the exact text or integer in the export. A mapping applies only to that file. Unmapped records remain visible with a blank `person` column. Similar records from the brush, Apple Health, and the Realm export remain separate.
+After verifying the profile against your own records, add it to the corresponding person's private roster. The `file` path is relative to the roster and `profile_object_id` must match the exact text or integer in the export. If the JSON line has `profile_object_id_type`, include the same value (`objectId` or `uuid`) in the roster mapping. That type also appears in the CSV's `ios_profile_object_id_type` column. Earlier exports can represent BSON IDs as ordinary strings. Re-export the Realm before assigning those IDs when their original type matters. A mapping applies only to that file. Unmapped records remain visible with a blank `person` column. Similar records from the brush, Apple Health, and the Realm export remain separate.
 
 ```json
 {
