@@ -94,6 +94,7 @@ Open `History.cmd` from the Windows bundle to view local captures saved by the c
 - **Open captures** reads a folder with one local capture subfolder per handle.
 - **Open archive** reads a SQLite archive created by `hum_local.history_archive`.
 - **Open phone history** offers Hum Coach iPhone backups, iPhone Realm exports, original Apple Health ZIP or XML files, saved Apple Watch stores, and Android Room databases or their JSON Lines exports.
+- **Weekly recaps…** opens saved Colgate results emails and shows the reported average coverage, duration and brushing frequency for each period. It also opens or saves a weekly recap CSV. [Recover weekly email summaries](docs/export-fields.md#recover-weekly-summaries-from-email)
 
 Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or saved iPhone and Android history. Use `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
 

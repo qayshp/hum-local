@@ -104,6 +104,44 @@ class HistoryWindowIntegration(TestCase):
         self.window.source_filter.set(source)
         self.window.refresh()
 
+    def test_weekly_recaps_open_and_save_from_the_history_window(self):
+        from email.message import EmailMessage
+
+        from hum_local.weekly_email import read_recaps_csv
+
+        self.window = HistoryWindow(self.root)
+        self.window.load_records([record("stored legacy", active="20")], "Existing sessions")
+        initial_rows = self.visible_rows()
+        message = EmailMessage()
+        message["Subject"] = "Your results are in! Let's see how you did"
+        message["Message-ID"] = "<weekly-test@example.invalid>"
+        message.set_content(
+            "<p>Week of 4/6/2025 - 4/13/2025 . .</p><p>62% average coverage</p>"
+            "<p>1:05 average duration (mins)</p><p>17 smile points earned</p>"
+            "<p>1.7 average frequency (per day)</p><p>11 offline brushings</p><p>1 brushing activities</p>",
+            subtype="html",
+        )
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "recap.eml"
+            source.write_bytes(message.as_bytes())
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(source)),
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                recap = self.window.open_weekly_recaps()
+                deadline = monotonic() + 5
+                while recap.poll is not None and monotonic() < deadline:
+                    self.root.update()
+                    sleep(0.01)
+            row, = recap.table.get_children()
+            self.assertEqual(recap.table.item(row, "values"),
+                             ("2025-04-06 to 2025-04-13", "62%", "1:05", "1.7", "17", "11", "1"))
+            self.assertEqual(self.visible_rows(), initial_rows)
+            output = Path(directory) / "recaps.csv"
+            with patch("hum_local.history_viewer.filedialog.asksaveasfilename", return_value=str(output)):
+                recap.save_csv()
+            self.assertEqual(read_recaps_csv(output), recap.recaps)
+
     def test_opens_native_coach_backup_and_exports_unfamiliar_original(self):
         self.window = HistoryWindow(self.root)
         original = COACH_FIXTURE.read_bytes()

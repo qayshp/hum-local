@@ -15,6 +15,7 @@ from tkinter import filedialog, font, messagebox, ttk
 from .timeline import (COACH_OBSERVED, COACH_RECORDING, FIELDS, UNRECOGNIZED_STORED,
                        report_columns, roster_handles, timeline)
 from .watch_history import WATCH_SOURCE
+from .weekly_email import read_recaps, read_recaps_csv, write_recaps_csv
 
 
 PAPER = "#f3faf7"
@@ -248,6 +249,8 @@ class HistoryWindow:
         menu.add_command(label="Android database or export…", command=self.open_android)
         exports.configure(menu=menu)
         exports.pack(side="left")
+        ttk.Button(actions, text="Weekly recaps…", command=self.open_weekly_recaps,
+                   style="History.TButton").pack(side="left", padx=(6, 0))
 
         filters = tk.Frame(root, bg=PAPER)
         filters.pack(fill="x", padx=24, pady=(0, 10))
@@ -479,6 +482,13 @@ class HistoryWindow:
         if filename:
             self._load(Path(filename), "report")
 
+    def open_weekly_recaps(self):
+        filename = filedialog.askopenfilename(
+            parent=self.root, title="Open saved Colgate weekly recaps",
+            filetypes=[("Weekly recaps", "*.csv *.eml *.mbox"), ("All files", "*")])
+        if filename:
+            return WeeklyRecapWindow(self.root, Path(filename))
+
     def open_captures(self):
         folder = filedialog.askdirectory(parent=self.root, title="Open a folder of brush captures", mustexist=True)
         if folder:
@@ -627,6 +637,95 @@ class HistoryWindow:
                 self.roster = previous
         else:
             self.status.set("Roster selected for local history files.")
+
+
+class WeeklyRecapWindow(tk.Toplevel):
+    def __init__(self, parent, path):
+        super().__init__(parent)
+        self.title("Hum Local · Colgate weekly recaps")
+        self.transient(parent)
+        self.minsize(940, 330)
+        self.bind("<Escape>", lambda event: self.destroy())
+        self.recaps = []
+        self.request = SimpleQueue()
+        self.status = tk.StringVar(self, value=f"Reading {path.name}…")
+        ttk.Label(self, textvariable=self.status, padding=(12, 10)).pack(fill="x")
+        panel = ttk.Frame(self, padding=(12, 0, 12, 0))
+        panel.pack(fill="both", expand=True)
+        headings = (
+            ("Period", 222), ("Avg. coverage", 110), ("Avg. duration", 110),
+            ("Brushings per day", 132), ("Smile points", 98), ("Offline brushings", 130), ("Activities", 80),
+        )
+        columns = ("period", "coverage", "duration", "frequency", "points", "offline", "activities")
+        self.table = ttk.Treeview(panel, columns=columns, show="headings", height=11, style="History.Treeview")
+        scroll = ttk.Scrollbar(panel, orient="vertical", command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.table.pack(side="left", fill="both", expand=True)
+        for column, (label, width) in zip(columns, headings, strict=True):
+            self.table.heading(column, text=label)
+            self.table.column(column, width=width, minwidth=width, anchor="w" if column == "period" else "e",
+                              stretch=column == "period")
+        self.table.tag_configure("alternate", background="#f4f8f6")
+        footer = ttk.Frame(self, padding=12)
+        footer.pack(fill="x")
+        ttk.Label(footer, text="Colgate reported these figures for each period. Profile assignment is unverified.").pack(
+            side="left")
+        self.save_button = ttk.Button(footer, text="Save CSV…", command=self.save_csv, state="disabled",
+                                      style="History.TButton")
+        self.save_button.pack(side="right")
+        self.poll = None
+        Thread(target=self.read_file, args=(path, self.request), daemon=True).start()
+        self.finish_read()
+
+    @staticmethod
+    def read_file(path, request):
+        try:
+            read = read_recaps_csv if path.suffix.lower() == ".csv" else read_recaps
+            request.put((read(path), None))
+        except (OSError, ValueError) as error:
+            request.put(([], str(error)))
+
+    def finish_read(self):
+        self.poll = None
+        try:
+            recaps, error = self.request.get_nowait()
+        except Empty:
+            self.poll = self.after(60, self.finish_read)
+            return
+        if error is not None:
+            self.status.set("Could not open the weekly recaps.")
+            messagebox.showerror("Could not open weekly recaps", error, parent=self)
+            return
+        self.recaps = sorted(recaps, key=lambda recap: (recap.week_end, recap.week_start), reverse=True)
+        for index, recap in enumerate(self.recaps):
+            minutes, seconds = divmod(recap.average_duration_seconds, 60)
+            values = (f"{recap.week_start} to {recap.week_end}", f"{recap.average_coverage_percent:g}%",
+                      f"{minutes}:{seconds:02d}", str(recap.average_frequency_per_day), recap.smile_points,
+                      recap.offline_brushings, recap.brushing_activities)
+            self.table.insert("", "end", values=values, tags=("alternate",) if index % 2 else ())
+        self.status.set(f"Showing {len(self.recaps)} weekly recap" + ("" if len(self.recaps) == 1 else "s"))
+        if self.recaps:
+            self.save_button.configure(state="normal")
+
+    def save_csv(self):
+        filename = filedialog.asksaveasfilename(parent=self, title="Save a copy of the weekly recaps",
+                                                initialfile="colgate-weekly-recaps.csv", defaultextension=".csv",
+                                                filetypes=[("CSV files", "*.csv")])
+        if not filename:
+            return
+        path = Path(filename)
+        try:
+            with path.open("x", encoding="utf-8", newline="") as stream:
+                write_recaps_csv(self.recaps, stream)
+            self.status.set(f"Saved {len(self.recaps)} to {path.name}")
+        except OSError as error:
+            messagebox.showerror("Could not save weekly recaps", str(error), parent=self)
+
+    def destroy(self):
+        if self.poll is not None:
+            self.after_cancel(self.poll)
+        super().destroy()
 
 
 class CheckupDialog(tk.Toplevel):

@@ -109,6 +109,7 @@ Invoke-Python @('-c', 'import tkinter, bleak, hum_local.live_capture; r = tkinte
 Invoke-Python @('-m', 'hum_local', 'demo')
 Invoke-Python @('-m', 'hum_local.coach', '--help')
 Invoke-Python @('-m', 'hum_local.history_viewer', '--help')
+Invoke-Python @('-m', 'hum_local.weekly_email', '--help')
 Invoke-Python @('-m', 'hum_local.hardware_trial', '--help')
 Invoke-Python @('-m', 'hum_local.stored_alignment', '--help')
 Invoke-Python @((Join-Path $bundleTools.FullName 'apple_health_brushings.py'), '--help')

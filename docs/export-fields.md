@@ -12,6 +12,18 @@ Separate Android storage and sync code does have a verified format. The Room bru
 
 Android 2.11.0, 2.13.0 and 2.27.0 all name the Room database `com.kolibree.sdkws.db` and declare the same current `brushing` table. The relevant fields include `uuid`, `profile_id`, `timestamp`, `timestampZoneOffset`, `duration`, `goal_duration`, and nullable `processed_data`. Handle identifiers also reside in this table. The anchors in each build's `classes4.dex` are `com.kolibree.sdkws.room.ApiRoomDatabase$a.<init>` and `ApiRoomDatabase_Impl$a.a`. The repository has a synthetic sample produced by the Android session serializer, but no sample of the emailed export or any owner's real Room database. [Synthetic processed brushing](../tests/fixtures/native-processed-v1.json)
 
+## Recover weekly summaries from email
+
+Search your mail for the Colgate Connect subject **Your results are in! Let's see how you did**. The older hum by Colgate template and the newer Colgate Connect template store the same six statistics in the message body. The dates are the period printed in the message. Average duration is shown in minutes and seconds. The other figures are average coverage, average daily brushing frequency, smile points, offline brushings, and brushing activities. These reports contain weekly figures and omit individual brushing times, surface details, and a verified brush or profile identifier.
+
+Open **Weekly recaps…** in the Hum Local desktop history window and select a downloaded `.eml` message, a `.mbox` mail export, or a weekly recap CSV. Use **Save CSV…** to keep a copy of the parsed figures. The app reads the local text and HTML without loading images, opening links, or signing in.
+
+```sh
+python -m hum_local.weekly_email saved-mail.mbox --out weekly-recaps.csv
+```
+
+The CSV keeps the reported start and end dates, the six metrics, and the original message date and Message-ID when present. Duration is stored in seconds. The archive has one row per recovered email, with gaps wherever emails are missing.
+
 ## Recover rows from a saved Android database
 
 Use this path if you already have a consistent copy of the Android app database. Keep its original name and put any matching `com.kolibree.sdkws.db-wal` or `com.kolibree.sdkws.db-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps its local profile ID, device fields, deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)
