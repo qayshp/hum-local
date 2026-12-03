@@ -43,6 +43,8 @@ Select **Recover brushing records**. Enter the existing backup password if the b
 
 The bundle includes its own Python, x64 Node.js, Realm reader, and encrypted-backup reader. Recovery runs locally using the existing backup. Keep the two exported files in a local folder you use for private records.
 
+Both portable builds passed the same window-level checks from freshly extracted ZIPs on a Windows ARM64 host. Encrypted and unencrypted synthetic backups produced the expected exports. Cancelling a password prompt or entering an incorrect password left the destination empty. The ARM64 build also recovered an older Realm after a temporary upgrade and recovered the selected database when two different populated candidates were present. Checksums of the synthetic input backups stayed the same.
+
 #### Run from a checkout
 
 The same reader runs on Windows with x64 Node.js and the Windows x64 build of Realm JS. On Windows ARM64, use the x64 Node.js executable through Windows emulation. Use Python 3.11 or later for the backup command. Python can run natively. [Node.js Windows x64 archive](https://nodejs.org/en/download/archive/v24.18.0) · [Realm JS 20.2.0](https://github.com/realm/realm-js/releases/tag/v20.2.0)
