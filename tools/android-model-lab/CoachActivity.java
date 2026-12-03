@@ -46,6 +46,7 @@ public final class CoachActivity extends Activity {
     private static final int PICK_RECORDING = 13;
     private static final int EXPORT_SCORE = 14;
     private static final int EXPORT_ORIGINAL = 15;
+    private static final int EXPORT_RECORDING_BACKUP = 16;
     private static final String SCORE_STATE = "stored_score";
     private static final String RECORDING_STATE = "saved_recording";
     private static final String RECORDING_NAME_STATE = "saved_recording_name";
@@ -218,6 +219,10 @@ public final class CoachActivity extends Activity {
         }
         if (request == EXPORT_ORIGINAL) {
             exportOriginal(data.getData());
+            return;
+        }
+        if (request == EXPORT_RECORDING_BACKUP) {
+            exportRecordingBackup(data.getData());
             return;
         }
         if (request != PICK_ARCHIVE) {
@@ -477,7 +482,8 @@ public final class CoachActivity extends Activity {
                 worker.execute(() -> presentOriginal(original, notice, true));
             }), 16);
         }
-        add(page, button("Export original recording", !archiveReady, this::chooseOriginalExport), 8);
+        add(page, button("Export recording backup", !archiveReady, this::chooseRecordingBackup), 8);
+        add(page, button("Export original recording", false, this::chooseOriginalExport), 8);
         add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
         add(page, button("Back to coaching", false, this::home), 8);
     }
@@ -528,8 +534,11 @@ public final class CoachActivity extends Activity {
             String label = recordingNotice == null ? recordingName : recordingName + "\n" + recordingNotice;
             add(page, text(label, 16, MUTED), 8);
         }
-        add(page, button("Export score JSON", true,
-                () -> chooseExport(EXPORT_SCORE, "hum-local-brushing-score.json")), 16);
+        if (recordingId != null) {
+            add(page, button("Export recording backup", true, this::chooseRecordingBackup), 16);
+        }
+        add(page, button("Export score JSON", recordingId == null,
+                () -> chooseExport(EXPORT_SCORE, "hum-local-brushing-score.json")), 8);
         if (recordingId != null) {
             add(page, button("Export original recording", false, this::chooseOriginalExport), 8);
             add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
@@ -663,6 +672,10 @@ public final class CoachActivity extends Activity {
         chooseExport(EXPORT_ORIGINAL, "hum-local-original.brush", "application/octet-stream");
     }
 
+    private void chooseRecordingBackup() {
+        chooseExport(EXPORT_RECORDING_BACKUP, "hum-local-recording-backup.json");
+    }
+
     private void chooseExport(int request, String filename, String mimeType) {
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                                .setType(mimeType)
@@ -710,6 +723,36 @@ public final class CoachActivity extends Activity {
                 post(() -> Toast.makeText(this, "Original recording exported", Toast.LENGTH_SHORT).show());
             } catch (IOException | SecurityException error) {
                 post(() -> Toast.makeText(this, "Could not export the original recording", Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void exportRecordingBackup(Uri destination) {
+        String id = recordingId;
+        StoredCheckup displayedScore = storedCheckup;
+        if (id == null) {
+            Toast.makeText(this, "Open Stored recordings to choose an original.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                StoredRecordingStore.Entry original = StoredRecordingStore.get(this, id);
+                StoredCheckup checkup = displayedScore;
+                boolean scoreUnavailable = false;
+                if (checkup == null && CoachArchive.isReady(this)) {
+                    try {
+                        checkup = calculateCheckup(original.frame);
+                    } catch (Exception error) {
+                        scoreUnavailable = true;
+                    }
+                }
+                writeJson(destination, PortableRecordingBackup.encode(original, checkup));
+                String message = scoreUnavailable ? "Original saved in the backup. Check-up unavailable."
+                        : checkup == null ? "Original saved in the backup."
+                        : "Original and check-up saved in the backup.";
+                post(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+            } catch (IOException | JSONException | SecurityException error) {
+                post(() -> Toast.makeText(this, "Could not export the recording backup", Toast.LENGTH_LONG).show());
             }
         });
     }

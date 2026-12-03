@@ -45,8 +45,10 @@ final class StoredRecordingStore {
         final int motorOnMs;
         final String sha256;
         final int pendingCount;
+        final Long savedAtUnixSeconds;
 
-        private Entry(String id, String brushName, byte[] frame, int motorOnMs, String sha256, int pendingCount) {
+        private Entry(String id, String brushName, byte[] frame, int motorOnMs, String sha256, int pendingCount,
+                      Long savedAtUnixSeconds) {
             this.id = id;
             this.brushName = brushName;
             this.frame = frame;
@@ -55,6 +57,7 @@ final class StoredRecordingStore {
             this.motorOnMs = motorOnMs;
             this.sha256 = sha256;
             this.pendingCount = pendingCount;
+            this.savedAtUnixSeconds = savedAtUnixSeconds;
         }
     }
 
@@ -87,6 +90,7 @@ final class StoredRecordingStore {
                     .put("version", 1)
                     .put("brush_name", displayName(brushName))
                     .put("pending_count", pendingCount)
+                    .put("saved_at_unix_s", checkedSavedAt(Math.floorDiv(System.currentTimeMillis(), 1_000L)))
                     .put("frame", Base64.getEncoder().encodeToString(original))
                     .toString().getBytes(StandardCharsets.UTF_8);
         } catch (JSONException error) {
@@ -174,13 +178,15 @@ final class StoredRecordingStore {
                 throw new IOException("A saved recording receipt has invalid metadata.");
             }
             int pendingCount = checkedCount(receipt.get("pending_count"));
+            Long savedAtUnixSeconds = receipt.has("saved_at_unix_s")
+                    ? checkedSavedAt(receipt.get("saved_at_unix_s")) : null;
             byte[] frame = Base64.getDecoder().decode((String) original);
             int motorOnMs = StoredScorer.motorOnMilliseconds(frame);
             String sha256 = sha256(frame);
             if (!id.endsWith("-" + sha256)) {
                 throw new IOException("A saved recording does not match its fingerprint.");
             }
-            return new Entry(id, (String) name, frame, motorOnMs, sha256, pendingCount);
+            return new Entry(id, (String) name, frame, motorOnMs, sha256, pendingCount, savedAtUnixSeconds);
         } catch (JSONException | IllegalArgumentException error) {
             throw new IOException("A saved recording receipt could not be decoded.", error);
         }
@@ -193,13 +199,24 @@ final class StoredRecordingStore {
         return (Integer) count;
     }
 
+    static long checkedSavedAt(Object value) throws IOException {
+        if (value instanceof Integer || value instanceof Long) {
+            long seconds = ((Number) value).longValue();
+            // Shared portable history uses Gregorian UTC years 1 through 9999.
+            if (seconds >= -62_135_596_800L && seconds < 253_402_300_800L) {
+                return seconds;
+            }
+        }
+        throw new IOException("The recording save time is outside the portable calendar range.");
+    }
+
     private static String displayName(String brushName) {
         String name = brushName == null ? "" : brushName.trim();
         return name.isEmpty() || name.length() > MAX_BRUSH_NAME_CHARS || BLUETOOTH_ADDRESS.matcher(name).find()
                 ? "Hum Electric" : name;
     }
 
-    private static String sha256(byte[] bytes) throws IOException {
+    static String sha256(byte[] bytes) throws IOException {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException error) {

@@ -51,6 +51,8 @@ The backup uses JSON version 1, with UTC epoch seconds and embedded original byt
 
 Disconnect the brush, open **History → Restore history backup**, and choose a Hum Coach JSON backup in Files. Review the session counts and any notices before choosing **Restore missing history**.
 
+Hum Local for Android can export one original recording and its check-up together in the same format. Restore that file to keep the recording and its score without reading the brush from the iPhone. Use **Person** on the restored row to assign it. [Export a recording backup on Android](android-standalone-coach.md#move-a-recording-to-iphone-or-windows)
+
 Restore adds missing people, observations, recordings, and scores. It can fill in a score for an existing recording and keeps names and session assignments you already changed on this phone, including sessions you explicitly left unassigned. Opening the same backup again skips entries already present. A new iPhone may assign a brush a different Bluetooth identifier. Connect each brush and check its person under **Family** before the first new brushing.
 
 The app verifies the whole backup before writing. It prepares the combined history in a new location and switches to it only after the records are saved. The pre-restore files remain on the phone. Later observations and family edits go to the restored store. The app verifies and preserves unfamiliar original recordings so you can still export them.
