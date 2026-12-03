@@ -257,6 +257,11 @@ def _app_columns(room, health, ios):
             *(HEALTH_FIELDS if health else ()), *(IOS_FIELDS if ios else ()))
 
 
+def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False):
+    """Return the exported column order for the sources present in a report."""
+    return (*FIELDS, *(("person",) if roster else ()), *_app_columns(android_room, apple_health, ios_realm))
+
+
 def _chronological_date(row, ios_indexes):
     if row[1] is not None:
         date = datetime.fromisoformat(row[1])
@@ -384,9 +389,8 @@ def main(argv=None):
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    base_fields = (*FIELDS, "person") if args.roster is not None else FIELDS
-    app_fields = _app_columns(args.android_room, args.apple_health, args.ios_realm)
-    writer.writerow((*base_fields, *app_fields))
+    writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
+                                   apple_health=args.apple_health, ios_realm=args.ios_realm))
     writer.writerows(rows)
 
 

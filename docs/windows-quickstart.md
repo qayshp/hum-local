@@ -6,6 +6,7 @@ Choose the ZIP matching your computer's system type. Windows lists it in **Setti
 2. Double-click **Coach demo.cmd** for the 15-second demonstration.
 3. To use a brush, close Colgate Connect on the paired phone, wake the handle, and double-click **Coach.cmd**. Choose its name, select **Connect**, and wait for **Ready**. Start the brush with its own button.
 4. Open **Garden.cmd** to use the same chooser and timer with a garden activity. Open **Garden demo.cmd** for its demonstration.
+5. Open **History.cmd** to view saved brushing sessions. The history viewer works offline without a brush connection.
 
 The coach requires Bluetooth on the Windows PC. It uses the included Python runtime and runs offline without admin access, a system Python installation, or a Colgate account. A brushing with the motor running moves the timer and timed prompts. A full hardware coaching session on the family's handles is still pending.
 
@@ -15,7 +16,20 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 .\runtime\python.exe -I -m hum_local.coach --garden --archive "$env:LOCALAPPDATA\HumLocal\captures"
 ```
 
-`Coach.cmd` saves its per-handle capture files to `%LOCALAPPDATA%\HumLocal\captures`. Enter that path in File Explorer's address bar to find the files. The CLI can check a brush's pending count or export a family timeline. The following commands are for PowerShell in the extracted folder.
+## View brushing history
+
+**History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open report** for a saved Hum Local timeline CSV, or **Open iPhone export** for brushing rows recovered from an iPhone Realm database.
+
+Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people and handles in local captures or iPhone exports. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline) · [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
+
+```powershell
+.\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --report "C:\path\family-history.csv"
+.\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --captures "$env:LOCALAPPDATA\HumLocal\captures" --roster "C:\path\family-roster.json"
+```
+
+## Capture and export from PowerShell
+
+The CLI can check a brush's pending count or export a family timeline. Run the following from the extracted folder.
 
 ```powershell
 .\hum-local.cmd scan --seconds 15

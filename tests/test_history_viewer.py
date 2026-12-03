@@ -1,0 +1,194 @@
+import csv
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import SkipTest, TestCase
+from unittest.mock import patch
+
+try:
+    import tkinter as tk
+
+    from hum_local.history_viewer import HistoryWindow, read_report
+except ModuleNotFoundError as exc:
+    if exc.name not in {"tkinter", "_tkinter"}:
+        raise
+    raise SkipTest("Tk is not installed") from exc
+
+
+BASE_FIELDS = ("profile", "start_utc", "active_seconds", "source", "status", "file")
+START = "2026-11-09T08:12:04+00:00"
+
+
+def write_report(path, fieldnames, rows):
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(fieldnames)
+        writer.writerows(rows)
+
+
+def record(source, *, person="", profile="", start=START, active="", status="cached", **metadata):
+    return {
+        "profile": profile, "start_utc": start, "active_seconds": active, "source": source,
+        "status": status, "file": "synthetic.csv", "person": person, **metadata,
+    }
+
+
+class HistoryReportReader(TestCase):
+    def test_reads_generated_columns_and_preserves_metadata_as_text(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "family.csv"
+            fields = (*BASE_FIELDS, "person", "ios_duration_ms")
+            values = ("", "", "", "iOS Realm", "cached", "phone, export.jsonl", "Person Á", "124010")
+            write_report(path, fields, [values])
+            self.assertEqual(read_report(path), [dict(zip(fields, values))])
+
+    def test_rejects_missing_duplicate_and_wrong_width_columns(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "family.csv"
+            good_row = ("teal", START, "90", "observed motor", "ended", "live.jsonl")
+            for fields, row in (
+                (BASE_FIELDS[:-1], good_row[:-1]),
+                ((*BASE_FIELDS, "profile"), (*good_row, "teal")),
+                (BASE_FIELDS, good_row[:-1]),
+                (BASE_FIELDS, (*good_row, "unexpected")),
+            ):
+                with self.subTest(fields=fields, row=row), self.assertRaises(ValueError):
+                    write_report(path, fields, [row])
+                    read_report(path)
+
+
+class HistoryWindowIntegration(TestCase):
+    def setUp(self):
+        try:
+            self.root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f"Tk display unavailable: {exc}")
+        self.addCleanup(self.root.destroy)
+        self.root.withdraw()
+
+    def visible_rows(self):
+        return [self.window.table.item(item, "values") for item in self.window.table.get_children()]
+
+    def apply_filters(self, person, source):
+        self.window.person_filter.set(person)
+        self.window.source_filter.set(source)
+        self.window.refresh()
+
+    def test_family_and_source_filters_intersect_without_claiming_unassigned_records(self):
+        self.window = HistoryWindow(self.root)
+        self.assertEqual(self.visible_rows(), [])
+        self.assertEqual(self.window.person_filter.get(), "All people")
+        self.assertEqual(self.window.source_filter.get(), "All sources")
+        self.window.load_records([
+            record("observed motor", person="Alex", profile="teal", active="90"),
+            record("Apple Health", person="Alex", profile="health-a", apple_health_elapsed_seconds="124"),
+            record("Android Room", person="Morgan", app_duration_seconds="103"),
+            record("stored Classic", profile="spare-handle", active="91"),
+            record("Apple Health", profile="health-unmapped", apple_health_elapsed_seconds="122"),
+            record("iOS Realm", start="", ios_profile_object_id="unmapped", ios_duration_ms="124010"),
+        ], "Synthetic family")
+        self.assertEqual(len(self.visible_rows()), 6)
+        for person, source, expected_sources in (
+            ("Person · Alex", "Apple Health", ["Apple Health"]),
+            ("Person · Alex", "All sources", ["Apple Health", "observed motor"]),
+            ("Person · Morgan", "Apple Health", []),
+            ("Person · Morgan", "All sources", ["Android Room"]),
+            ("Handle · spare-handle", "All sources", ["stored Classic"]),
+            ("Profile · health-unmapped", "All sources", ["Apple Health"]),
+            ("Unassigned", "All sources", ["iOS Realm"]),
+            ("All people", "Apple Health", ["Apple Health", "Apple Health"]),
+        ):
+            with self.subTest(person=person, source=source):
+                self.apply_filters(person, source)
+                rows = self.visible_rows()
+                self.assertEqual(len(rows), len(expected_sources))
+                for native_source in set(expected_sources):
+                    self.assertEqual(sum(native_source in values for values in rows),
+                                     expected_sources.count(native_source))
+
+    def test_selecting_a_row_describes_its_own_duration(self):
+        self.window = HistoryWindow(self.root)
+        self.window.load_records([
+            record("observed motor", person="Alex", active="90"),
+            record("Apple Health", person="Alex", apple_health_elapsed_seconds="124"),
+            record("Android Room", person="Alex", app_duration_seconds="103"),
+            record("iOS Realm", person="Alex", start="", ios_duration_ms="124010", ios_reported_duration="124"),
+        ], "Synthetic family")
+        for source, shown, provenance in (
+            ("observed motor", "1m 30s", "Motor time · 90 s"),
+            ("Apple Health", "2m 4s", "Apple Health interval · 124 s"),
+            ("Android Room", "1m 43s", "Saved Android duration · 103 s"),
+            ("iOS Realm", "2m 4.01s", "Saved iPhone duration · 124.01 s"),
+        ):
+            with self.subTest(source=source):
+                self.apply_filters("Person · Alex", source)
+                item, = self.window.table.get_children()
+                self.assertIn(shown, self.window.table.item(item, "values"))
+                self.window.table.selection_set(item)
+                self.root.update()
+                detail = self.window.detail.get()
+                self.assertIn(provenance, detail)
+                if source == "iOS Realm":
+                    self.assertIn("Date unavailable", detail)
+                    self.assertNotIn("Recorded start", detail)
+
+    def test_open_actions_load_actual_captures_and_iphone_export_with_roster(self):
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            captures = base / "captures"
+            handle = captures / "teal"
+            handle.mkdir(parents=True)
+            events = (
+                dict(event="coach", kind="started", profile="teal", utc=START, elapsed_seconds=0),
+                dict(event="coach", kind="ended", profile="teal", utc=START, elapsed_seconds=90),
+            )
+            (handle / "live.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events),
+                                               encoding="utf-8")
+            iphone = base / "iphone.jsonl"
+            rows = (
+                dict(source="iOS Realm", table="KLBrushing", row=1,
+                     fields=dict(profileObjectId="phone-profile", durationMs=124010, createdByUserAt=START)),
+                dict(source="iOS Realm", table="KLBrushing", row=2,
+                     fields=dict(profileObjectId="unknown-profile", durationMs=36000)),
+            )
+            iphone.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            roster = base / "roster.json"
+            people = [
+                {"id": "Alex", "handles": [{"id": "teal"}]},
+                {"id": "Morgan", "handles": [], "ios_realm": [
+                    {"file": iphone.name, "profile_object_id": "phone-profile"},
+                ]},
+            ]
+            roster.write_text(json.dumps({"people": people}), encoding="utf-8")
+            self.window = HistoryWindow(self.root)
+
+            with (
+                patch("hum_local.history_viewer.filedialog.askdirectory", return_value=str(captures)),
+                patch("hum_local.history_viewer.filedialog.askopenfilename",
+                      side_effect=[str(roster), str(iphone)]),
+                patch("hum_local.history_viewer.messagebox.showerror",
+                      side_effect=AssertionError("Opening the test files unexpectedly raised an error")),
+            ):
+                self.window.open_captures()
+                self.assertEqual(tuple(self.window.source_menu.cget("values")),
+                                 ("All sources", "observed motor"))
+                capture, = self.visible_rows()
+                self.assertIn("Handle · teal", capture)
+
+                self.window.open_roster()
+                self.assertEqual(tuple(self.window.person_menu.cget("values")), ("All people", "Person · Alex"))
+                self.apply_filters("Person · Alex", "observed motor")
+                capture, = self.visible_rows()
+                self.assertTrue({"Alex", "1m 30s", "observed motor"}.issubset(capture))
+
+                self.window.open_iphone()
+                self.assertEqual(self.window.person_filter.get(), "All people")
+                self.assertEqual(self.window.source_filter.get(), "All sources")
+                self.assertEqual(tuple(self.window.source_menu.cget("values")), ("All sources", "iOS Realm"))
+                self.assertEqual(len(self.visible_rows()), 2)
+                self.apply_filters("Person · Morgan", "iOS Realm")
+                mapped, = self.visible_rows()
+                self.assertTrue({"Morgan", "2m 4.01s", "iOS Realm"}.issubset(mapped))
+                self.apply_filters("Unassigned", "iOS Realm")
+                unmapped, = self.visible_rows()
+                self.assertTrue({"Unassigned", "36s", "iOS Realm"}.issubset(unmapped))

@@ -92,6 +92,12 @@ if errorlevel 1 pause
 
 @'
 @echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.history_viewer --captures "%LOCALAPPDATA%\HumLocal\captures"
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'History.cmd')
+
+@'
+@echo off
 "%~dp0runtime\python.exe" -I -X utf8 -m hum_local %*
 '@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'hum-local.cmd')
 
@@ -102,6 +108,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'apple_health_brushings.py') -De
 Invoke-Python @('-c', 'import tkinter, bleak, hum_local.live_capture; r = tkinter.Tk(); r.withdraw(); r.destroy()')
 Invoke-Python @('-m', 'hum_local', 'demo')
 Invoke-Python @('-m', 'hum_local.coach', '--help')
+Invoke-Python @('-m', 'hum_local.history_viewer', '--help')
 Invoke-Python @('-m', 'hum_local.hardware_trial', '--help')
 Invoke-Python @((Join-Path $bundleTools.FullName 'apple_health_brushings.py'), '--help')
 

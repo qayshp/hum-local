@@ -66,6 +66,14 @@ If `inspect` shows service 05 and **no** file-command characteristic on service 
 
 ## Keep a family timeline
 
+Open `History.cmd` from the Windows bundle to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
+
+- **Open report** reads a saved Hum Local timeline CSV.
+- **Open captures** reads a folder with one local capture subfolder per handle.
+- **Open iPhone export** reads the JSON Lines file produced by the iPhone Realm reader.
+
+Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures or iPhone exports. Use `--report FILE` or `--captures DIR` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
+
 Create one folder per handle alias in a private directory, for example `captures/blue` and `captures/green`. Save each handle's `.brush` and `.legacy.json` files there, along with `observe` logs whose `--profile` matches the folder name. To generate the family CSV, run
 
 ```sh
