@@ -8,8 +8,9 @@ final class CoachSpeechTests: XCTestCase {
     private lazy var voice = CoachVoice(speak: { [weak self] in self?.words.append($0) },
                                         cancel: { [weak self] in self?.cancellations += 1 })
 
-    private func update(_ phase: CoachTimer.Phase, _ area: MouthArea? = nil, goal: Bool = false, enabled: Bool = true) {
-        voice.update(CoachSpeechState(phase: phase, area: area, reachedGoal: goal, enabled: enabled))
+    private func update(_ phase: CoachTimer.Phase, _ area: MouthArea? = nil, goal: Bool = false, enabled: Bool = true,
+                        surface: SurfacePrompt? = nil) {
+        voice.update(CoachSpeechState(phase: phase, area: area, reachedGoal: goal, enabled: enabled, surface: surface))
     }
 
     func testPollingAndPauseResumeSpeakEachCurrentAreaOnce() {
@@ -28,6 +29,25 @@ final class CoachSpeechTests: XCTestCase {
         update(.running, .lowerRight)
         XCTAssertEqual(words, ["Brush your upper right teeth.", "Brush your upper right teeth.",
                                "Brush your upper left teeth.", "Brush your lower left teeth.", "Brush your lower right teeth."])
+    }
+
+    func testSurfaceCuesTakePriorityAndStayQuietDuringPause() {
+        let first = SurfacePrompt.sequence[0]
+        let second = SurfacePrompt.sequence[1]
+        update(.running, .upperRight, surface: first)
+        update(.running, .upperLeft, surface: first)
+        XCTAssertEqual(words, ["Upper left molars, outside."])
+
+        update(.running, .upperLeft, surface: second)
+        update(.paused, .upperLeft, surface: second)
+        update(.paused, .upperLeft, surface: second)
+        XCTAssertEqual(words, ["Upper left molars, outside.", "Upper front teeth, outside."])
+        XCTAssertEqual(cancellations, 2)
+        update(.running, .upperLeft, surface: second)
+        update(.running, goal: true)
+        update(.ended, goal: true)
+        XCTAssertEqual(words, ["Upper left molars, outside.", "Upper front teeth, outside.",
+                               "Upper front teeth, outside.", "Two minutes complete."])
     }
 
     func testExactlyTwoMinutesCompletesOnceOnTickOrTerminalPacket() {

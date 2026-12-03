@@ -12,7 +12,7 @@ final class MotionCaptureTests: XCTestCase {
     func testExportRetainsClockOrderRawBytesAndScaleFactors() throws {
         var capture = try MotionCapture(startedAt: started, leftHanded: true, sensitivityReply: reply())
         capture.recordMotor(motorOn, elapsedMS: 4)
-        capture.recordMotion(beforeWrap, elapsedMS: 4)
+        capture.recordMotion(beforeWrap, elapsedMS: 4, targetZone: "UpIncExt")
         capture.recordMotor(motorOff, elapsedMS: 23)
         capture.recordMotion(afterWrap, elapsedMS: 24)
 
@@ -33,8 +33,44 @@ final class MotionCaptureTests: XCTestCase {
         let tail = String(repeating: "00", count: 17)
         XCTAssertEqual(events.compactMap { $0["raw_hex"] as? String },
                        ["210101f0", "ffff0a" + tail, "210100", "0000a5" + tail])
+        XCTAssertTrue(events.allSatisfy { $0["target_zone"] == nil })
         let confirmed = try object(capture.encoded(stopConfirmed: true))
         XCTAssertEqual(confirmed["stop_confirmed"] as? Bool, true)
+    }
+
+    func testGuidedExportLabelsTheShownSurfaceAndKeepsUnlabeledMotion() throws {
+        var timer = CoachTimer()
+        var capture = try MotionCapture(startedAt: started, leftHanded: false, sensitivityReply: reply(),
+                                        guidedSurfaces: true)
+        func motion(tick: UInt16) -> Data {
+            Data([UInt8(truncatingIfNeeded: tick), UInt8(tick >> 8)] + [UInt8](repeating: 0, count: 18))
+        }
+
+        capture.recordMotion(motion(tick: 0xFFFE), elapsedMS: 0, targetZone: timer.surfacePrompt?.zone)
+        timer.receive(try XCTUnwrap(MotorStatus.decode(motorOn)), at: 1)
+        capture.recordMotor(motorOn, elapsedMS: 1000)
+        capture.recordMotion(motion(tick: 0xFFFF), elapsedMS: 1000, targetZone: timer.surfacePrompt?.zone)
+        timer.tick(at: 8.5)
+        capture.recordMotion(motion(tick: 0), elapsedMS: 8500, targetZone: timer.surfacePrompt?.zone)
+        timer.receive(try XCTUnwrap(MotorStatus.decode(motorOff)), at: 8.5)
+        capture.recordMotor(motorOff, elapsedMS: 8500)
+        capture.recordMotion(motion(tick: 1), elapsedMS: 8520, targetZone: timer.surfacePrompt?.zone)
+        timer.receive(try XCTUnwrap(MotorStatus.decode(motorOn)), at: 20)
+        capture.recordMotor(motorOn, elapsedMS: 20000)
+        timer.tick(at: 132.5)
+        capture.recordMotion(motion(tick: 2), elapsedMS: 132500, targetZone: timer.surfacePrompt?.zone)
+
+        let document = try object(capture.encoded(stopConfirmed: true))
+        XCTAssertEqual(document["version"] as? Int, 2)
+        let events = try XCTUnwrap(document["events"] as? [[String: Any]])
+        XCTAssertEqual(events.compactMap { $0["elapsed_ms"] as? Int }, [0, 1000, 1000, 8500, 8500, 8520, 20000, 132500])
+        let motionEvents = events.filter { $0["kind"] as? String == "motion" }
+        XCTAssertEqual(motionEvents.map { $0["target_zone"] as? String },
+                       [nil, "UpMolLeExt", "UpIncExt", "UpIncExt", nil])
+        XCTAssertTrue(events.filter { $0["kind"] as? String == "motor" }.allSatisfy { $0["target_zone"] == nil })
+        let tail = String(repeating: "00", count: 18)
+        XCTAssertEqual(motionEvents.compactMap { $0["raw_hex"] as? String },
+                       ["feff", "ffff", "0000", "0100", "0200"].map { $0 + tail })
     }
 
     func testInvalidSensitivityIsRejected() throws {

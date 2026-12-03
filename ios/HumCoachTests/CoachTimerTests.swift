@@ -71,6 +71,48 @@ final class CoachTimerTests: XCTestCase {
         XCTAssertEqual(timer.elapsed, 125)
     }
 
+    func testSurfacePromptsFollowEverySevenAndAHalfSecondBoundary() {
+        let zones = ["UpMolLeExt", "UpIncExt", "UpMolRiExt", "UpMolRiOcc", "UpMolRiInt", "UpIncInt",
+                     "UpMolLeInt", "UpMolLeOcc", "LoMolLeExt", "LoIncExt", "LoMolRiExt", "LoMolRiOcc",
+                     "LoMolRiInt", "LoIncInt", "LoMolLeInt", "LoMolLeOcc"]
+        XCTAssertEqual(SurfacePrompt.sequence.map(\.zone), zones)
+        XCTAssertEqual(Double(zones.count) * SurfacePrompt.seconds, CoachTimer.goalSeconds)
+
+        var timer = CoachTimer()
+        XCTAssertNil(timer.surfacePrompt)
+        timer.receive(on, at: 60)
+        for (index, zone) in zones.enumerated() {
+            let boundary = 60 + Double(index) * 7.5
+            timer.tick(at: boundary)
+            XCTAssertEqual(timer.surfacePrompt?.zone, zone)
+            timer.tick(at: boundary + 7.49)
+            XCTAssertEqual(timer.surfacePrompt?.zone, zone)
+        }
+        timer.tick(at: 180)
+        XCTAssertTrue(timer.reachedGoal)
+        XCTAssertNil(timer.surfacePrompt)
+    }
+
+    func testSurfacePauseKeepsLastShownPromptUntilResume() {
+        var timer = CoachTimer()
+        timer.receive(on, at: 10)
+        timer.receive(paused, at: 17.5)
+        XCTAssertEqual(timer.elapsed, 7.5)
+        XCTAssertEqual(timer.surfacePrompt?.zone, "UpMolLeExt")
+        timer.tick(at: 100)
+        XCTAssertEqual(timer.surfacePrompt?.zone, "UpMolLeExt")
+
+        timer.receive(on, at: 110)
+        XCTAssertEqual(timer.surfacePrompt?.zone, "UpIncExt")
+        timer.disconnect(at: 111)
+        XCTAssertNil(timer.surfacePrompt)
+
+        timer.receive(on, at: 115)
+        XCTAssertEqual(timer.surfacePrompt?.zone, "UpMolLeExt")
+        timer.receive(off, at: 116)
+        XCTAssertNil(timer.surfacePrompt)
+    }
+
     func testPauseAtBoundaryDefersNewPromptUntilResume() {
         var timer = CoachTimer()
         timer.receive(on, at: 3)

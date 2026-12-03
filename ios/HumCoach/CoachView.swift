@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private enum CoachStyle: String {
-    case timer, garden
+    case timer, garden, surfaces
 }
 
 @MainActor
@@ -21,7 +21,8 @@ struct CoachView: View {
     private var speechState: CoachSpeechState {
         CoachSpeechState(phase: model.timer.phase, area: model.timer.area,
                          reachedGoal: model.timer.reachedGoal,
-                         enabled: speaksCues && scenePhase == .active && !voiceOverEnabled)
+                         enabled: speaksCues && scenePhase == .active && !voiceOverEnabled,
+                         surface: style == .surfaces ? model.timer.surfacePrompt : nil)
     }
 
     var body: some View {
@@ -30,10 +31,13 @@ struct CoachView: View {
                 VStack(spacing: 22) {
                     coachControls
                     timerCard
-                    if style == .garden {
+                    switch style {
+                    case .garden:
                         CoachGardenView(timer: model.timer)
-                    } else {
+                    case .timer:
                         areaGrid
+                    case .surfaces:
+                        SurfaceReplayControls(model: model)
                     }
                     connectionPanel
                 }
@@ -51,10 +55,12 @@ struct CoachView: View {
                     } label: {
                         Label("Family", systemImage: "person.2")
                     }
+                    .disabled(model.isGuidedMotionTrial)
                     .accessibilityIdentifier("family-button")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("History", systemImage: "clock.arrow.circlepath") { showsHistory = true }
+                        .disabled(model.isGuidedMotionTrial)
                         .accessibilityIdentifier("history-button")
                 }
             }
@@ -74,7 +80,10 @@ struct CoachView: View {
             if phase == .background { model.pauseForBackground() }
         }
         .onChange(of: speechState, initial: true) { _, state in voice.update(state) }
-        .onDisappear { voice.stop() }
+        .onDisappear {
+            voice.stop()
+            if model.isGuidedMotionTrial { model.stopMotionTrial() }
+        }
     }
 
     private var coachControls: some View {
@@ -82,8 +91,10 @@ struct CoachView: View {
             Picker("Coach style", selection: $style) {
                 Text("Timer").tag(CoachStyle.timer)
                 Text("Garden").tag(CoachStyle.garden)
+                Text("Surfaces").tag(CoachStyle.surfaces)
             }
             .pickerStyle(.segmented)
+            .disabled(model.isGuidedMotionTrial)
             .accessibilityIdentifier("coach-style-picker")
             Toggle(isOn: $speaksCues) {
                 Label("Spoken cues", systemImage: "speaker.wave.2")
@@ -96,10 +107,14 @@ struct CoachView: View {
     private var instruction: String {
         switch model.timer.phase {
         case .idle:
-            return model.connection.state == .ready ? "Ready. Start your brush." : "Two-minute timer"
+            if model.connection.state == .ready {
+                return "Ready. Start your brush."
+            }
+            return style == .surfaces ? "Two-minute surface coach" : "Two-minute timer"
         case .paused: return "Paused"
         case .running:
             if model.timer.reachedGoal { return "Two minutes complete" }
+            if style == .surfaces, let surface = model.timer.surfacePrompt { return surface.label }
             if let area = model.timer.area { return "Brush your \(area.label.lowercased())" }
             return "Brushing"
         case .ended:
@@ -115,6 +130,14 @@ struct CoachView: View {
             Text(instruction)
                 .font(.title3.weight(.semibold))
                 .accessibilityIdentifier("coach-instruction")
+            if style == .surfaces, let surface = model.timer.surfacePrompt,
+               let index = SurfacePrompt.sequence.firstIndex(of: surface) {
+                if model.timer.phase == .paused { Text(surface.label).font(.subheadline) }
+                Text("Surface \(index + 1) of \(SurfacePrompt.sequence.count)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("coach-surface-progress")
+            }
             Text(clockText(model.timer.elapsed))
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .monospacedDigit()
@@ -124,7 +147,7 @@ struct CoachView: View {
                 .accessibilityIdentifier("coach-clock")
             ProgressView(value: min(model.timer.elapsed, CoachTimer.goalSeconds), total: CoachTimer.goalSeconds)
                 .accessibilityLabel("Two-minute goal")
-            Text(model.isPractice ? "Simulated practice" : "Timed area cues")
+            Text(model.isPractice ? "Simulated practice" : style == .surfaces ? "Timed surface cues" : "Timed area cues")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -152,7 +175,9 @@ struct CoachView: View {
 
     @ViewBuilder
     private var connectionPanel: some View {
-        if model.isDemoRunning {
+        if model.isGuidedMotionTrial {
+            EmptyView()
+        } else if model.isDemoRunning {
             Button("Stop demo", action: model.stopDemo)
                 .buttonStyle(.bordered)
         } else if model.isReadingStored {
@@ -217,6 +242,65 @@ struct CoachView: View {
 
     private func brushLabel(_ brush: DiscoveredBrush) -> String {
         "\(brush.name) · \(brush.id.uuidString.suffix(4))"
+    }
+}
+
+@MainActor
+private struct SurfaceReplayControls: View {
+    let model: CoachModel
+    @State private var leftHanded = false
+    @State private var exporting = false
+    @State private var document: HistoryDocument?
+    @State private var exportError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if model.isGuidedMotionTrial {
+                switch model.motionTrialPhase {
+                case .starting:
+                    ProgressView("Preparing motion recording…")
+                    Button("Cancel", role: .cancel, action: model.stopMotionTrial)
+                case .recording:
+                    LabeledContent("Motion recording", value: "\(model.motionSampleCount) samples")
+                    Button("Stop recording", systemImage: "stop.circle", action: model.stopMotionTrial)
+                        .accessibilityIdentifier("stop-guided-motion")
+                case .stopping:
+                    ProgressView("Finishing motion recording…")
+                case nil:
+                    EmptyView()
+                }
+            } else {
+                if model.connection.connectedBrush?.modelCode == BrushAdvertisement.he1ModelCode {
+                    Toggle("Left-handed brushing", isOn: $leftHanded)
+                        .disabled(!model.canStartMotionTrial)
+                    Button("Record guided motion", systemImage: "record.circle") {
+                        Task { await model.startMotionTrial(leftHanded: leftHanded, guidedSurfaces: true) }
+                    }
+                    .disabled(!model.canStartMotionTrial)
+                    .accessibilityIdentifier("start-guided-motion")
+                }
+                if let data = model.latestMotionCapture, model.motionTrialPhase == nil {
+                    Button("Export latest motion recording", systemImage: "square.and.arrow.up") {
+                        exportError = nil
+                        document = HistoryDocument(contents: data)
+                        exporting = true
+                    }
+                    .accessibilityIdentifier("export-guided-motion")
+                }
+            }
+            if let message = model.motionTrialMessage {
+                Text(message).foregroundStyle(.secondary)
+            }
+            if let exportError {
+                Text(exportError).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.bordered)
+        .fileExporter(isPresented: $exporting, document: document,
+                      contentType: .json, defaultFilename: "hum-motion-capture.json") { result in
+            if case let .failure(error) = result { exportError = error.localizedDescription }
+        }
     }
 }
 

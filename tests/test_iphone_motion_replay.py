@@ -45,6 +45,15 @@ class IPhoneMotionReplayTests(TestCase):
         self.capture.write_bytes(raw)
         return raw
 
+    def guided_document(self):
+        document = deepcopy(self.document)
+        document["version"] = 2
+        for index in (2, 4, 6):
+            document["events"][index]["target_zone"] = "UpIncExt"
+        document["events"][8]["target_zone"] = "LoMolLeOcc"
+        document["events"].append(motion(6, 179))
+        return document
+
     def test_preserves_original_packets_tick_wrap_and_gaps_with_observed_motor_state(self):
         original = self.write_capture()
         packet, samples, provenance = live.load_iphone_motion(self.capture, "UpIncExt")
@@ -58,6 +67,61 @@ class IPhoneMotionReplayTests(TestCase):
         self.assertEqual(provenance, {"source": "iPhone motion capture", "capture_sha256": sha256(original).hexdigest(),
                                       "capture_stop_confirmed": False, "target_zone": "UpIncExt"})
         self.assertEqual(self.capture.read_bytes(), original)
+
+    def test_replays_recorded_targets_and_trims_only_the_unlabeled_edges(self):
+        document = self.guided_document()
+        original = self.write_capture(document)
+        packet, samples, provenance = live.load_iphone_motion(self.capture)
+        self.assertEqual([row["elapsed_ms"] for row in samples], [0, 20, 80, 100])
+        self.assertEqual([row["paused"] for row in samples], [False, True, True, False])
+        self.assertEqual([row["target_zone"] for row in samples], ["UpIncExt"] * 3 + ["LoMolLeOcc"])
+        self.assertEqual([row["raw_hex"] for row in samples],
+                         [event["raw_hex"] for event in document["events"] if "target_zone" in event])
+        self.assertEqual(json.loads(packet)["samples"], samples)
+        self.assertEqual(provenance, {
+            "source": "iPhone guided motion capture",
+            "capture_sha256": sha256(original).hexdigest(),
+            "capture_stop_confirmed": False,
+            "skipped_unlabeled_samples": 2,
+            "target_zones": ["UpIncExt", "LoMolLeOcc"],
+            "target_transitions": [
+                {"sample_index": 0, "elapsed_ms": 0, "target_zone": "UpIncExt"},
+                {"sample_index": 3, "elapsed_ms": 100, "target_zone": "LoMolLeOcc"},
+            ],
+        })
+        self.assertEqual(self.capture.read_bytes(), original)
+
+    def test_guided_replay_rejects_empty_or_interrupted_labels_and_invalid_targets(self):
+        self.write_capture(self.document | {"version": 2})
+        with self.assertRaisesRegex(ValueError, "no motion with a recorded target"):
+            live.load_iphone_motion(self.capture)
+
+        document = self.guided_document()
+        del document["events"][4]["target_zone"]
+        self.write_capture(document)
+        with self.assertRaisesRegex(ValueError, "no target between recorded prompts"):
+            live.load_iphone_motion(self.capture)
+
+        for invalid in ("UpOutside", False, []):
+            with self.subTest(invalid=invalid):
+                document = self.guided_document()
+                document["events"][4]["target_zone"] = invalid
+                self.write_capture(document)
+                with self.assertRaisesRegex(ValueError, "invalid target surface"):
+                    live.load_iphone_motion(self.capture)
+
+        document = self.guided_document()
+        document["events"][3]["target_zone"] = "UpIncExt"
+        self.write_capture(document)
+        with self.assertRaisesRegex(ValueError, "target belongs on an iPhone motion packet"):
+            live.load_iphone_motion(self.capture)
+
+    def test_ticks_remain_validated_in_packets_trimmed_from_guided_replay(self):
+        document = self.guided_document()
+        document["events"][-1] = motion(5, 179)
+        self.write_capture(document)
+        with self.assertRaisesRegex(ValueError, "duplicate or out-of-order"):
+            live.load_iphone_motion(self.capture)
 
     def test_rejects_invalid_root_and_event_types_and_packet_values(self):
         changes = (
@@ -109,6 +173,7 @@ class IPhoneMotionReplayTests(TestCase):
             live.load_iphone_motion(self.capture, "UpIncExt")
 
     def test_cli_requires_target_only_with_capture_and_a_single_input(self):
+        self.write_capture()
         for flags, message in (
             (["--iphone-motion", str(self.capture)], "requires --target-zone"),
             (["--target-zone", "UpIncExt"], "requires --iphone-motion"),
@@ -122,6 +187,43 @@ class IPhoneMotionReplayTests(TestCase):
                 self.assertEqual(failure.exception.code, 2)
                 self.assertIn(message, error.getvalue())
                 guest.assert_not_called()
+
+    def test_cli_rejects_relabeling_a_guided_capture(self):
+        self.write_capture(self.guided_document())
+        flags = ["--iphone-motion", str(self.capture), "--target-zone", "UpIncExt"]
+        error = StringIO()
+        with (patch.object(sys, "argv", self.command + flags), redirect_stderr(error),
+              patch.object(live, "AndroidReplay") as guest, self.assertRaises(SystemExit) as failure):
+            live.main()
+        self.assertEqual(failure.exception.code, 2)
+        self.assertIn("Omit --target-zone", error.getvalue())
+        guest.assert_not_called()
+
+    def test_cli_replays_a_guided_capture_without_an_override(self):
+        original = self.write_capture(self.guided_document())
+        output = StringIO()
+
+        def replay(lab_apk, inputs, *, live):
+            self.assertTrue(live)
+            packet = inputs[-1]
+            samples = json.loads(packet)["samples"]
+            self.assertEqual([sample["target_zone"] for sample in samples], ["UpIncExt"] * 3 + ["LoMolLeOcc"])
+            sample = samples[-1]
+            callback = {"sample_index": 3, **sample, "tick": 5, "reported_zone": "LoMolLeOcc",
+                        "zone_correct": True, "prompt_credit": True}
+            return {"motion_sha256": sha256(packet).hexdigest(), "brush_model": "HE1",
+                    "sample_count": 4, "paused_sample_count": 2, "updates": [callback]}
+
+        flags = ["--iphone-motion", str(self.capture)]
+        with (patch.object(sys, "argv", self.command + flags), redirect_stdout(output),
+              patch.object(live, "archived_code", return_value=(b"apk", b"library")),
+              patch.object(live.AndroidReplay, "replay", side_effect=replay)):
+            live.main()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["source"], "iPhone guided motion capture")
+        self.assertEqual(result["capture_sha256"], sha256(original).hexdigest())
+        self.assertEqual(result["target_zones"], ["UpIncExt", "LoMolLeOcc"])
+        self.assertEqual(result["skipped_unlabeled_samples"], 2)
 
     def test_cli_replays_only_the_converted_packet_and_reports_separate_hashes(self):
         document = deepcopy(self.document)

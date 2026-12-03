@@ -89,6 +89,33 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["history-empty"].waitForExistence(timeout: 5))
     }
 
+    func testSurfacesPracticeKeepsItsPromptThroughPause() {
+        let app = XCUIApplication()
+        app.launch()
+        let surfaces = app.segmentedControls["coach-style-picker"].buttons["Surfaces"]
+        XCTAssertTrue(surfaces.waitForExistence(timeout: 10))
+        if !surfaces.isSelected { surfaces.tap() }
+        let instruction = app.staticTexts["coach-instruction"]
+        XCTAssertEqual(instruction.label, "Two-minute surface coach")
+
+        let demo = app.buttons["try-demo"]
+        if !demo.isHittable { app.swipeUp() }
+        demo.tap()
+        let progress = app.staticTexts["coach-surface-progress"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        assertLabel("Paused", on: instruction, timeout: 10)
+        XCTAssertEqual(progress.label, "Surface 6 of 16")
+        XCTAssertTrue(app.staticTexts["Upper front teeth, inside"].exists)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Surface prompt during practice pause"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        assertLabel("Demo complete", on: instruction, timeout: 20)
+        app.buttons["history-button"].tap()
+        XCTAssertTrue(app.staticTexts["history-empty"].waitForExistence(timeout: 5))
+    }
+
     private func assertLabel(_ label: String, on element: XCUIElement, timeout: TimeInterval) {
         let matches = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
         XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: timeout), .completed)

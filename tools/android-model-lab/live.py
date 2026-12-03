@@ -101,15 +101,49 @@ def unique_fields(pairs):
     return fields
 
 
-def load_iphone_motion(path, target):
-    """Convert one labeled iPhone trial to the Android replay input format."""
-    if target not in ZONES:
-        raise ValueError("Choose one target surface for the entire iPhone motion trial.")
+class CaptureTargetError(ValueError):
+    """The CLI target option does not match the capture's version."""
+
+
+def guided_samples(samples):
+    """Keep the contiguous labeled part of a guided capture in its original order."""
+    first = next((index for index, sample in enumerate(samples) if sample["target_zone"] is not None), len(samples))
+    if first == len(samples):
+        raise ValueError("The guided iPhone capture contains no motion with a recorded target.")
+    end = len(samples)
+    while samples[end - 1]["target_zone"] is None:
+        end -= 1
+
+    labeled = samples[first:end]
+    origin = labeled[0]["elapsed_ms"]
+    transitions = []
+    for index, sample in enumerate(labeled):
+        zone = sample["target_zone"]
+        if zone is None:
+            raise ValueError("A guided iPhone motion packet has no target between recorded prompts.")
+        sample["elapsed_ms"] -= origin
+        if not transitions or zone != transitions[-1]["target_zone"]:
+            transitions.append({"sample_index": index, "elapsed_ms": sample["elapsed_ms"], "target_zone": zone})
+    return labeled, {
+        "skipped_unlabeled_samples": first + len(samples) - end,
+        "target_zones": list(dict.fromkeys(step["target_zone"] for step in transitions)),
+        "target_transitions": transitions,
+    }
+
+
+def load_iphone_motion(path, target=None):
+    """Convert an iPhone motion capture to the Android replay input format."""
     captured_bytes = read_motion_packet(path)
     capture = json.loads(captured_bytes, object_pairs_hook=unique_fields)
     if (not isinstance(capture, dict) or capture.get("format") != "hum-local-motion-capture"
-            or type(capture.get("version")) is not int or capture["version"] != 1):
-        raise ValueError("Expected a version 1 Hum Coach iPhone motion capture.")
+            or type(capture.get("version")) is not int or capture["version"] not in (1, 2)):
+        raise ValueError("Expected a version 1 or 2 Hum Coach iPhone motion capture.")
+    guided = capture["version"] == 2
+    if guided:
+        if target is not None:
+            raise CaptureTargetError("Omit --target-zone for a guided iPhone capture to use its recorded targets.")
+    elif target not in ZONES:
+        raise CaptureTargetError("Version 1 --iphone-motion requires --target-zone from the controlled brushing trial.")
     if type(capture.get("brush_model_code")) is not int or capture["brush_model_code"] != 6:
         raise ValueError("The iPhone capture must identify a Hum Electric HE1 brush.")
     started_at = capture.get("started_at_unix_s")
@@ -143,12 +177,17 @@ def load_iphone_motion(path, target):
             raise ValueError("The iPhone event needs original packet bytes of the expected size in lowercase hexadecimal.")
         raw = bytes.fromhex(raw_hex)
         if kind == "motor":
+            if guided and "target_zone" in event:
+                raise ValueError("A recorded target belongs on an iPhone motion packet.")
             # Keep callback order, including ties in the host elapsed time.
             motor = decode_motor_status(raw)
             if motor is None:
                 raise ValueError("The iPhone capture contains an invalid motor notification.")
             paused = not (motor.session_active and motor.motor_on)
         else:
+            sample_target = event.get("target_zone") if guided else target
+            if sample_target is not None and (not isinstance(sample_target, str) or sample_target not in ZONES):
+                raise ValueError("The guided iPhone capture contains an invalid target surface.")
             tick = decode_raw(raw).tick
             if last_tick is not None:
                 delta = (tick - last_tick) & 0xFFFF
@@ -156,18 +195,25 @@ def load_iphone_motion(path, target):
                     raise ValueError("The iPhone capture contains a duplicate or out-of-order sensor tick.")
                 elapsed += delta * MOTION_TICK_MS
             last_tick = tick
-            samples.append({"elapsed_ms": elapsed, "target_zone": target, "paused": paused, "raw_hex": raw_hex})
+            samples.append({"elapsed_ms": elapsed, "target_zone": sample_target, "paused": paused, "raw_hex": raw_hex})
 
     if len(samples) > MAX_IPHONE_SAMPLES:
         raise ValueError("The iPhone capture exceeds 9000 motion samples.")
+    provenance = {"source": "iPhone guided motion capture" if guided else "iPhone motion capture",
+                  "capture_sha256": sha256(captured_bytes).hexdigest(),
+                  "capture_stop_confirmed": capture["stop_confirmed"]}
+    if guided:
+        samples, guidance = guided_samples(samples)
+        provenance.update(guidance)
+    else:
+        provenance["target_zone"] = target
     motion = {"version": 1, "accelerometer_scale": capture.get("accelerometer_scale"),
               "gyroscope_scale": capture.get("gyroscope_scale"), "samples": samples}
     validate_motion(motion)
     packet = json.dumps(motion, separators=(",", ":"), allow_nan=False).encode()
     if len(packet) > MAX_INPUT_BYTES:
         raise ValueError("Converted iPhone motion exceeds the replay limit.")
-    return packet, samples, {"source": "iPhone motion capture", "capture_sha256": sha256(captured_bytes).hexdigest(),
-                             "capture_stop_confirmed": capture["stop_confirmed"], "target_zone": target}
+    return packet, samples, provenance
 
 
 def verify_updates(result, source, samples):
@@ -203,10 +249,8 @@ def main():
     input_source.add_argument("--iphone-motion", type=Path, help="original Hum Coach motion capture from the iPhone")
     input_source.add_argument("--fixture", choices=FIXTURES, default=FIXTURES[0],
                               help="invented motion or control to replay (default is moving)")
-    parser.add_argument("--target-zone", choices=ZONES, help="explicit single-zone trial label for --iphone-motion")
+    parser.add_argument("--target-zone", choices=ZONES, help="explicit surface label for a version 1 iPhone capture")
     args = parser.parse_args()
-    if args.iphone_motion is not None and args.target_zone is None:
-        parser.error("--iphone-motion requires --target-zone from the controlled brushing trial")
     if args.target_zone is not None and args.iphone_motion is None:
         parser.error("--target-zone requires --iphone-motion")
     try:
@@ -228,6 +272,8 @@ def main():
             raise ValueError("The synthetic replay produced no feedback before the last sample.")
         result.update(provenance)
         write_report(result, args.output)
+    except CaptureTargetError as error:
+        parser.error(str(error))
     except (OSError, ValueError, KeyError, RecursionError, BadZipFile, subprocess.SubprocessError) as error:
         parser.exit(1, f"Could not replay the live motion. {error}\n")
 

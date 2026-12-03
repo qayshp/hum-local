@@ -51,6 +51,7 @@ final class CoachModel {
     private(set) var isRestoringHistory = false
     private(set) var historyNotices: [String] = []
     private(set) var motionTrialPhase: MotionTrialPhase?
+    private(set) var isGuidedMotionTrial = false
     private(set) var motionTrialMessage: String?
     private(set) var motionSampleCount = 0
     private(set) var latestMotionCapture: Data?
@@ -74,6 +75,7 @@ final class CoachModel {
     @ObservationIgnored private var motionCapture: MotionCapture?
     @ObservationIgnored private var motionStart: TimeInterval = 0
     @ObservationIgnored private var motionDeadline: Task<Void, Never>?
+    @ObservationIgnored private var guidedMotionStopRequested = false
     // Eight times real speed, with a 1.5-second pause after 40 seconds of simulated motor time.
     private let demoChanges: [(TimeInterval, MotorStatus)] = [
         (40, MotorStatus(sessionActive: true, motorOn: false)),
@@ -175,6 +177,10 @@ final class CoachModel {
             brushAtStart = nil
             personAtStart = nil
         }
+        if ((timer.phase == .running || timer.phase == .paused) && timer.reachedGoal)
+            || (timer.phase == .ended && (previous == .running || previous == .paused)) {
+            requestGuidedMotionStop()
+        }
     }
 
     func startDemo() {
@@ -213,6 +219,7 @@ final class CoachModel {
             if nextDemoChange == demoChanges.count { isDemoRunning = false }
         } else if !isPractice && timer.phase == .running {
             timer.tick(at: clock())
+            if timer.reachedGoal { requestGuidedMotionStop() }
         }
     }
 
@@ -232,11 +239,13 @@ final class CoachModel {
             connection.connectedBrush?.modelCode == BrushAdvertisement.he1ModelCode && connection.canWriteParameter
     }
 
-    func startMotionTrial(leftHanded: Bool) async {
+    func startMotionTrial(leftHanded: Bool, guidedSurfaces: Bool = false) async {
         guard canStartMotionTrial, let brush = connection.connectedBrush else { return }
         let id = UUID()
         motionTrialID = id
         motionTrialPhase = .starting
+        isGuidedMotionTrial = guidedSurfaces
+        guidedMotionStopRequested = false
         motionTrialMessage = nil
         motionSampleCount = 0
         do {
@@ -253,14 +262,15 @@ final class CoachModel {
                 finishMotionTrial(id, stopConfirmed: false, message: "Stop brushing before starting a motion trial.")
                 return
             }
-            motionCapture = try MotionCapture(startedAt: wallTime(), leftHanded: leftHanded, sensitivityReply: scales)
+            motionCapture = try MotionCapture(startedAt: wallTime(), leftHanded: leftHanded, sensitivityReply: scales,
+                                              guidedSurfaces: guidedSurfaces)
             motionStart = clock()
             try await connection.startMotionCapture(leftHanded: leftHanded) { [weak self] data in
                 self?.receiveMotionTrialSample(data, id: id)
             }
             guard motionTrialID == id else { return }
             motionTrialPhase = .recording
-            if motionCapture?.isFull == true {
+            if motionCapture?.isFull == true || guidedMotionStopRequested {
                 stopMotionTrial()
                 return
             }
@@ -283,11 +293,19 @@ final class CoachModel {
 
     private func receiveMotionTrialSample(_ data: Data, id: UUID) {
         guard motionTrialID == id else { return }
-        motionCapture?.recordMotion(data, elapsedMS: motionElapsedMS)
+        let target = isGuidedMotionTrial && !guidedMotionStopRequested ? timer.surfacePrompt?.zone : nil
+        motionCapture?.recordMotion(data, elapsedMS: motionElapsedMS, targetZone: target)
         if let count = motionCapture?.sampleCount, count != motionSampleCount, count == 1 || count.isMultiple(of: 25) {
             motionSampleCount = count
         }
         if motionCapture?.isFull == true { stopMotionTrial() }
+    }
+
+    private func requestGuidedMotionStop() {
+        guard isGuidedMotionTrial, !guidedMotionStopRequested, motionCapture != nil else { return }
+        // The motor may finish between enabling the stream and acknowledging it.
+        guidedMotionStopRequested = true
+        if motionTrialPhase == .recording { stopMotionTrial() }
     }
 
     func stopMotionTrial() {
@@ -299,6 +317,7 @@ final class CoachModel {
             motionTrialPhase = .stopping
             motionDeadline?.cancel()
             Task {
+                guard motionTrialID == id else { return }
                 do {
                     try await connection.stopMotionCapture()
                     finishMotionTrial(id, stopConfirmed: true, message: "Motion trial saved.")
@@ -319,6 +338,8 @@ final class CoachModel {
         motionTrialID = nil
         motionCapture = nil
         motionTrialPhase = nil
+        isGuidedMotionTrial = false
+        guidedMotionStopRequested = false
         motionSampleCount = captured?.sampleCount ?? 0
         motionTrialMessage = message
         guard let captured, captured.sampleCount > 0 else {

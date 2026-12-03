@@ -6,6 +6,15 @@ struct CoachSpeechState: Equatable {
     let area: MouthArea?
     let reachedGoal: Bool
     let enabled: Bool
+    let surface: SurfacePrompt?
+
+    init(phase: CoachTimer.Phase, area: MouthArea?, reachedGoal: Bool, enabled: Bool, surface: SurfacePrompt? = nil) {
+        self.phase = phase
+        self.area = area
+        self.reachedGoal = reachedGoal
+        self.enabled = enabled
+        self.surface = surface
+    }
 }
 
 @MainActor
@@ -47,6 +56,10 @@ final class CoachVoice {
                 if last?.enabled == true && (last?.phase == .running || last?.phase == .paused) {
                     announce("Two minutes complete.")
                 } else { silence() }
+            } else if state.phase == .running, let surface = state.surface {
+                if last?.surface != surface || last?.phase != .running || last?.enabled != true {
+                    announce(surface.label + ".")
+                }
             } else if state.phase == .running, let area = state.area {
                 announce("Brush your " + area.label.lowercased() + " teeth.")
             } else { silence() }

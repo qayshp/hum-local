@@ -62,6 +62,21 @@ The replay uses the original 50 Hz sensor ticks, including wraps and missing-sam
 
 The production Swift encoder generated a synthetic capture with 1,200 motion packets, a wrapped sensor tick, one missing tick, and four motor transitions. The archived model in the MacBook's offline Android emulator replayed the file with 70 paused samples and returned 48 callbacks. The capture fingerprint in the replay report matched the original file. A physical HE1-to-iPhone motion trial remains pending.
 
+## Replay a guided iPhone capture
+
+For a recording made with **Surfaces → Record guided motion**, supply the capture file directly. The recorder includes the prompt that was active for each labeled motion sample. The replay uses those targets and drops only unlabeled packets at the start or end. The original capture still contains those packets. [Use surface-by-surface cues on iPhone](iphone-coach.md#use-surface-by-surface-cues)
+
+```sh
+python3 tools/android-model-lab/live.py /path/to/2.27.0.xapk \
+  --lab-apk private/hum-score-lab.apk --serial emulator-5554 \
+  --iphone-motion private/hum-motion-capture.json \
+  --output private/guided-motion-replay.json
+```
+
+The report lists the recorded target transitions separately from the model's feedback. It keeps the capture fingerprint, motor pause state, and gaps between observed sensor ticks. Use a separate record of the surface you actually brushed when evaluating how accurately the classifier follows the prompts.
+
+The production Swift encoder generated a synthetic guided capture with all 16 prompts. The offline Mac emulator replayed 6,074 labeled packets, including 75 paused samples, and returned 242 callbacks. The replay removed 12 unlabeled packets at the edges of its input, preserved a wrapped sensor tick and one missing tick, and retained all recorded target transitions and the original capture fingerprint. The single-surface replay still produced a byte-identical report for its earlier fixture.
+
 ## Independent offline implementation
 
 An initial target-conditioned model could return **matches prompt**, **does not match** or **uncertain**. Acquire labeled intervals from an adult deliberately brushing both the prompted zone and selected different zones, with handedness and brush model recorded. Retain sensor ticks, gaps, raw counts and the available scale factors. Start with a smaller region set and split training and evaluation by whole session. Use a held-out person before claiming transfer to other family members. Report confusion between neighboring zones, false credit on deliberately wrong zones, and the fraction of intervals the model abstains on. Separate scheduled seconds from sensor-validated seconds in exports. This evaluates the proposed replacement independently of Colgate's proprietary model or a continued vendor service.

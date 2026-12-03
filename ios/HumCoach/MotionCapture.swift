@@ -8,6 +8,7 @@ struct MotionCapture {
     private let startedAtUnixS: Double
     private let leftHanded: Bool
     private let sensitivity: [Float]
+    private let guidedSurfaces: Bool
     private var events: [Event] = []
     private(set) var sampleCount = 0
 
@@ -15,7 +16,7 @@ struct MotionCapture {
         sampleCount >= Self.maximumSampleCount || events.count >= Self.maximumEventCount
     }
 
-    init(startedAt: Date, leftHanded: Bool, sensitivityReply: Data) throws {
+    init(startedAt: Date, leftHanded: Bool, sensitivityReply: Data, guidedSurfaces: Bool = false) throws {
         guard startedAt.timeIntervalSince1970.isFinite else { throw CaptureError.invalidStartTime }
         guard sensitivityReply.count == 13 else { throw CaptureError.invalidSensitivity }
         let factors = try BrushCalibration.decodeSensitivity(sensitivityReply)
@@ -26,23 +27,26 @@ struct MotionCapture {
         self.startedAtUnixS = startedAt.timeIntervalSince1970
         self.leftHanded = leftHanded
         self.sensitivity = factors
+        self.guidedSurfaces = guidedSurfaces
     }
 
-    mutating func recordMotion(_ data: Data, elapsedMS: Int) {
+    mutating func recordMotion(_ data: Data, elapsedMS: Int, targetZone: String? = nil) {
         guard data.count == 20, canRecord(at: elapsedMS) else { return }
-        events.append(Event(elapsedMS: elapsedMS, kind: .motion, data: data))
+        events.append(Event(elapsedMS: elapsedMS, kind: .motion, data: data,
+                            targetZone: guidedSurfaces ? targetZone : nil))
         sampleCount += 1
     }
 
     mutating func recordMotor(_ data: Data, elapsedMS: Int) {
         // The longest possible ATT attribute value is 512 bytes.
         guard data.count <= 512, MotorStatus.decode(data) != nil, canRecord(at: elapsedMS) else { return }
-        events.append(Event(elapsedMS: elapsedMS, kind: .motor, data: data))
+        events.append(Event(elapsedMS: elapsedMS, kind: .motor, data: data, targetZone: nil))
     }
 
     func encoded(stopConfirmed: Bool) throws -> Data {
         guard sampleCount > 0 else { throw CaptureError.noSamples }
-        let transcript = Transcript(startedAtUnixS: startedAtUnixS, leftHanded: leftHanded,
+        let transcript = Transcript(version: guidedSurfaces ? 2 : 1, startedAtUnixS: startedAtUnixS,
+                                    leftHanded: leftHanded,
                                     accelerometerScale: sensitivity[0], gyroscopeScale: sensitivity[1],
                                     magnetometerScale: sensitivity[2], stopConfirmed: stopConfirmed, events: events)
         let encoder = JSONEncoder()
@@ -68,7 +72,7 @@ struct MotionCapture {
 
     private struct Transcript: Encodable {
         let format = "hum-local-motion-capture"
-        let version = 1
+        let version: Int
         let brushModelCode = BrushAdvertisement.he1ModelCode
         let startedAtUnixS: Double
         let leftHanded: Bool
@@ -97,17 +101,20 @@ struct MotionCapture {
         let elapsedMS: Int
         let kind: Kind
         let data: Data
+        let targetZone: String?
 
         enum CodingKeys: String, CodingKey {
             case kind
             case elapsedMS = "elapsed_ms"
             case rawHex = "raw_hex"
+            case targetZone = "target_zone"
         }
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(elapsedMS, forKey: .elapsedMS)
             try container.encode(kind, forKey: .kind)
+            try container.encodeIfPresent(targetZone, forKey: .targetZone)
 
             var hex: [UInt8] = []
             hex.reserveCapacity(data.count * 2)
