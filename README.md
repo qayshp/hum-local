@@ -18,6 +18,8 @@ python -m hum_local scan --seconds 15
 
 Open the desktop coach with `python -m hum_local.coach`. Choose a nearby brush, select **Connect**, and wait for **Ready** before starting the brush. The highlighted area changes every 30 seconds of observed motor time. The progress bar shows the two-minute goal, and the timer pauses when a motor-off notification arrives. The window stays connected while open so a child can finish a session or start another one. Select **Disconnect** to switch handles. Use `python -m hum_local.coach --demo` to play the same two-minute routine in 15 seconds. The window uses Tk, included in the standard Windows Python installer.
 
+For a garden activity, run `python -m hum_local.coach --garden` and connect through the same brush chooser. One of four flowers grows during each 30-second brushing prompt. The garden pauses when the motor stops and starts fresh for the next session. Flowers reward observed motor time only. Use `python -m hum_local.coach --garden --demo` to try it before connecting a brush.
+
 Run `python -m hum_local.coach --archive captures` to save the observations into one private folder per handle. The chooser assigns a stable folder alias from that computer's Bluetooth identifier. Use these aliases in the optional family roster below. An explicit handle and alias also work with `python -m hum_local.coach --identifier BRUSH_ID --profile blue --archive captures`.
 
 The demo replays synthetic motor notifications through the same coach used with a brush. For a live check, close Colgate Connect, bring **one known handle** within range and wake it. Replace `BRUSH_ID` with its identifier from the scan. Windows and Linux typically return a Bluetooth address. macOS uses a local device UUID.

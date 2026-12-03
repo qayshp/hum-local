@@ -14,7 +14,7 @@ from tkinter import font, ttk
 from types import SimpleNamespace
 
 from .cli import observe
-from .motor import MotorCoach, MotorStatus
+from .motor import MotorCoach, MotorStatus, QUADRANTS, QUADRANT_SECONDS, TARGET_SECONDS
 from .transport import connect, connect_device, discover_devices
 
 
@@ -36,7 +36,7 @@ def choices_for(scans):
 
 
 class CoachWindow:
-    def __init__(self, root, demo, interactive=False, calibrating=False):
+    def __init__(self, root, demo, interactive=False, calibrating=False, garden=False):
         self.root = root
         self.closed = False
         self.running_since = None
@@ -47,8 +47,9 @@ class CoachWindow:
         available = set(font.families(root))
         family = next((f for f in ("Atkinson Hyperlegible Next", "Inter", "Roboto") if f in available),
                       font.nametofont("TkDefaultFont").actual("family"))
-        root.title("Brushing coach" + (" • Demo" if demo else ""))
-        root.geometry("620x535")
+        title = "Brushing garden" if garden else "Brushing coach"
+        root.title(title + (" • Demo" if demo else ""))
+        root.geometry("620x560" if garden else "620x535")
         root.minsize(520, 475)
         root.configure(bg="#f3faf7")
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -56,6 +57,7 @@ class CoachWindow:
         self.clock = tk.StringVar(value="0:00")
         self.progress = tk.DoubleVar()
         self.calibration = None
+        self.garden = None
         if interactive:
             bar = tk.Frame(root, bg="#f3faf7")
             bar.pack(fill="x", padx=24, pady=(18, 6))
@@ -76,7 +78,13 @@ class CoachWindow:
         for variable, style in [(self.heading, (family, 19)), (self.clock, (family, 52, "bold"))]:
             tk.Label(root, textvariable=variable, font=style, wraplength=425,
                      bg="#f3faf7", fg="#12372d").pack(pady=6)
-        ttk.Progressbar(root, maximum=120, variable=self.progress).pack(fill="x", padx=44, pady=(0, 4))
+        if garden:
+            from .garden import GardenScene
+            self.garden = GardenScene(root, family)
+            caption = "Demo at 8× speed" if demo else "Each flower grows for 30 seconds of brushing"
+            tk.Label(root, text=caption, bg="#f3faf7", fg="#47695d", font=(family, 12)).pack(pady=10)
+            return
+        ttk.Progressbar(root, maximum=TARGET_SECONDS, variable=self.progress).pack(fill="x", padx=44, pady=(0, 4))
         grid = tk.Frame(root, bg="#f3faf7")
         grid.pack(expand=True, fill="both", padx=24, pady=12)
         for i, name in enumerate(["Upper left", "Upper right", "Lower left", "Lower right"]):
@@ -97,7 +105,9 @@ class CoachWindow:
             elapsed += (monotonic() - self.running_since) * self.speed
         minutes, seconds = divmod(int(elapsed), 60)
         self.clock.set(f"{minutes}:{seconds:02d}")
-        self.progress.set(min(elapsed, 120))
+        self.progress.set(min(elapsed, TARGET_SECONDS))
+        if self.garden is not None:
+            self.garden.show(elapsed, self.running_since is not None)
 
     def reset(self, message):
         self.running_since = None
@@ -138,9 +148,12 @@ class CoachWindow:
                 active = name == row["prompt"]
                 cell.configure(bg="#085647" if active else "#dce9e3", fg="white" if active else "#26453b")
             self.heading.set("Brush your " + row["prompt"].lower())
+        elif kind == "resumed" and self.garden is not None and self.elapsed < TARGET_SECONDS:
+            area = QUADRANTS[int(self.elapsed // QUADRANT_SECONDS)]
+            self.heading.set("Brush your " + area.lower())
         elif kind in {"paused", "ended", "interrupted", "target_reached", "resumed"}:
             self.heading.set({"paused": "Paused",
-                              "ended": "Two minutes complete!" if self.elapsed >= 120 else "Brushing finished",
+                              "ended": "Two minutes complete!" if self.elapsed >= TARGET_SECONDS else "Brushing finished",
                               "interrupted": "Observation ended", "target_reached": "Two minutes!",
                               "resumed": "Keep brushing"}[kind])
         self.refresh()
@@ -152,11 +165,11 @@ async def demo(window):
     window.receive(dict(event="begin"))
     for event in coach.update(MotorStatus(True, True), 0):
         window.receive(dict(event="coach", **asdict(event)))
-    while (elapsed := (monotonic() - start) * window.speed) < 120:
+    while (elapsed := (monotonic() - start) * window.speed) < TARGET_SECONDS:
         for event in coach.tick(elapsed):
             window.receive(dict(event="coach", **asdict(event)))
         await asyncio.sleep(0.05)
-    for event in coach.update(MotorStatus(False, False), 120):
+    for event in coach.update(MotorStatus(False, False), TARGET_SECONDS):
         window.receive(dict(event="coach", **asdict(event)))
 
 
@@ -164,7 +177,8 @@ async def display(args):
     root = tk.Tk()
     interactive = not (args.demo or args.identifier)
     hand = getattr(args, "calibrate", None)
-    window = CoachWindow(root, args.demo, interactive, calibrating=hand is not None)
+    window = CoachWindow(root, args.demo, interactive, calibrating=hand is not None,
+                         garden=getattr(args, "garden", False))
     choices = {}
     task = None
 
@@ -300,7 +314,9 @@ def main(argv=None):
     group.add_argument("--demo", action="store_true")
     group.add_argument("--identifier", help="selected handle identifier from hum-local scan")
     parser.add_argument("--profile", help="alias for a directly selected handle")
-    parser.add_argument("--calibrate", choices=("left", "right"), help="record an observer-guided motion trial")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--garden", action="store_true", help="grow a garden as you follow the timed prompts")
+    mode.add_argument("--calibrate", choices=("left", "right"), help="record an observer-guided motion trial")
     parser.add_argument("--person", help="private person alias for the calibration manifest")
     parser.add_argument("--model", choices=("HE1", "HB1"), help="brush model for calibration")
     destination = parser.add_mutually_exclusive_group()

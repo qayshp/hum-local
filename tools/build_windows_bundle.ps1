@@ -80,6 +80,18 @@ if errorlevel 1 pause
 
 @'
 @echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --garden
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Garden.cmd')
+
+@'
+@echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --garden --demo
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Garden demo.cmd')
+
+@'
+@echo off
 "%~dp0runtime\python.exe" -I -X utf8 -m hum_local %*
 '@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'hum-local.cmd')
 

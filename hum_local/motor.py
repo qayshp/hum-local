@@ -4,6 +4,12 @@ from dataclasses import dataclass
 from math import isfinite
 
 
+# Practice prompts in the order this local coach suggests them.
+QUADRANTS = ("Upper right", "Upper left", "Lower left", "Lower right")
+QUADRANT_SECONDS = 30
+TARGET_SECONDS = len(QUADRANTS) * QUADRANT_SECONDS
+
+
 @dataclass(frozen=True)
 class MotorStatus:
     session_active: bool
@@ -27,9 +33,6 @@ class CoachEvent:
 class MotorCoach:
     """Track one connected handle. Supply seconds from the same monotonic clock."""
 
-    # Timed prompts in the order this local coach suggests them.
-    _quadrants = ("Upper right", "Upper left", "Lower left", "Lower right")
-
     def __init__(self):
         self._now: float | None = None
         self._elapsed: float | None = None
@@ -46,13 +49,13 @@ class MotorCoach:
     def _cue(self) -> list[CoachEvent]:
         if self._elapsed is None:
             return []
-        stage = min(int(self._elapsed // 30), len(self._quadrants))
+        stage = min(int(self._elapsed // QUADRANT_SECONDS), len(QUADRANTS))
         if stage <= self._stage:
             return []
         self._stage = stage
-        if stage == len(self._quadrants):
+        if stage == len(QUADRANTS):
             return [CoachEvent("target_reached", self._elapsed)]
-        return [CoachEvent("prompt", self._elapsed, self._quadrants[stage])]
+        return [CoachEvent("prompt", self._elapsed, QUADRANTS[stage])]
 
     def _finish(self, kind: str) -> list[CoachEvent]:
         if self._elapsed is None:
@@ -80,7 +83,7 @@ class MotorCoach:
 
         # Report a time target crossed just before a pause or stop, even if
         # no periodic tick occurred. Quadrant prompts only apply while on.
-        if self._elapsed >= 120:
+        if self._elapsed >= TARGET_SECONDS:
             events.extend(self._cue())
         if not status.session_active:
             return events + self._finish("ended")

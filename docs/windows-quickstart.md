@@ -5,10 +5,17 @@ Choose the ZIP matching your computer's system type. Windows lists it in **Setti
 1. Extract the whole ZIP to a folder. Open the extracted top-level folder.
 2. Double-click **Coach demo.cmd** for the 15-second demonstration.
 3. To use a brush, close Colgate Connect on the paired phone, wake the handle, and double-click **Coach.cmd**. Choose its name, select **Connect**, and wait for **Ready**. Start the brush with its own button.
+4. Open **Garden.cmd** to use the same chooser and timer with a garden activity. Open **Garden demo.cmd** for its demonstration.
 
 The coach requires Bluetooth on the Windows PC. It uses the included Python runtime and runs offline without admin access, a system Python installation, or a Colgate account. A brushing with the motor running moves the timer and timed prompts. A full hardware coaching session on the family's handles is still pending.
 
-The coach's default capture location is `%LOCALAPPDATA%\HumLocal\captures`. Enter that path in File Explorer's address bar to find the per-handle files. The CLI can check a brush's pending count or export a family timeline. The following commands are for PowerShell in the extracted folder.
+The garden grows one of four flowers during each 30-second brushing prompt. Growth pauses when the motor stops, and the next brushing starts a fresh garden. Flowers reflect observed motor time only. Saving garden observations is optional. To save them, run the following from PowerShell in the extracted folder.
+
+```powershell
+.\runtime\python.exe -I -m hum_local.coach --garden --archive "$env:LOCALAPPDATA\HumLocal\captures"
+```
+
+`Coach.cmd` saves its per-handle capture files to `%LOCALAPPDATA%\HumLocal\captures`. Enter that path in File Explorer's address bar to find the files. The CLI can check a brush's pending count or export a family timeline. The following commands are for PowerShell in the extracted folder.
 
 ```powershell
 .\hum-local.cmd scan --seconds 15
