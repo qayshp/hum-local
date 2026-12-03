@@ -1,9 +1,10 @@
 """Combine local brush captures and app exports as a family timeline CSV."""
 
 import argparse
+from collections import Counter
 from contextlib import closing
 import csv
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import hashlib
 import json
@@ -16,6 +17,7 @@ from .android_room import read_brushings
 from .apple_health import read_health_export
 from .checkups import read_checkups
 from .history_archive import archived_frames
+from .iphone_coach_history import read_history as read_coach_history
 from .stored_file import UnsupportedStoredFile, decode_stored_file
 from .surfaces import default_checkup, surface_times
 from .watch_history import WATCH_SOURCE, read_brushings as read_watch_brushings
@@ -41,6 +43,11 @@ WATCH_VALUES = ("row_id", "model_version", "date", "created_by_user_at", "end_da
 WATCH_FIELDS = (*(f"watch_{field}" for field in WATCH_VALUES), "watch_elapsed_seconds")
 CHECKUP_FIELDS = ("checkup_row", "checkup_person", "checkup_recorded_at", "checkup_duration_seconds",
                   "checkup_coverage_percent", "checkup_image", "checkup_image_count")
+COACH_OBSERVED = "iPhone coach observation"
+COACH_RECORDING = "iPhone coach recording"
+COACH_FIELDS = ("coach_record_id", "coach_person_id", "coach_brush_name", "coach_saved_at",
+                "coach_pending_count", "coach_frame_suffix")
+UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def observed(path, profile):
@@ -343,19 +350,20 @@ def _watch_rows(path, people, with_person):
         raise ValueError(f"{path}: {error}") from error
 
 
-def _app_columns(room, health, ios, checkups, watch):
-    if not (room or health or ios or checkups or watch):
+def _app_columns(room, health, ios, checkups, watch, coach):
+    if not (room or health or ios or checkups or watch or coach):
         return ()
     return (*(ROOM_FIELDS if room else ("source_line",)),
             *(HEALTH_FIELDS if health else ()), *(IOS_FIELDS if ios else ()),
-            *(CHECKUP_FIELDS if checkups else ()), *(WATCH_FIELDS if watch else ()))
+            *(CHECKUP_FIELDS if checkups else ()), *(WATCH_FIELDS if watch else ()),
+            *(COACH_FIELDS if coach else ()))
 
 
 def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False, checkups=False,
-                   watch_coredata=False, include_surfaces=False):
+                   watch_coredata=False, iphone_coach=False, include_surfaces=False):
     """Return the exported column order for the sources present in a report."""
-    return (*FIELDS, *(("person",) if roster else ()),
-            *_app_columns(android_room, apple_health, ios_realm, checkups, watch_coredata),
+    return (*FIELDS, *(("person",) if roster or iphone_coach else ()),
+            *_app_columns(android_room, apple_health, ios_realm, checkups, watch_coredata, iphone_coach),
             *(("surface_times",) if include_surfaces else ()))
 
 
@@ -388,8 +396,34 @@ def _stored_row(profile, frame, file):
             f"device status {record.header_status}", file)
 
 
+def _coach_rows(path, snapshot):
+    names = Counter(name.casefold() for name in snapshot.people.values())
+    prefixes = Counter((name.casefold(), key[:8]) for key, name in snapshot.people.items())
+    people = {}
+    for key, name in snapshot.people.items():
+        short = key[:8] if prefixes[name.casefold(), key[:8]] == 1 else key
+        people[key] = f"{name} ({short})" if names[name.casefold()] > 1 else name
+    file = str(path)
+    for record in snapshot.observations:
+        start = (UNIX_EPOCH + timedelta(seconds=record.observed_start_unix_s)).isoformat()
+        row = (record.brush_id, start, record.motor_seconds, COACH_OBSERVED, "ended", file,
+               people.get(record.person_id), record.id, record.person_id, record.brush_name, None, None, None)
+        yield row, None
+    for record in snapshot.recordings:
+        try:
+            _, start, active, source, status, _ = _stored_row(record.brush_id, record.frame, file)
+        except ValueError as error:
+            start, active, source, status = None, None, UNRECOGNIZED_STORED, str(error)
+        suffix = ".bin" if source == UNRECOGNIZED_STORED else ".brush"
+        saved = (UNIX_EPOCH + timedelta(seconds=record.saved_at_unix_s)).isoformat()
+        row = (record.brush_id, start, active, COACH_RECORDING, status, file,
+               people.get(record.person_id), record.receipt_id, record.person_id, record.brush_name,
+               saved, record.pending_count, suffix)
+        yield row, None
+
+
 def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=(), checkups=(),
-             watch_coredata=(), include_surfaces=False):
+             watch_coredata=(), iphone_coach=None, include_surfaces=False, on_coach_warning=None):
     """Build a report. The desktop reader can include decoded SurfaceTime rows as the final column."""
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
@@ -404,7 +438,8 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
     ios_inputs = list(ios_realm)
     checkup_inputs = list(checkups)
     watch_inputs = list(watch_coredata)
-    if root is None and not (archive_inputs or room_inputs or health_inputs or ios_inputs or checkup_inputs or watch_inputs):
+    if root is None and not (archive_inputs or room_inputs or health_inputs or ios_inputs
+                             or checkup_inputs or watch_inputs or iphone_coach):
         raise ValueError("Supply a capture directory, a Hum archive, a check-up archive, or an app export.")
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
@@ -431,6 +466,17 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
     if len(watch_paths) != len(watch_inputs) or watch_paths & imported_paths:
         raise ValueError("An Apple Watch database was supplied more than once.")
     imported_paths |= watch_paths
+    coach_rows = ()
+    if iphone_coach is not None:
+        coach_path = iphone_coach.resolve()
+        if coach_path in imported_paths:
+            raise ValueError("The iPhone coach backup was supplied more than once.")
+        imported_paths.add(coach_path)
+        snapshot = read_coach_history(iphone_coach)
+        if on_coach_warning is not None:
+            for warning in snapshot.warnings:
+                on_coach_warning(warning)
+        coach_rows = _coach_rows(iphone_coach, snapshot)
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
@@ -482,30 +528,33 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
             except (ValueError, OSError) as exc:
                 raise ValueError(f"{file}: {exc}") from exc
             seen.add(digest)
-    if owners is not None:
-        rows = [((*row, owners.get(row[0])), times) for row, times in rows]
-    app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs, watch_inputs)
+    with_person = owners is not None or iphone_coach is not None
+    health_owners = (owners or {}) if with_person else None
+    if with_person:
+        rows = [((*row, (owners or {}).get(row[0])), times) for row, times in rows]
+    app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs, watch_inputs, iphone_coach)
     if app_fields:
-        source_index = len(FIELDS) + int(owners is not None)
+        source_index = len(FIELDS) + int(with_person)
         app_padding = (None,) * len(app_fields)
         rows = [((*row, *app_padding), times) for row, times in rows]
         incoming = (
-            (ROOM_FIELDS, (row for path in room_inputs for row in _room_rows(path, room_people, owners is not None))),
+            (ROOM_FIELDS, (row for path in room_inputs for row in _room_rows(path, room_people, with_person))),
             (("source_line", *HEALTH_FIELDS), ((row, None) for profile, path in health_inputs
-                                               for row in _health_rows(profile, path, owners, people))),
+                                               for row in _health_rows(profile, path, health_owners, people))),
             (("source_line", *IOS_FIELDS), (row for path in ios_inputs
-                                            for row in _ios_rows(path, ios_people, owners is not None))),
+                                            for row in _ios_rows(path, ios_people, with_person))),
             (CHECKUP_FIELDS, ((row, None) for path in checkup_inputs
-                              for row in _checkup_rows(path, owners is not None))),
+                              for row in _checkup_rows(path, with_person))),
             (WATCH_FIELDS, ((row, None) for path in watch_inputs
-                            for row in _watch_rows(path, watch_people, owners is not None))),
+                            for row in _watch_rows(path, watch_people, with_person))),
+            (COACH_FIELDS, coach_rows),
         )
         for fields, source_rows in incoming:
             for row, times in source_rows:
                 app_values = dict(zip(fields, row[source_index:], strict=True))
                 report_row = (*row[:source_index], *(app_values.get(field) for field in app_fields))
                 rows.append((report_row, times if include_surfaces else None))
-        saved_dates = (*IOS_DATES, "checkup_recorded_at", *WATCH_DATES)
+        saved_dates = (*IOS_DATES, "checkup_recorded_at", *WATCH_DATES, "coach_saved_at")
         saved_date_indexes = tuple(source_index + app_fields.index(field) for field in saved_dates if field in app_fields)
         def report_order(pair):
             row = pair[0]
@@ -542,18 +591,20 @@ def main(argv=None):
                         help="check-up screenshot archive (repeat to add more)")
     parser.add_argument("--watch-coredata", type=Path, action="append", default=[],
                         help="saved Apple Watch Core Data SQLite database (repeat to add more)")
+    parser.add_argument("--iphone-coach", type=Path, help="history backup JSON from Hum Coach for iPhone")
     args = parser.parse_args(argv)
     try:
         health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
         rows = timeline(args.root, args.roster, archives=args.archive, android_room=args.android_room,
                         apple_health=health_inputs, ios_realm=args.ios_realm, checkups=args.checkups,
-                        watch_coredata=args.watch_coredata)
+                        watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach,
+                        on_coach_warning=lambda warning: print(warning, file=sys.stderr))
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
                                    apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups,
-                                   watch_coredata=args.watch_coredata))
+                                   watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach))
     writer.writerows(rows)
 
 

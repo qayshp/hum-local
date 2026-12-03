@@ -31,6 +31,16 @@ For a positively identified hum electric (HE1) running normal firmware, **Set cl
 
 Multiple brushes can belong to one person. The coach records the person selected when it first sees the motor start. Change the assignment before the next brushing when a handle changes hands. Assign older observations and downloaded recordings individually after checking who used the handle at the time.
 
+## Back up the iPhone coach's history
+
+Choose **History → Export history backup** and save the JSON file in Files. It contains all family profiles, brush assignments, completed observations, and downloaded recordings available to this app, including their original bytes. The export covers the whole app history even when the list is filtered to one person. Keep it somewhere private.
+
+On Windows, open **History.cmd → Open phone history → Hum Coach iPhone backup**. Filter by person and select a row to see its timing source. Use **Save original recording** to extract the original file from a downloaded brushing, including recordings whose internal format is unfamiliar. The viewer checks every original frame's CRC and SHA-256 before displaying the backup. An export notice indicates that some saved information was unavailable when or before the backup was made. [Windows history viewer](windows-quickstart.md)
+
+This is the Hum Coach app's history. For historical sessions recorded by Colgate Connect, use the separate [iPhone backup recovery](ios-local-history.md).
+
+The backup uses JSON version 1, with UTC epoch seconds and embedded original bytes. The iOS simulator produced the synthetic example below. Windows read it with its fractional times and family assignments, and recovered both embedded records byte-for-byte. [Synthetic native export](../tests/fixtures/portable-iphone-history.json)
+
 ## Save a stored brushing
 
 With a connected brush and its motor stopped, open **History → Save a stored brushing**. The app checks the Classic queue and attempts one file selection. It saves the exact received bytes after checking the file length and CRC32, then closes the file session and disconnects. The command sequence is limited to open, count, select, download, and close. Whether selection advances through the queue on a specific handle still requires a physical trial. [Classic file transfer](android-ble.md#file-transfer-for-he1-and-hb1)
@@ -55,4 +65,4 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
-Thirty-five unit tests and two UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history, file checksums and saving original bytes, battery layouts, motion calibration replies, and the UTC clock packet. The UI tests exercise the demo and family history filters. Separate tests with simulated Bluetooth callbacks verified interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, file retrieval, and clock setting from the iPhone remain unverified.
+Thirty-eight unit tests and two UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history and backup exports, file checksums and saving original bytes, battery layouts, motion calibration replies, and the UTC clock packet. The UI tests exercise the demo and family history filters. Separate tests with simulated Bluetooth callbacks verified interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, file retrieval, and clock setting from the iPhone remain unverified.

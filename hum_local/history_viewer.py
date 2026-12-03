@@ -12,7 +12,8 @@ import struct
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
-from .timeline import FIELDS, UNRECOGNIZED_STORED, report_columns, roster_handles, timeline
+from .timeline import (COACH_OBSERVED, COACH_RECORDING, FIELDS, UNRECOGNIZED_STORED,
+                       report_columns, roster_handles, timeline)
 from .watch_history import WATCH_SOURCE
 
 
@@ -28,6 +29,7 @@ HUM_ARCHIVE = "Hum archive"
 HEALTH_EXPORT = "Apple Health export"
 ANDROID_ROOM = "Android Room history"
 IPHONE_EXPORT = "iPhone export"
+IPHONE_COACH = "iPhone coach backup"
 WATCH_CORE = "Apple Watch database"
 DB_FILETYPES = [("SQLite archives", "*.sqlite3 *.sqlite *.db"), ("All files", "*")]
 DURATION_FIELDS = (
@@ -70,7 +72,7 @@ def _person(record):
     if person:
         return f"Person · {person}", person
     alias = record.get("profile")
-    if alias and record.get("source") != WATCH_SOURCE:
+    if alias and record.get("source") not in (WATCH_SOURCE, COACH_OBSERVED, COACH_RECORDING):
         kind = "Profile" if record.get("source") == "Apple Health" else "Handle"
         label = f"{kind} · {alias}"
         return label, label
@@ -87,6 +89,8 @@ def _when(record):
                   ("watch_created_by_user_at", "Watch saved creation date"),
                   ("watch_assigned_date", "Watch saved calendar date"),
                   ("watch_end_date", "Watch saved end"))
+    elif record.get("source") == COACH_RECORDING:
+        fields = (("start_utc", "Brush recording timestamp"), ("coach_saved_at", "Saved to the iPhone"))
     for key, label in fields:
         raw = record.get(key)
         if not raw:
@@ -153,11 +157,12 @@ def _coverage(record):
     return MISSING, "Coverage unavailable"
 
 
-def _timeline_records(path, kind, roster):
+def _timeline_records(path, kind, roster, on_coach_warning=None):
     include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT}
     columns = report_columns(roster=roster is not None, android_room=kind == ANDROID_ROOM,
                              ios_realm=kind == IPHONE_EXPORT, apple_health=kind == HEALTH_EXPORT,
                              checkups=kind == CHECKUP_ARCHIVE, watch_coredata=kind == WATCH_CORE,
+                             iphone_coach=kind == IPHONE_COACH,
                              include_surfaces=include_surfaces)
     rows = timeline(path if kind == "capture folder" else None, roster,
                     archives=(path,) if kind == HUM_ARCHIVE else (),
@@ -166,13 +171,18 @@ def _timeline_records(path, kind, roster):
                     apple_health=((None, path),) if kind == HEALTH_EXPORT else (),
                     checkups=(path,) if kind == CHECKUP_ARCHIVE else (),
                     watch_coredata=(path,) if kind == WATCH_CORE else (),
-                    include_surfaces=include_surfaces)
+                    iphone_coach=path if kind == IPHONE_COACH else None,
+                    include_surfaces=include_surfaces, on_coach_warning=on_coach_warning)
     return [dict(zip(columns, row, strict=True)) for row in rows]
 
 
 def _read_phone_records(path, kind, roster, request):
     try:
-        request.put((_timeline_records(path, kind, roster), None))
+        if kind == IPHONE_COACH:
+            notices = []
+            request.put((_timeline_records(path, kind, roster, notices.append), None, notices))
+        else:
+            request.put((_timeline_records(path, kind, roster), None))
     except (OSError, ValueError, sqlite3.Error) as error:
         request.put((None, str(error)))
 
@@ -186,6 +196,7 @@ class HistoryWindow:
         self.report_title = ""
         self.loaded_input = None
         self.phone_request = None
+        self.import_notices = ()
         self.person_filter = tk.StringVar(value=ALL_PEOPLE)
         self.source_filter = tk.StringVar(value=ALL_SOURCES)
         self.status = tk.StringVar(value="Open a report or choose a folder of saved brush captures.")
@@ -230,6 +241,7 @@ class HistoryWindow:
             ttk.Button(actions, text=text, style=button_style, command=command).pack(side="left", padx=(0, 6))
         exports = ttk.Menubutton(actions, text="Open phone history", padding=(10, 7))
         menu = tk.Menu(exports, tearoff=False)
+        menu.add_command(label="Hum Coach iPhone backup…", command=self.open_iphone_coach)
         menu.add_command(label="iPhone Realm export…", command=self.open_iphone)
         menu.add_command(label="Apple Health export…", command=self.open_apple_health)
         menu.add_command(label="Apple Watch database…", command=self.open_watch)
@@ -281,8 +293,9 @@ class HistoryWindow:
                                          command=self.show_surfaces, style="History.TButton")
         panel.bind("<Configure>", lambda event: detail.configure(wraplength=max(1, event.width - 28)))
 
-    def load_records(self, records, title):
+    def load_records(self, records, title, notices=()):
         self.loaded_input = None
+        self.import_notices = tuple(notices)
         self.records = sorted(records, key=lambda record: _when(record)[:2], reverse=True)
         self.report_title = title
         people = sorted({_person(row)[0] for row in self.records}, key=str.casefold)
@@ -306,7 +319,8 @@ class HistoryWindow:
             entry = self.table.insert("", "end", values=values,
                                       tags=("alternate",) if len(self.visible) % 2 else ())
             self.visible[entry] = record
-        self.status.set(f"{self.report_title} · {len(self.visible)} of {len(self.records)} records")
+        notice = " · Backup has notices" if self.import_notices else ""
+        self.status.set(f"{self.report_title} · {len(self.visible)} of {len(self.records)} records{notice}")
         self.show_detail()
 
     def show_detail(self, event=None):
@@ -315,7 +329,8 @@ class HistoryWindow:
         self.surface_button.pack_forget()
         selection = self.table.selection()
         if not selection or selection[0] not in self.visible:
-            self.detail.set("Select a session to see its details." if self.visible else "No sessions to show.")
+            message = "Select a session to see its details." if self.visible else "No sessions to show."
+            self.detail.set("\n".join((message, *self.import_notices)))
             return
         record = self.visible[selection[0]]
         _, _, _, date_label, raw_date = _when(record)
@@ -333,7 +348,7 @@ class HistoryWindow:
             self.save_image_button.pack(anchor="w", padx=14, pady=(0, 10))
         if source != WATCH_SOURCE and isinstance(record.get("surface_times"), list) and record["surface_times"]:
             self.surface_button.pack(anchor="w", padx=14, pady=(0, 10))
-        if self._archive_receipt_id(record) is not None:
+        if self._recording_receipt_id(record) is not None:
             self.save_record_button.pack(anchor="w", padx=14, pady=(0, 10))
         status = record.get("status")
         if status == "interrupted":
@@ -342,6 +357,11 @@ class HistoryWindow:
             notes.append("The capture ended before the motor stop was observed.")
         elif source == UNRECOGNIZED_STORED:
             notes.append(status or "The stored file layout is unsupported.")
+        if source in (COACH_OBSERVED, COACH_RECORDING) and record.get("coach_brush_name"):
+            brush_id = record.get("profile") or ""
+            notes.append(f"{record['coach_brush_name']} · {brush_id[-4:]}" if brush_id else record["coach_brush_name"])
+        if source == COACH_RECORDING and record.get("coach_frame_suffix") == ".bin":
+            notes.append(status or "Original file saved. Its internal format is unavailable.")
         if str(record.get("room_locally_deleted")) == "1":
             notes.append("Marked deleted in the app cache")
         if str(record.get("room_fake_brushing")) == "1":
@@ -375,7 +395,7 @@ class HistoryWindow:
             elif source == WATCH_SOURCE and record.get("watch_row_id") not in (None, ""):
                 location = f"Watch row {record['watch_row_id']}"
             notes.append(f"{provenance} · {location}" if location else provenance)
-        self.detail.set("\n".join(("   |   ".join(notes[:4]), *notes[4:])))
+        self.detail.set("\n".join(("   |   ".join(notes[:4]), *notes[4:], *self.import_notices)))
 
     def show_surfaces(self):
         selection = self.table.selection()
@@ -414,7 +434,7 @@ class HistoryWindow:
 
     def _load(self, path, kind):
         self.phone_request = None
-        if kind in {HEALTH_EXPORT, ANDROID_ROOM, WATCH_CORE}:
+        if kind in {HEALTH_EXPORT, ANDROID_ROOM, WATCH_CORE, IPHONE_COACH}:
             self._start_phone_import(path, kind)
             return True
         try:
@@ -437,7 +457,7 @@ class HistoryWindow:
         if not self.phone_request or self.phone_request[2] is not request:
             return  # A newer file was selected while this export was being read.
         try:
-            records, error = request.get_nowait()
+            records, error, *metadata = request.get_nowait()
         except Empty:
             self.root.after(60, self._finish_phone_import, request)
             return
@@ -447,7 +467,10 @@ class HistoryWindow:
             self.status.set(f"Could not open {path.name}")
             messagebox.showerror(f"Could not open {kind}", error, parent=self.root)
             return
-        self.load_records(records, path.name)
+        if metadata:
+            self.load_records(records, path.name, metadata[0])
+        else:
+            self.load_records(records, path.name)
         self.loaded_input = path, kind
 
     def open_report(self):
@@ -479,22 +502,31 @@ class HistoryWindow:
                 return int(number)
         return None
 
-    def export_recording(self):
-        from .history_archive import export_record
+    def _recording_receipt_id(self, record):
+        if self.loaded_input and self.loaded_input[1] == IPHONE_COACH:
+            return record.get("coach_record_id") if record.get("source") == COACH_RECORDING else None
+        return self._archive_receipt_id(record)
 
+    def export_recording(self):
         selection = self.table.selection()
         record = self.visible.get(selection[0], {}) if selection else {}
-        number = self._archive_receipt_id(record)
-        if number is None:
+        identifier = self._recording_receipt_id(record)
+        if identifier is None:
             return
-        archive = self.loaded_input[0]
-        suffix = ".bin" if record.get("source") == UNRECOGNIZED_STORED else ".brush"
+        archive, kind = self.loaded_input
+        unknown = record.get("source") == UNRECOGNIZED_STORED or record.get("coach_frame_suffix") == ".bin"
+        suffix = ".bin" if unknown else ".brush"
+        if kind == IPHONE_COACH:
+            from .iphone_coach_history import export_record
+            suggested = f"hum-{identifier[-64:-52]}{suffix}"
+        else:
+            from .history_archive import export_record
+            suggested = f"record-{identifier:06d}{suffix}"
         filename = filedialog.asksaveasfilename(parent=self.root, title="Save original recording",
-                                                initialfile=f"record-{number:06d}{suffix}",
-                                                defaultextension=suffix)
+                                                initialfile=suggested, defaultextension=suffix)
         if filename:
             try:
-                export_record(archive, number, Path(filename))
+                export_record(archive, identifier, Path(filename))
                 self.status.set(f"Saved {Path(filename).name}")
             except (OSError, ValueError, sqlite3.Error) as error:
                 messagebox.showerror("Could not save recording", str(error), parent=self.root)
@@ -547,6 +579,12 @@ class HistoryWindow:
         if filename:
             self._load(Path(filename), IPHONE_EXPORT)
 
+    def open_iphone_coach(self):
+        filename = filedialog.askopenfilename(parent=self.root, title="Open a Hum Coach iPhone history backup",
+                                              filetypes=[("Hum Coach backup", "*.json"), ("All files", "*")])
+        if filename:
+            self._load(Path(filename), IPHONE_COACH)
+
     def open_android(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a saved Android database or export",
                                               filetypes=[("Android history", "*.db *.sqlite *.sqlite3 *.jsonl"),
@@ -579,10 +617,12 @@ class HistoryWindow:
             messagebox.showerror("Could not open family roster", str(error), parent=self.root)
             return
         previous, self.roster = self.roster, path
+        if self.phone_request and self.phone_request[1] == IPHONE_COACH:
+            return
         if self.phone_request and self.phone_request[1] in {ANDROID_ROOM, WATCH_CORE}:
             self._load(*self.phone_request[:2])
             return
-        if self.loaded_input and self.loaded_input[1] not in {"report", HEALTH_EXPORT}:
+        if self.loaded_input and self.loaded_input[1] not in {"report", HEALTH_EXPORT, IPHONE_COACH}:
             if not self._load(*self.loaded_input):
                 self.roster = previous
         else:
@@ -717,6 +757,7 @@ def main(argv=None):
     start.add_argument("--apple-health", type=Path, help="open an Apple Health export and display its brushings")
     start.add_argument("--android-room", type=Path, help="open a saved Android database or brushing export")
     start.add_argument("--watch-coredata", type=Path, help="open a saved Apple Watch database")
+    start.add_argument("--iphone-coach", type=Path, help="open a history backup from Hum Coach for iPhone")
     parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
     root = tk.Tk()
@@ -733,6 +774,8 @@ def main(argv=None):
         root.after_idle(window._load, options.android_room, ANDROID_ROOM)
     elif options.watch_coredata:
         root.after_idle(window._load, options.watch_coredata, WATCH_CORE)
+    elif options.iphone_coach:
+        root.after_idle(window._load, options.iphone_coach, IPHONE_COACH)
     elif options.captures and options.captures.is_dir():
         root.after_idle(window._load, options.captures, "capture folder")
     root.mainloop()

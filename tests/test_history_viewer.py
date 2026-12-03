@@ -1,3 +1,4 @@
+from base64 import b64decode
 import csv
 from contextlib import closing
 import gc
@@ -23,6 +24,7 @@ except ModuleNotFoundError as exc:
 
 BASE_FIELDS = ("profile", "start_utc", "active_seconds", "source", "status", "file")
 START = "2026-11-09T08:12:04+00:00"
+COACH_FIXTURE = Path(__file__).parent / "fixtures" / "portable-iphone-history.json"
 
 
 def write_report(path, fieldnames, rows):
@@ -40,6 +42,27 @@ def record(source, *, person="", profile="", start=START, active="", status="cac
 
 
 class HistoryReportReader(TestCase):
+    def test_combines_native_coach_backup_with_apple_health_without_guessing_owners(self):
+        from hum_local.timeline import report_columns, timeline
+
+        with TemporaryDirectory() as directory:
+            health = Path(directory) / "phone-health.jsonl"
+            health.write_text(json.dumps(dict(start=START, end="2026-11-09T08:12:41+00:00",
+                                              duration_seconds=37, source_name="Synthetic", source_version="1")) + "\n",
+                              encoding="utf-8")
+            notices = []
+            rows = timeline(None, iphone_coach=COACH_FIXTURE, apple_health=[(None, health)],
+                            on_coach_warning=notices.append)
+        fields = report_columns(iphone_coach=True, apple_health=True)
+        records = [dict(zip(fields, row, strict=True)) for row in rows]
+        self.assertEqual(len(records), 5)
+        self.assertEqual(notices, ["Synthetic fixture."])
+        observed = [row for row in records if row["source"] == "iPhone coach observation"]
+        self.assertEqual([row["person"] for row in observed], ["Robin", None])
+        self.assertEqual([row["active_seconds"] for row in observed], [35.25, 24.75])
+        self.assertEqual(records[-1]["apple_health_elapsed_seconds"], "37")
+        self.assertIsNone(records[-1]["person"])
+
     def test_reads_generated_columns_and_preserves_metadata_as_text(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "family.csv"
@@ -80,6 +103,36 @@ class HistoryWindowIntegration(TestCase):
         self.window.person_filter.set(person)
         self.window.source_filter.set(source)
         self.window.refresh()
+
+    def test_opens_native_coach_backup_and_exports_unfamiliar_original(self):
+        self.window = HistoryWindow(self.root)
+        original = COACH_FIXTURE.read_bytes()
+        unknown = json.loads(original)["recordings"][1]
+        with (
+            patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(COACH_FIXTURE)),
+            patch("hum_local.history_viewer.messagebox.showerror") as showerror,
+        ):
+            self.window.open_iphone_coach()
+            deadline = monotonic() + 5
+            while self.window.phone_request and monotonic() < deadline:
+                self.root.update()
+                sleep(0.02)
+            showerror.assert_not_called()
+        self.assertEqual(len(self.visible_rows()), 4)
+        self.assertIn("Synthetic fixture.", self.window.detail.get())
+        self.apply_filters("Unassigned", "iPhone coach recording")
+        self.assertEqual(len(self.visible_rows()), 1)
+        (selection,) = self.window.table.get_children()
+        self.window.table.selection_set(selection)
+        self.window.show_detail()
+        self.assertIn("Saved to the iPhone", self.window.detail.get())
+        self.assertEqual(self.window.save_record_button.winfo_manager(), "pack")
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "original.bin"
+            with patch("hum_local.history_viewer.filedialog.asksaveasfilename", return_value=str(output)):
+                self.window.export_recording()
+            self.assertEqual(output.read_bytes(), b64decode(unknown["frame_base64"]))
+        self.assertEqual(COACH_FIXTURE.read_bytes(), original)
 
     def test_opens_saved_android_database_and_wal_with_surface_times(self):
         from test_android_room import FIXTURE, INSERT, TABLE

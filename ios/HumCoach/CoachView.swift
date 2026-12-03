@@ -188,7 +188,7 @@ struct CoachView: View {
 private struct HistorySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var exporting = false
-    @State private var exported: StoredBrushingReceipt?
+    @State private var exported: HistoryExport?
     @State private var exportError: String?
     @State private var filter = HistoryPersonFilter.all
     let model: CoachModel
@@ -252,6 +252,14 @@ private struct HistorySheet: View {
                 if let error = model.historyError { Text(error).foregroundStyle(.secondary) }
                 if let error = model.storedArchiveError { Text(error).foregroundStyle(.secondary) }
                 if let error = model.familyError { Text(error).foregroundStyle(.secondary) }
+                if model.canExportHistory {
+                    Section {
+                        Button("Export history backup", systemImage: "square.and.arrow.up") { exportHistory() }
+                            .accessibilityIdentifier("export-history-backup")
+                    } footer: {
+                        Text("Includes all people, assignments, and saved brushings in this app.")
+                    }
+                }
                 if let error = exportError { Text(error).foregroundStyle(.secondary) }
             }
             .navigationTitle("History")
@@ -268,11 +276,25 @@ private struct HistorySheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .fileExporter(isPresented: $exporting, document: exported.map { BrushFrameDocument(frame: $0.frame) },
-                      contentType: .data, defaultFilename: exported?.exportName) { result in
+        .fileExporter(isPresented: $exporting, document: exported?.document,
+                      contentType: exported?.type ?? .data, defaultFilename: exported?.name) { result in
             if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
-                exportError = "The recording could not be exported."
+                exportError = "The file could not be saved."
             }
+            exported = nil
+        }
+    }
+
+    private func exportHistory() {
+        exportError = nil
+        do {
+            let data = try model.exportHistory()
+            let day = Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash))
+            exported = HistoryExport(document: HistoryDocument(contents: data), type: .json,
+                                     name: "hum-coach-history-\(day)")
+            exporting = true
+        } catch {
+            exportError = error.localizedDescription
         }
     }
 
@@ -308,7 +330,8 @@ private struct HistorySheet: View {
                 set: { model.assignStored(receipt.id, to: $0) }))
             Button("Export original file", systemImage: "square.and.arrow.up") {
                 exportError = nil
-                exported = receipt
+                exported = HistoryExport(document: HistoryDocument(contents: receipt.frame), type: .data,
+                                         name: receipt.exportName)
                 exporting = true
             }
             .buttonStyle(.borderless)
@@ -330,19 +353,25 @@ private enum HistoryPersonFilter: Hashable {
     }
 }
 
-private struct BrushFrameDocument: FileDocument {
-    static let readableContentTypes: [UTType] = [.data]
-    let frame: Data
+private struct HistoryExport {
+    let document: HistoryDocument
+    let type: UTType
+    let name: String
+}
 
-    init(frame: Data) { self.frame = frame }
+private struct HistoryDocument: FileDocument {
+    static let readableContentTypes: [UTType] = [.data, .json]
+    let contents: Data
+
+    init(contents: Data) { self.contents = contents }
 
     init(configuration: ReadConfiguration) throws {
         guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
-        frame = data
+        contents = data
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: frame)
+        FileWrapper(regularFileWithContents: contents)
     }
 }
 

@@ -310,6 +310,19 @@ final class CoachModel {
         changeFamily { _ = try $0.addPerson(named: name) }
     }
 
+    var canExportHistory: Bool {
+        !history.isEmpty || !storedHistory.isEmpty || !family.people.isEmpty ||
+            historyError != nil || storedArchiveError != nil || !canSaveFamily
+    }
+
+    func exportHistory() throws -> Data {
+        var warnings = [historyError, storedArchiveError].compactMap { $0 }
+        if !canSaveFamily { warnings.append("Family assignments couldn't be opened on this phone.") }
+        return try PortableHistory.encode(people: family.people, brushAssignments: family.brushAssignments,
+                                          observations: history, recordings: storedHistory,
+                                          storedAssignments: family.storedAssignments, warnings: warnings)
+    }
+
     func renameFamilyPerson(_ id: UUID, to name: String) -> Bool {
         changeFamily { try $0.renamePerson(id, to: name) }
     }

@@ -80,6 +80,12 @@ If you already exported brushing rows from an iPhone's local database on a Mac, 
 .\runtime\python.exe -I -m hum_local.timeline --ios-realm PATH_TO_IPHONE_BRUSHINGS_JSONL
 ```
 
+For a backup from the **Hum Coach** iPhone app, use **Open phone history → Hum Coach iPhone backup** in `History.cmd`. This keeps the phone's family assignments. Add `--iphone-coach` to combine one such backup with older sources in a CSV. The JSON backup retains the original recording bytes for later extraction. [Export from the iPhone coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#back-up-the-iphone-coachs-history)
+
+```powershell
+.\runtime\python.exe -I -X utf8 -m hum_local.timeline --iphone-coach "C:\path\hum-coach-history.json"
+```
+
 To record an observer-confirmed motion trial, replace the hand, alias and model if needed. This requires an adult who can mark the actual surface independently. The package contains the collection and labeling tools. The optional classifier uses a separate research environment.
 
 ```powershell
