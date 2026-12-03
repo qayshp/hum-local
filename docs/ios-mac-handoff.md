@@ -2,6 +2,8 @@
 
 Continue the iOS side of hum-local from the [GitHub repository](https://github.com/qayshp/hum-local). The goal is to acquire available iPhone releases of **Colgate Connect** through an Apple Account that already acquired the app, inventory the actual packages, and establish which iOS Bluetooth and offline brushing behaviors can be verified. The Windows project already communicates with hum electric handles over Bluetooth and has an Android protocol reference for comparison. [Release evidence](ios.md) · [Android GATT reference](android-ble.md) · [Live zone scoring](live-zones.md)
 
+For the subsequent collection of older versions, see the [full iPhone archive and feature history](ios-release-history.md).
+
 ## Acquisition outcome
 
 The iPhone bundle is `com.colgate.hum`, App Store ID `1505852279`. The US App Store served all three requested iPhone archives on December 2, 2026. The [release inventory](ios.md) gives package fingerprints, native framework observations and remaining device experiments. Colgate's US retirement notice sets December 11, 2026 as the end of account access. Apple controls build download availability separately. [App Store listing](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)

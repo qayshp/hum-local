@@ -102,7 +102,8 @@ Save the emailed archive outside Git, for example in the checkout's ignored `pri
 - [Legacy record structure and primary zones](docs/legacy-history.md)
 - [Stored file formats and native decoder evidence](docs/stored-files.md)
 - [Recover a duration timeline from Apple Health](docs/apple-health.md)
-- [iOS release inventory and acquisition](docs/ios.md)
+- [Colgate Connect iPhone release history, Bluetooth, games and other features](docs/ios-release-history.md)
+- [Detailed inspection of the three latest iPhone releases](docs/ios.md)
 
 The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. The counts were stable on a second connection. [Hardware observations and information reads](docs/bluetooth.md)
 

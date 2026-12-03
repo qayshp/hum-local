@@ -1,5 +1,7 @@
 # Colgate Connect on iPhone
 
+The [complete iPhone release history](ios-release-history.md) covers the available builds, including older games and changes in Bluetooth and other features. This report gives the detailed native inspection for the initial three releases.
+
 All three target releases were downloaded from the US App Store on December 2, 2026, with the existing license for **Colgate Connect**, App Store ID `1505852279`, bundle `com.colgate.hum`. Each IPA passed a full ZIP CRC check. The authenticated version lookup, the external ID in the delivered archive, and the version in the main app's `Info.plist` agreed for each release. No device installation or brushing session was performed. The separate **hum kids by Colgate** app (`com.colgate.humkids`) was outside this inventory. [Colgate Connect listing](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Public catalog snapshot](../evidence/ios-us-catalog.json)
 
 ## Release inventory
