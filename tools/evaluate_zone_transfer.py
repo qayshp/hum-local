@@ -35,7 +35,7 @@ def source_features(samples):
     return window_features(samples.reshape(RATE, 2, 6).mean(axis=1), rate_hz=RATE)
 
 
-def robas_windows(path, counts):
+def robas_windows(path, counts, features_for_window=window_features):
     """Yield disjoint seconds within an uninterrupted active same-region, same-segment run."""
     current = None
     samples = []
@@ -70,7 +70,7 @@ def robas_windows(path, counts):
                 samples.append(values)
                 if len(samples) == RATE:
                     counts["windows"] += 1
-                    yield key[1], window_features(samples, rate_hz=RATE)
+                    yield key[1], features_for_window(np.asarray(samples, dtype=float), rate_hz=RATE)
                     samples.clear()
         counts["partial_run_rows"] += len(samples)
 

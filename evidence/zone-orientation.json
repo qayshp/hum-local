@@ -1,0 +1,522 @@
+{
+  "source": {
+    "reference": "10.5281/zenodo.4118900",
+    "revision": "9bf87cec21ae2bb15baeb56366261b250dc28b74",
+    "people": 3,
+    "windows": 1508,
+    "selected_labeled_sessions": 14,
+    "discarded_whole_seconds": {
+      "unlabeled_boundary_or_ambiguous": 644
+    },
+    "recording_mean_rate_hz_range": {
+      "accel": [
+        77.49027544578259,
+        199.8052984588514
+      ],
+      "gyro": [
+        77.4571168883073,
+        199.80383312929115
+      ]
+    }
+  },
+  "target": {
+    "reference": "ROBAS-UCLA/Toothbrushing-region-detection",
+    "revision": "43b2cb1887bb605a527a460cc666b94b5385dbd5",
+    "people": 12,
+    "windows": 14298,
+    "sessions": 107,
+    "window_selection": {
+      "rows": 442335,
+      "partial_run_rows": 36840,
+      "windows": 14298,
+      "inactive_rows": 48045
+    }
+  },
+  "model": {
+    "name": "ExtraTreesClassifier",
+    "n_estimators": 96,
+    "max_features": "sqrt",
+    "min_samples_leaf": 3,
+    "class_weight": "balanced",
+    "random_state": 21,
+    "n_jobs": 1
+  },
+  "protocol": "Fixed variants. Whole source participants held out, then fit all source windows and score the independent electronic target set. Axis augmentation applies only to source training. For the diagram candidate, the fixed target-to-source half-turn applies to both target sensors. No target fitting, label-based sensor-frame selection, or vote tuning.",
+  "diagram_x_half_turn": {
+    "axis_signs": [
+      1,
+      -1,
+      -1
+    ],
+    "reason": "The handle-end X arrows agree; the figures depict Y on opposing sides of the brush.",
+    "macquarie_figure": "https://research-management.mq.edu.au/ws/portalfiles/portal/169681504/169539067.pdf#page=3",
+    "robas_figure": "https://raw.githubusercontent.com/gregorypottielab/gregorypottielab.github.io/4778965873eedceeabaad0fa874b649ae561232e/theses/Mahmoud_Essalat_Thesis.pdf#page=44"
+  },
+  "variants": {
+    "reported_axes": {
+      "source_training_copies_per_window": 1,
+      "source_person_held_out": {
+        "people": 3,
+        "windows": 1508,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.49616057706062316,
+            "lowest_person_macro_recall": 0.428801580933692,
+            "highest_person_macro_recall": 0.5942752846325944
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.8529399319678104,
+            "lowest_person_macro_recall": 0.8278203025332604,
+            "highest_person_macro_recall": 0.8689821568847491
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.7266282839623952,
+            "lowest_person_macro_recall": 0.6891456582633053,
+            "highest_person_macro_recall": 0.7715729907728963
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "UpMolLeExt",
+            "predicted": "LoMolLeExt",
+            "windows": 42
+          },
+          {
+            "actual": "UpMolRiExt",
+            "predicted": "LoMolRiExt",
+            "windows": 39
+          },
+          {
+            "actual": "UpMolLeInt",
+            "predicted": "UpIncInt",
+            "windows": 33
+          },
+          {
+            "actual": "LoMolLeInt",
+            "predicted": "LoMolRiOcc",
+            "windows": 32
+          },
+          {
+            "actual": "LoMolRiExt",
+            "predicted": "LoMolLeInt",
+            "windows": 29
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 248,
+          "correct_exact_zone": 164,
+          "fraction_of_windows_issued": 0.16445623342175067,
+          "pooled_accuracy_when_issued": 0.6612903225806451
+        }
+      },
+      "independent_robas": {
+        "people": 12,
+        "windows": 14298,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.004153167745917489,
+            "lowest_person_macro_recall": 0.0,
+            "highest_person_macro_recall": 0.031462224108658746
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.11045605261773113,
+            "lowest_person_macro_recall": 0.020658883022235442,
+            "highest_person_macro_recall": 0.2732121176659889
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.5634008717251116,
+            "lowest_person_macro_recall": 0.43401081126605223,
+            "highest_person_macro_recall": 0.7002799114669565
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "LoMolLeOcc",
+            "predicted": "UpMolRiOcc",
+            "windows": 668
+          },
+          {
+            "actual": "LoMolRiOcc",
+            "predicted": "UpMolRiInt",
+            "windows": 563
+          },
+          {
+            "actual": "LoMolLeInt",
+            "predicted": "UpMolRiInt",
+            "windows": 558
+          },
+          {
+            "actual": "UpMolRiInt",
+            "predicted": "LoMolLeInt",
+            "windows": 433
+          },
+          {
+            "actual": "LoMolLeExt",
+            "predicted": "UpMolLeInt",
+            "windows": 424
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 1273,
+          "correct_exact_zone": 1,
+          "fraction_of_windows_issued": 0.08903343124912576,
+          "pooled_accuracy_when_issued": 0.0007855459544383347
+        }
+      }
+    },
+    "diagram_x_half_turn": {
+      "source_training_copies_per_window": 1,
+      "source_person_held_out": {
+        "people": 3,
+        "windows": 1508,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.49616057706062316,
+            "lowest_person_macro_recall": 0.428801580933692,
+            "highest_person_macro_recall": 0.5942752846325944
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.8529399319678104,
+            "lowest_person_macro_recall": 0.8278203025332604,
+            "highest_person_macro_recall": 0.8689821568847491
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.7266282839623952,
+            "lowest_person_macro_recall": 0.6891456582633053,
+            "highest_person_macro_recall": 0.7715729907728963
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "UpMolLeExt",
+            "predicted": "LoMolLeExt",
+            "windows": 42
+          },
+          {
+            "actual": "UpMolRiExt",
+            "predicted": "LoMolRiExt",
+            "windows": 39
+          },
+          {
+            "actual": "UpMolLeInt",
+            "predicted": "UpIncInt",
+            "windows": 33
+          },
+          {
+            "actual": "LoMolLeInt",
+            "predicted": "LoMolRiOcc",
+            "windows": 32
+          },
+          {
+            "actual": "LoMolRiExt",
+            "predicted": "LoMolLeInt",
+            "windows": 29
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 248,
+          "correct_exact_zone": 164,
+          "fraction_of_windows_issued": 0.16445623342175067,
+          "pooled_accuracy_when_issued": 0.6612903225806451
+        }
+      },
+      "independent_robas": {
+        "people": 12,
+        "windows": 14298,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.3688271772426714,
+            "lowest_person_macro_recall": 0.2156578183488156,
+            "highest_person_macro_recall": 0.5707549107531593
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.9070327253976128,
+            "lowest_person_macro_recall": 0.7435462165206325,
+            "highest_person_macro_recall": 0.9758012939689149
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.595282311513557,
+            "lowest_person_macro_recall": 0.43498940350567356,
+            "highest_person_macro_recall": 0.7221380648703168
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "LoMolLeExt",
+            "predicted": "LoMolRiInt",
+            "windows": 428
+          },
+          {
+            "actual": "UpMolLeExt",
+            "predicted": "UpMolRiInt",
+            "windows": 383
+          },
+          {
+            "actual": "LoMolRiExt",
+            "predicted": "LoMolLeInt",
+            "windows": 366
+          },
+          {
+            "actual": "UpMolRiExt",
+            "predicted": "UpMolLeInt",
+            "windows": 351
+          },
+          {
+            "actual": "LoMolLeOcc",
+            "predicted": "LoMolRiOcc",
+            "windows": 269
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 1627,
+          "correct_exact_zone": 843,
+          "fraction_of_windows_issued": 0.11379213876066582,
+          "pooled_accuracy_when_issued": 0.5181315304240934
+        }
+      }
+    },
+    "rotation_invariant": {
+      "source_training_copies_per_window": 1,
+      "source_person_held_out": {
+        "people": 3,
+        "windows": 1508,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.25906635693822877,
+            "lowest_person_macro_recall": 0.20950454153678597,
+            "highest_person_macro_recall": 0.2879222251380243
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.6155601035621611,
+            "lowest_person_macro_recall": 0.6041552761071624,
+            "highest_person_macro_recall": 0.6232184939961845
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.49451199917594024,
+            "lowest_person_macro_recall": 0.4312484898097622,
+            "highest_person_macro_recall": 0.5414098972922502
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "LoMolLeInt",
+            "predicted": "LoMolLeOcc",
+            "windows": 30
+          },
+          {
+            "actual": "UpMolRiOcc",
+            "predicted": "UpMolRiInt",
+            "windows": 30
+          },
+          {
+            "actual": "LoIncExt",
+            "predicted": "UpIncExt",
+            "windows": 29
+          },
+          {
+            "actual": "UpMolLeOcc",
+            "predicted": "UpMolRiInt",
+            "windows": 22
+          },
+          {
+            "actual": "UpMolLeOcc",
+            "predicted": "UpIncInt",
+            "windows": 21
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 1,
+          "correct_exact_zone": 0,
+          "fraction_of_windows_issued": 0.000663129973474801,
+          "pooled_accuracy_when_issued": 0.0
+        }
+      },
+      "independent_robas": {
+        "people": 12,
+        "windows": 14298,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.060656554098176656,
+            "lowest_person_macro_recall": 0.03162206976768445,
+            "highest_person_macro_recall": 0.12879936891548635
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.37040342068679233,
+            "lowest_person_macro_recall": 0.217371904514018,
+            "highest_person_macro_recall": 0.5113771828923979
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.3436362013401911,
+            "lowest_person_macro_recall": 0.2972696044403862,
+            "highest_person_macro_recall": 0.38800933284817846
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "LoMolLeOcc",
+            "predicted": "UpMolRiInt",
+            "windows": 578
+          },
+          {
+            "actual": "LoMolRiOcc",
+            "predicted": "UpMolRiInt",
+            "windows": 513
+          },
+          {
+            "actual": "LoMolLeInt",
+            "predicted": "UpMolRiInt",
+            "windows": 389
+          },
+          {
+            "actual": "LoMolLeExt",
+            "predicted": "UpMolRiInt",
+            "windows": 332
+          },
+          {
+            "actual": "LoMolRiInt",
+            "predicted": "UpMolRiInt",
+            "windows": 323
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 7,
+          "correct_exact_zone": 0,
+          "fraction_of_windows_issued": 0.0004895789620926003,
+          "pooled_accuracy_when_issued": 0.0
+        }
+      }
+    },
+    "all_proper_axis_rotations": {
+      "source_training_copies_per_window": 24,
+      "source_person_held_out": {
+        "people": 3,
+        "windows": 1508,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.1879438182044417,
+            "lowest_person_macro_recall": 0.16609448450277625,
+            "highest_person_macro_recall": 0.22280025068756273
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.5718429903557007,
+            "lowest_person_macro_recall": 0.5314814814814814,
+            "highest_person_macro_recall": 0.6288716193468746
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.4904228476101787,
+            "lowest_person_macro_recall": 0.4429187299292131,
+            "highest_person_macro_recall": 0.514414238671631
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "UpMolLeInt",
+            "predicted": "LoMolRiInt",
+            "windows": 44
+          },
+          {
+            "actual": "LoMolLeInt",
+            "predicted": "LoMolRiInt",
+            "windows": 37
+          },
+          {
+            "actual": "LoMolLeExt",
+            "predicted": "LoIncExt",
+            "windows": 24
+          },
+          {
+            "actual": "LoIncExt",
+            "predicted": "UpIncExt",
+            "windows": 22
+          },
+          {
+            "actual": "UpMolLeExt",
+            "predicted": "UpIncExt",
+            "windows": 19
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 0,
+          "correct_exact_zone": 0,
+          "fraction_of_windows_issued": 0.0,
+          "pooled_accuracy_when_issued": null
+        }
+      },
+      "independent_robas": {
+        "people": 12,
+        "windows": 14298,
+        "resolution": {
+          "whole_zone": {
+            "mean_person_macro_recall": 0.09139209669480637,
+            "lowest_person_macro_recall": 0.06137743008242735,
+            "highest_person_macro_recall": 0.16406214623350024
+          },
+          "jaw": {
+            "mean_person_macro_recall": 0.5243948504350457,
+            "lowest_person_macro_recall": 0.4596490848078568,
+            "highest_person_macro_recall": 0.5830973775903172
+          },
+          "surface_type": {
+            "mean_person_macro_recall": 0.3350642538059357,
+            "lowest_person_macro_recall": 0.27980043401966587,
+            "highest_person_macro_recall": 0.3783539507176721
+          }
+        },
+        "most_frequent_errors": [
+          {
+            "actual": "UpMolRiOcc",
+            "predicted": "UpMolRiExt",
+            "windows": 328
+          },
+          {
+            "actual": "UpMolLeExt",
+            "predicted": "LoMolRiExt",
+            "windows": 320
+          },
+          {
+            "actual": "LoMolLeExt",
+            "predicted": "LoMolRiExt",
+            "windows": 311
+          },
+          {
+            "actual": "LoMolLeOcc",
+            "predicted": "LoMolRiExt",
+            "windows": 291
+          },
+          {
+            "actual": "UpMolRiExt",
+            "predicted": "LoMolRiExt",
+            "windows": 277
+          }
+        ],
+        "fixed_vote_filter": {
+          "minimum_vote_share": 0.65,
+          "minimum_lead": 0.15,
+          "issued": 0,
+          "correct_exact_zone": 0,
+          "fraction_of_windows_issued": 0.0,
+          "pooled_accuracy_when_issued": null
+        }
+      }
+    }
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "sklearn": "1.8.0"
+  }
+}

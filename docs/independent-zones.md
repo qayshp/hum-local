@@ -1,6 +1,6 @@
 # Can an independent model recognize brushing surfaces?
 
-On a public electric-toothbrush dataset, a motion-only classifier recognized the full 16-way mouth zone with **49.0% mean balanced accuracy** when it encountered a new person. In a separate test, a model trained on that electric dataset and transferred directly to another study reached **0.42%** for the same 16 surfaces. The recording setups differed. These results favor collecting calibration and validation data on the actual handle before offering location feedback. The household coach provides timed prompts, and an experimental tool can estimate surfaces from an adult's own labeled Hum trials.
+On a public electric-toothbrush dataset, a motion-only classifier recognized the full 16-way mouth zone with **49.0% mean balanced accuracy** when it encountered a new person. A 25 Hz version trained on the same recordings and tested on a different study yielded **0.42%** with the published sensor axes and **36.88%** after a correction suggested by the authors' mounting diagrams. Within the second study, training on three sessions from the person being tested yielded **45.96%** on later sessions. The household coach provides timed prompts, and an experimental tool can estimate surfaces from an adult's own labeled Hum trials.
 
 ## Experiment
 
@@ -52,6 +52,34 @@ Applying fixed vote thresholds to the same external test reduced the number of r
 | 0.80 | 0.20 | 77 | 0 |
 | 0.90 | 0.25 | 2 | 0 |
 
+### A mounting correction recovered some cross-study performance
+
+Both diagrams show positive X pointing approximately toward the handle end. They show positive Y pointing toward the bristles in Macquarie's drawing and away from them in UCLA's. For right-handed axes this suggests a half turn around X. We kept X and negated Y and Z for both target sensors, using the diagrams to specify a single candidate before checking its score. Macquarie's drawing shows a general mounting arrangement and supplies no measured alignment for the electric recordings. [Macquarie Figure 1(a)](https://research-management.mq.edu.au/ws/portalfiles/portal/169681504/169539067.pdf#page=3) · [UCLA Figure 3.1](https://escholarship.org/content/qt9vb517cz/qt9vb517cz.pdf#page=44)
+
+We also tested features that are invariant to common rotations of the accelerometer and gyro. They use vector magnitudes and components along and perpendicular to each window's mean acceleration. A fourth variant trained with all 24 orientation-preserving signed permutations of the sensor axes. It applied those rotations only to source training windows and kept all copies of a held-out person out of the training set. Every row uses the same eligible one-second windows at 25 Hz, the same learner settings, and the same person-weighted scoring.
+
+| Sensor treatment | Source held-out exact | Cross-study exact | Cross-study jaw | Cross-study surface type |
+| --- | ---: | ---: | ---: | ---: |
+| Published axes | 49.62% | 0.42% | 11.05% | 56.34% |
+| Diagram-based half turn of the target axes | 49.62% | 36.88% | 90.70% | 59.53% |
+| Rotation-invariant features | 25.91% | 6.07% | 37.04% | 34.36% |
+| 24 axis rotations applied to source training windows | 18.79% | 9.14% | 52.44% | 33.51% |
+
+The experiment supports checking the physical sensor axes on the intended handle. It leaves the effect of other differences between the studies unresolved. At a minimum vote share of 0.65 and a lead of at least 0.15, the half-turn variant reported 1,627 of 14,298 windows (11.4%). It identified the exact surface correctly in 843 of those windows (51.8%). The invariant variant was correct in zero of seven reported windows and the augmented variant issued no estimates at that threshold. The vote counts pool windows, while the table averages recall across labels within each person and then across people. [Aggregate orientation results](../evidence/zone-orientation.json)
+
+### Personal calibration on earlier sessions
+
+For each of the 12 UCLA electric-brush users, we trained separate models on their first one, two, or three usable labeled sessions in the released study-day order. All three models used the same tests, the person's fourth and later sessions. The comparison trained on every other electric-brush user and evaluated the same held-out sessions. In total, the models scored 9,212 windows from 71 later sessions. A calibration session could contain any subset of the 16 regions.
+
+| Labeled training sessions | Exact surface | Jaw | Surface type |
+| --- | ---: | ---: | ---: |
+| One from the same person | 35.45% | 89.39% | 61.70% |
+| Two from the same person | 41.84% | 88.95% | 65.77% |
+| Three from the same person | 45.96% | 90.59% | 67.56% |
+| All sessions from the other people | 41.14% | 90.72% | 63.61% |
+
+The three-session model issued an estimate for 911 of 9,212 windows (9.9%) at the same preset vote thresholds. It correctly identified 578 of those exact surfaces (63.4%). These evaluations use windows that fall wholly inside one annotated brushing region. They leave transitions, arbitrary motion, and whole-session coverage unmeasured. The household coach still needs validation on held-out recordings from actual Hum handles before it can use these signals to judge coverage. [Aggregate personal calibration results](../evidence/robas-personal-calibration.json) · [UCLA collection and annotation protocol](https://escholarship.org/content/qt9vb517cz/qt9vb517cz.pdf#page=43)
+
 ## Reproduce the results
 
 Use Python 3.12 and Git LFS in a separate working directory. Clone the authors' data beside this checkout and select the exact revision shown here. The anonymous `data/sample` example duplicates data and is excluded. Only aggregate results from these research sessions are included in hum-local. [Checked results](../evidence/independent-zones.json)
@@ -74,3 +102,10 @@ python tools/evaluate_zone_transfer.py ../toothbrushing-dataset/data ../Toothbru
 ```
 
 Append `--feedback` to reproduce the table of vote-threshold results. The run fits only the original electric training set.
+
+For the mounting and calibration comparisons, use the commands below. The personal calibration evaluator verifies the original bytes of the metadata and electric recording files. On Windows, use `git -c core.autocrlf=false clone` for the ROBAS checkout to preserve line endings.
+
+```sh
+python tools/evaluate_zone_orientation.py ../toothbrushing-dataset/data ../Toothbrushing-region-detection --out orientation-results.json
+python tools/evaluate_personal_calibration.py ../Toothbrushing-region-detection --out personal-results.json
+```

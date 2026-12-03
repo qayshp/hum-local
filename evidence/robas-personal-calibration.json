@@ -1,0 +1,300 @@
+{
+  "source": {
+    "name": "ROBAS electric",
+    "revision": "43b2cb1887bb605a527a460cc666b94b5385dbd5",
+    "url": "https://github.com/ROBAS-UCLA/Toothbrushing-region-detection/tree/43b2cb1887bb605a527a460cc666b94b5385dbd5",
+    "metadata_and_electric_csv_manifest_sha256": "1b61120a86494835888ad2eb89fccb9e4b0c14778f1e0d715f2b8c6f04a75829"
+  },
+  "protocol": {
+    "order": "Numeric publisher session_id within patient_id, verified against the recording filename's Day number. The release supplies study-day indices rather than calendar timestamps.",
+    "unit": "Whole recording sessions, each with at least one evaluable window. No requirement to visit all 16 zones. Disjoint one-second windows of 25 finite six-axis samples, all active and in the same labeled segment.",
+    "split": "For each person with at least four usable sessions, fit on their earliest 1, 2 or 3. All three models test only on session 4 onward, with identical test windows. The comparison fits on all usable electric sessions of all other participants, including later study days of those other people.",
+    "features": "Per-axis mean, population SD, p10 and p90 of acceleration and gyro in the publisher's axis order. The 24 feature values and fixed estimator options are shared across all fits.",
+    "scoring": "Predict one of 16 zones. Project the prediction to jaw and surface type. At each resolution, average recall across labels present in that person's holdout, then average people equally. Unseen training labels still contribute to test scoring. Feedback accuracy counts exact-zone matches among issued votes.",
+    "feedback_min_share": 0.65,
+    "feedback_min_margin": 0.15
+  },
+  "cohort": {
+    "metadata_electric_sessions": 107,
+    "metadata_electric_people": 12,
+    "sessions_with_evaluable_windows": 107,
+    "zero_window_sessions": 0,
+    "all_electric_window_extraction": {
+      "rows": 442335,
+      "partial_run_rows": 36840,
+      "windows": 14298,
+      "inactive_rows": 48045
+    },
+    "eligible_people": 12,
+    "excluded_people_fewer_than_four_usable_sessions": 0,
+    "shared_test_sessions": 71,
+    "shared_test_windows": 9212,
+    "shared_test_zone_support": {
+      "LoIncExt": {
+        "windows": 557,
+        "people": 12
+      },
+      "LoIncInt": {
+        "windows": 581,
+        "people": 12
+      },
+      "LoMolLeExt": {
+        "windows": 593,
+        "people": 12
+      },
+      "LoMolLeInt": {
+        "windows": 605,
+        "people": 12
+      },
+      "LoMolLeOcc": {
+        "windows": 742,
+        "people": 12
+      },
+      "LoMolRiExt": {
+        "windows": 607,
+        "people": 12
+      },
+      "LoMolRiInt": {
+        "windows": 436,
+        "people": 12
+      },
+      "LoMolRiOcc": {
+        "windows": 720,
+        "people": 12
+      },
+      "UpIncExt": {
+        "windows": 627,
+        "people": 12
+      },
+      "UpIncInt": {
+        "windows": 536,
+        "people": 12
+      },
+      "UpMolLeExt": {
+        "windows": 619,
+        "people": 12
+      },
+      "UpMolLeInt": {
+        "windows": 400,
+        "people": 11
+      },
+      "UpMolLeOcc": {
+        "windows": 551,
+        "people": 12
+      },
+      "UpMolRiExt": {
+        "windows": 652,
+        "people": 12
+      },
+      "UpMolRiInt": {
+        "windows": 421,
+        "people": 11
+      },
+      "UpMolRiOcc": {
+        "windows": 565,
+        "people": 12
+      }
+    }
+  },
+  "model": {
+    "name": "ExtraTreesClassifier",
+    "n_estimators": 96,
+    "max_features": "sqrt",
+    "min_samples_leaf": 3,
+    "class_weight": "balanced",
+    "random_state": 21,
+    "n_jobs": 1
+  },
+  "results": {
+    "personal_1_sessions": {
+      "fits": 12,
+      "held_out_windows": 9212,
+      "resolution": {
+        "whole_zone": {
+          "mean_person_macro_recall": 0.3544632914938209,
+          "lowest_person_macro_recall": 0.13089427933177933,
+          "highest_person_macro_recall": 0.5550352528762263
+        },
+        "jaw": {
+          "mean_person_macro_recall": 0.8938957987954229,
+          "lowest_person_macro_recall": 0.7644688644688644,
+          "highest_person_macro_recall": 0.9855072463768115
+        },
+        "surface_type": {
+          "mean_person_macro_recall": 0.6170338631870848,
+          "lowest_person_macro_recall": 0.4153970013726111,
+          "highest_person_macro_recall": 0.7815793435712135
+        }
+      },
+      "training_sessions_per_fit_min_max": [
+        1,
+        1
+      ],
+      "training_windows_per_fit_min_max": [
+        143,
+        161
+      ],
+      "distinct_training_zones_per_fit_min_max": [
+        12,
+        16
+      ],
+      "held_out_windows_with_actual_zone_in_training": 8248,
+      "held_out_fraction_with_actual_zone_in_training": 0.8953538862353452,
+      "feedback": {
+        "issued": 470,
+        "abstained": 8742,
+        "correct_when_issued": 287,
+        "pooled_issued_fraction": 0.05102040816326531,
+        "pooled_accuracy_when_issued": 0.6106382978723405,
+        "people_with_issued_feedback": 12,
+        "mean_person_issued_fraction": 0.04932016122561645,
+        "mean_person_accuracy_when_issued": 0.5213998080598067
+      }
+    },
+    "personal_2_sessions": {
+      "fits": 12,
+      "held_out_windows": 9212,
+      "resolution": {
+        "whole_zone": {
+          "mean_person_macro_recall": 0.41844831265534493,
+          "lowest_person_macro_recall": 0.22866820402355015,
+          "highest_person_macro_recall": 0.6451007165279162
+        },
+        "jaw": {
+          "mean_person_macro_recall": 0.8895481684743567,
+          "lowest_person_macro_recall": 0.7772893772893773,
+          "highest_person_macro_recall": 0.9869565217391305
+        },
+        "surface_type": {
+          "mean_person_macro_recall": 0.6576937109628341,
+          "lowest_person_macro_recall": 0.4837793799559143,
+          "highest_person_macro_recall": 0.8507025518093044
+        }
+      },
+      "training_sessions_per_fit_min_max": [
+        2,
+        2
+      ],
+      "training_windows_per_fit_min_max": [
+        235,
+        329
+      ],
+      "distinct_training_zones_per_fit_min_max": [
+        13,
+        16
+      ],
+      "held_out_windows_with_actual_zone_in_training": 9101,
+      "held_out_fraction_with_actual_zone_in_training": 0.9879504993486756,
+      "feedback": {
+        "issued": 746,
+        "abstained": 8466,
+        "correct_when_issued": 421,
+        "pooled_issued_fraction": 0.08098132870169344,
+        "pooled_accuracy_when_issued": 0.564343163538874,
+        "people_with_issued_feedback": 12,
+        "mean_person_issued_fraction": 0.07853480928703188,
+        "mean_person_accuracy_when_issued": 0.6208786853807106
+      }
+    },
+    "personal_3_sessions": {
+      "fits": 12,
+      "held_out_windows": 9212,
+      "resolution": {
+        "whole_zone": {
+          "mean_person_macro_recall": 0.4596187274629847,
+          "lowest_person_macro_recall": 0.26018496904607,
+          "highest_person_macro_recall": 0.6840865601837627
+        },
+        "jaw": {
+          "mean_person_macro_recall": 0.9058619961539885,
+          "lowest_person_macro_recall": 0.7983516483516484,
+          "highest_person_macro_recall": 0.9898550724637681
+        },
+        "surface_type": {
+          "mean_person_macro_recall": 0.6755526068906158,
+          "lowest_person_macro_recall": 0.5176511259974906,
+          "highest_person_macro_recall": 0.8605723496916174
+        }
+      },
+      "training_sessions_per_fit_min_max": [
+        3,
+        3
+      ],
+      "training_windows_per_fit_min_max": [
+        357,
+        479
+      ],
+      "distinct_training_zones_per_fit_min_max": [
+        14,
+        16
+      ],
+      "held_out_windows_with_actual_zone_in_training": 9202,
+      "held_out_fraction_with_actual_zone_in_training": 0.9989144594007816,
+      "feedback": {
+        "issued": 911,
+        "abstained": 8301,
+        "correct_when_issued": 578,
+        "pooled_issued_fraction": 0.09889274858879722,
+        "pooled_accuracy_when_issued": 0.6344676180021954,
+        "people_with_issued_feedback": 12,
+        "mean_person_issued_fraction": 0.12031167584070565,
+        "mean_person_accuracy_when_issued": 0.6051231722685095
+      }
+    },
+    "other_people_only": {
+      "fits": 12,
+      "held_out_windows": 9212,
+      "resolution": {
+        "whole_zone": {
+          "mean_person_macro_recall": 0.4113972181037292,
+          "lowest_person_macro_recall": 0.27011196524064174,
+          "highest_person_macro_recall": 0.5466609301283375
+        },
+        "jaw": {
+          "mean_person_macro_recall": 0.9072495665099916,
+          "lowest_person_macro_recall": 0.7317699299243738,
+          "highest_person_macro_recall": 0.9870052368773596
+        },
+        "surface_type": {
+          "mean_person_macro_recall": 0.6360795248007896,
+          "lowest_person_macro_recall": 0.5325641928512742,
+          "highest_person_macro_recall": 0.7301891284124786
+        }
+      },
+      "training_sessions_per_fit_min_max": [
+        94,
+        102
+      ],
+      "training_windows_per_fit_min_max": [
+        12615,
+        13663
+      ],
+      "distinct_training_zones_per_fit_min_max": [
+        16,
+        16
+      ],
+      "held_out_windows_with_actual_zone_in_training": 9212,
+      "held_out_fraction_with_actual_zone_in_training": 1.0,
+      "feedback": {
+        "issued": 762,
+        "abstained": 8450,
+        "correct_when_issued": 506,
+        "pooled_issued_fraction": 0.0827181936604429,
+        "pooled_accuracy_when_issued": 0.6640419947506562,
+        "people_with_issued_feedback": 12,
+        "mean_person_issued_fraction": 0.08474398641331352,
+        "mean_person_accuracy_when_issued": 0.6801195384705218
+      }
+    }
+  },
+  "limits": [
+    "Retrospective public electric-brush recordings with activity and zone boundaries supplied by annotators. The evaluation does not measure performance on transitions, arbitrary continuous windows or non-brushing activity.",
+    "The personal models require whole labeled calibration sessions. This study does not establish how many labels a family can collect reliably, nor performance on Colgate Hum handles or children.",
+    "The confidence rule was fixed before fitting. A model trained on fewer zone classes can issue high votes for a wrong class. Coverage and accuracy among issued votes have separate denominators."
+  ],
+  "runtime": {
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "sklearn": "1.8.0"
+  }
+}
