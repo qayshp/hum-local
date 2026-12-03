@@ -8,7 +8,7 @@ Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop
 
 The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts, with a Garden activity and optional spoken cues. It includes an offline demo, local family profiles, and a history that can be filtered by person. A connected brush can report battery and firmware details, and a supported hum electric can have its clock set explicitly. The app can save original Classic recordings and restore its history from a portable backup. [Run the iPhone prototype](docs/iphone-coach.md)
 
-On ARM64 Android 15 or later, **Hum Local** can import the archived HE1 coaching model from a local Colgate Connect 2.27.0 XAPK. Choose a brush from the scan results to start the two-minute coach. The app keeps a local session history and can export it as JSON. The standalone workflow has been tested with an emulated Hum Electric. [Android app setup and verification](docs/android-standalone-coach.md)
+On ARM64 Android 15 or later, **Hum Local** can import the archived HE1 model from a local Colgate Connect 2.27.0 XAPK. Choose a brush from the scan results to start the two-minute coach, or open a saved Classic recording to see estimated coverage and time by surface. The app keeps local coaching history and can export both history and stored scores as JSON. The standalone coaching workflow has been tested with an emulated Hum Electric. [Android app setup and verification](docs/android-standalone-coach.md)
 
 On Windows, a portable build includes the Python runtime and Bluetooth dependencies. Open `Coach.cmd` from the extracted folder. [Windows quick start and bundle builder](docs/windows-quickstart.md)
 

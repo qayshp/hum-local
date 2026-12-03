@@ -1,5 +1,7 @@
 # Score saved Hum Electric recordings offline
 
+On an ARM64 Android phone, Hum Local can open and score an original `.brush` recording through the system file picker. It exports the same JSON for the Windows history viewer. Use the emulator workflow below to score an archive of saved recordings in one batch. [Score a file on Android](android-standalone-coach.md#score-a-saved-recording)
+
 The replay tool takes a Hum Electric (HE1) Classic v2 brushing file and runs the trained model from the archived **Colgate Connect Android 2.27.0** release. It returns the default check-up, the native per-zone passes and the original recording's motor-active time. The record itself does not identify the handle model, so this tool always uses HE1. It accepts the original file including its four-byte transfer CRC. [Original file format](stored-files.md) · [Coverage and timing fields](native-coverage.md)
 
 ## Run in a disposable Android emulator

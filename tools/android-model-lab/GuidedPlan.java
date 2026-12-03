@@ -99,11 +99,15 @@ final class GuidedPlan {
         return guided ? SEQUENCE[position() - 1] : SEQUENCE[1];
     }
 
+    static Target[] surfaces() {
+        return SEQUENCE.clone();
+    }
+
     private static JSONObject stamp(long activeMs, long elapsedMs) throws JSONException {
         return new JSONObject().put("motor_on_ms", activeMs).put("elapsed_ms", elapsedMs);
     }
 
-    private static final class Target {
+    static final class Target {
         final String zone;
         final String label;
 

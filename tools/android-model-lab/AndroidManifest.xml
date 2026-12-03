@@ -7,6 +7,7 @@
     <application android:label="Hum Local" android:debuggable="true"
         android:allowBackup="false">
         <activity android:name=".CoachActivity" android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

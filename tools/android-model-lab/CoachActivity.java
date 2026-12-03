@@ -5,12 +5,15 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -20,22 +23,28 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
+import java.text.NumberFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-/** The standalone coach uses the system picker, ordinary Nearby Devices access and local history. */
+/** The standalone coach and stored check-up use local files and a shared offline model. */
 public final class CoachActivity extends Activity {
     private static final int PICK_ARCHIVE = 10;
     private static final int NEARBY_ACCESS = 11;
     private static final int EXPORT_HISTORY = 12;
+    private static final int PICK_RECORDING = 13;
+    private static final int EXPORT_SCORE = 14;
+    private static final String SCORE_STATE = "stored_score";
     private static final int PAPER = 0xfff1f7f5;
     private static final int INK = 0xff173731;
     private static final int MUTED = 0xff46615b;
@@ -50,6 +59,7 @@ public final class CoachActivity extends Activity {
     private boolean archiveReady;
     private boolean busy;
     private JSONObject latest;
+    private StoredCheckup storedCheckup;
     private TextView setup;
     private TextView scanState;
     private TextView recent;
@@ -57,6 +67,7 @@ public final class CoachActivity extends Activity {
     private Button find;
     private Button start;
     private Button history;
+    private Button scoreRecording;
     private CheckBox leftHand;
     private LinearLayout brushes;
 
@@ -64,6 +75,13 @@ public final class CoachActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         home();
+        if (state != null && state.getString(SCORE_STATE) != null) {
+            try {
+                showStoredCheckup(StoredCheckup.parse(new JSONObject(state.getString(SCORE_STATE))));
+            } catch (JSONException error) {
+                showScoreFailure("Choose the recording again to recreate its score.");
+            }
+        }
         worker.execute(() -> {
             boolean ready = CoachArchive.isReady(this);
             JSONObject saved = null;
@@ -81,14 +99,23 @@ public final class CoachActivity extends Activity {
         });
     }
 
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (storedCheckup != null) {
+            state.putString(SCORE_STATE, storedCheckup.report.toString());
+        }
+    }
+
     private void home() {
+        storedCheckup = null;
         LinearLayout page = page();
         TextView title = text("Hum Local", 36, INK);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         add(page, title, 12);
         setup = text("", 16, MUTED);
         add(page, setup, 4);
-        choose = button("Choose archive", false, this::pickArchive);
+        choose = button("Choose archive", false, () -> pickDocument(PICK_ARCHIVE));
         add(page, choose, 16);
         find = button("Find brushes", false, this::requestDiscovery);
         add(page, find, 12);
@@ -110,28 +137,32 @@ public final class CoachActivity extends Activity {
         add(page, recent, 18);
         history = button("History", false, this::showHistory);
         add(page, history, 8);
+        scoreRecording = button("Score saved recording", false, () -> pickDocument(PICK_RECORDING));
+        add(page, scoreRecording, 8);
         refreshHome();
     }
 
     private void refreshHome() {
         setup.setText(archiveReady ? "Offline model ready"
-                : "Choose your local Colgate Connect 2.27.0 archive to enable guided coaching.");
+                : "Choose your local Colgate Connect 2.27.0 archive to enable coaching and scoring.");
         choose.setEnabled(!busy);
         find.setEnabled(archiveReady && !busy);
         start.setEnabled(archiveReady && !busy && selected != null);
         leftHand.setVisibility(selected == null ? CheckBox.GONE : CheckBox.VISIBLE);
         start.setVisibility(selected == null ? Button.GONE : Button.VISIBLE);
         history.setEnabled(!busy);
+        scoreRecording.setEnabled(archiveReady && !busy);
+        scoreRecording.setAlpha(scoreRecording.isEnabled() ? 1f : 0.5f);
         recent.setVisibility(latest == null ? TextView.GONE : TextView.VISIBLE);
         if (latest != null) {
             recent.setText("Latest session\n" + summary(latest));
         }
     }
 
-    private void pickArchive() {
+    private void pickDocument(int request) {
         stopDiscovery();
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                              .setType("*/*"), PICK_ARCHIVE);
+                              .setType("*/*"), request);
     }
 
     @Override
@@ -142,6 +173,14 @@ public final class CoachActivity extends Activity {
         }
         if (request == EXPORT_HISTORY) {
             exportHistory(data.getData());
+            return;
+        }
+        if (request == PICK_RECORDING) {
+            scoreRecording(data.getData());
+            return;
+        }
+        if (request == EXPORT_SCORE) {
+            exportScore(data.getData());
             return;
         }
         if (request != PICK_ARCHIVE) {
@@ -247,6 +286,83 @@ public final class CoachActivity extends Activity {
         return cachedEngine;
     }
 
+    private void scoreRecording(Uri source) {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        storedCheckup = null;
+        add(page(), text("Scoring recording…", 26, INK), 28);
+        worker.execute(() -> {
+            try {
+                byte[] frame;
+                try (InputStream stream = getContentResolver().openInputStream(source)) {
+                    if (stream == null) {
+                        throw new IOException("Could not open the selected recording.");
+                    }
+                    frame = StoredScorer.readFrame(stream);
+                }
+                JSONObject report = StoredScorer.score(engine(getApplicationContext()), frame);
+                StoredCheckup checkup = StoredCheckup.parse(report);
+                post(() -> showStoredCheckup(checkup));
+            } catch (IOException error) {
+                String message = error.getMessage();
+                post(() -> showScoreFailure(message == null ? "Could not read the selected recording." : message));
+            } catch (Exception error) {
+                post(() -> showScoreFailure("Choose an original .brush recording from a Hum Electric and try again."));
+            }
+        });
+    }
+
+    private void showStoredCheckup(StoredCheckup checkup) {
+        busy = false;
+        storedCheckup = checkup;
+        LinearLayout page = page();
+        add(page, text("Stored check-up", 32, INK), 12);
+        NumberFormat numbers = NumberFormat.getNumberInstance();
+        numbers.setMaximumFractionDigits(3);
+        TextView coverage = text(numbers.format(checkup.coveragePercent) + "% estimated coverage", 28, INK);
+        coverage.setTypeface(Typeface.DEFAULT_BOLD);
+        add(page, coverage, 10);
+        add(page, text("Colgate Connect 2.27.0 · Default check-up, 5 seconds per surface", 16, MUTED), 6);
+        DateFormat date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
+        add(page, text(date.format(new Date(checkup.timestampSeconds * 1000L)), 17, INK), 12);
+        add(page, text("Motor-on time · " + secondsLabel(numbers, checkup.motorOnMs)
+                + "\nModel-processed duration · " + secondsLabel(numbers, checkup.modelDurationMs), 17, INK), 6);
+        add(page, button("Export score JSON", true,
+                () -> chooseExport(EXPORT_SCORE, "hum-local-brushing-score.json")), 16);
+        add(page, button("Score another recording", false, () -> pickDocument(PICK_RECORDING)), 8);
+        add(page, button("Back to coaching", false, this::home), 8);
+        TextView surfaces = text("Model-assigned surface times", 21, INK);
+        surfaces.setTypeface(Typeface.DEFAULT_BOLD);
+        add(page, surfaces, 22);
+        for (StoredCheckup.Surface surface : checkup.surfaces) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView label = text(surface.label, 16, INK);
+            row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            String passes = surface.passCount == 1 ? "1 pass" : surface.passCount + " passes";
+            TextView metric = text(secondsLabel(numbers, surface.activeMs) + " · " + passes, 16, MUTED);
+            metric.setPadding(dp(12), 0, 0, 0);
+            row.addView(metric);
+            add(page, row, 12);
+        }
+    }
+
+    private static String secondsLabel(NumberFormat numbers, long millis) {
+        return numbers.format(millis / 1000.0) + " s";
+    }
+
+    private void showScoreFailure(String detail) {
+        busy = false;
+        storedCheckup = null;
+        LinearLayout page = page();
+        add(page, text("Could not score recording", 30, INK), 14);
+        add(page, text(detail, 18, MUTED), 10);
+        add(page, button("Choose another recording", true, () -> pickDocument(PICK_RECORDING)), 18);
+        add(page, button("Back to coaching", false, this::home), 8);
+    }
+
     private void startSession() {
         if (selected == null || !archiveReady || busy) {
             return;
@@ -310,7 +426,8 @@ public final class CoachActivity extends Activity {
         LinearLayout page = page();
         add(page, text("Brushing history", 32, INK), 12);
         add(page, button("Back to coaching", false, this::home), 16);
-        add(page, button("Export JSON", false, this::chooseExport), 8);
+        add(page, button("Export JSON", false,
+                () -> chooseExport(EXPORT_HISTORY, "hum-local-coaching-history.json")), 8);
         LinearLayout items = new LinearLayout(this);
         items.setOrientation(LinearLayout.VERTICAL);
         add(page, items, 8);
@@ -334,28 +451,48 @@ public final class CoachActivity extends Activity {
         });
     }
 
-    private void chooseExport() {
+    private void chooseExport(int request, String filename) {
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                                .setType("application/json")
-                               .putExtra(Intent.EXTRA_TITLE, "hum-local-coaching-history.json"), EXPORT_HISTORY);
+                               .putExtra(Intent.EXTRA_TITLE, filename), request);
     }
 
     private void exportHistory(Uri destination) {
         worker.execute(() -> {
             try {
                 JSONObject report = new JSONObject().put("version", 1).put("sessions", CoachHistory.all(this));
-                byte[] bytes = report.toString(2).getBytes(StandardCharsets.UTF_8);
-                try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
-                    if (stream == null) {
-                        throw new IOException("Could not open export destination");
-                    }
-                    stream.write(bytes);
-                }
+                writeJson(destination, report);
                 post(() -> Toast.makeText(this, "History exported", Toast.LENGTH_SHORT).show());
             } catch (Exception error) {
                 post(() -> Toast.makeText(this, "Could not export history", Toast.LENGTH_LONG).show());
             }
         });
+    }
+
+    private void exportScore(Uri destination) {
+        StoredCheckup checkup = storedCheckup;
+        if (checkup == null) {
+            Toast.makeText(this, "Choose the recording again to recreate its score.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                writeJson(destination, checkup.report);
+                post(() -> Toast.makeText(this, "Score exported", Toast.LENGTH_SHORT).show());
+            } catch (Exception error) {
+                post(() -> Toast.makeText(this, "Could not export the score", Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private void writeJson(Uri destination, JSONObject report) throws IOException, JSONException {
+        byte[] bytes = report.toString(2).getBytes(StandardCharsets.UTF_8);
+        try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
+            if (stream == null) {
+                throw new IOException("Could not open export destination.");
+            }
+            stream.write(bytes);
+        }
     }
 
     private static String summary(JSONObject record) {
@@ -372,11 +509,23 @@ public final class CoachActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(PAPER);
+        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets safeArea = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            view.setPadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom);
+            WindowInsetsController controller = view.getWindowInsetsController();
+            if (controller != null) {
+                int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(lightBars, lightBars);
+            }
+            return insets;
+        });
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(24), dp(24), dp(24), dp(30));
         scroll.addView(page);
         setContentView(scroll);
+        scroll.requestApplyInsets();
         return page;
     }
 

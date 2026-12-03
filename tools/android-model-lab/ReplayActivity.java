@@ -1,7 +1,6 @@
 package org.humlocal.scorelab;
 
 import android.app.Activity;
-import static org.humlocal.scorelab.ArchivedEngine.KML;
 
 import android.content.res.Resources;
 import android.os.Bundle;
@@ -13,23 +12,18 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.ref.Reference;
 import java.lang.reflect.InvocationTargetException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.HexFormat;
-import java.util.zip.CRC32;
 import org.json.JSONObject;
 
 public final class ReplayActivity extends Activity {
     private static final String TAG = "HumScoreLab";
     private static final String APK_SHA = "f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a";
     private static final String LIB_SHA = "869e4da994adf90996a766dd61c98581228d002fafe0004e526e162d2b1f4da2";
-    private static final int MAX_PAYLOAD = 10240;
     private volatile String phase = "start";
 
     @Override
@@ -151,61 +145,8 @@ public final class ReplayActivity extends Activity {
     }
 
     private JSONObject score(File input, ArchivedEngine engine) throws Exception {
-        byte[] frame;
         try (InputStream recording = Files.newInputStream(new File(input, "recording.brush").toPath())) {
-            frame = recording.readNBytes(MAX_PAYLOAD + 11);
+            return StoredScorer.score(engine, StoredScorer.readFrame(recording));
         }
-        short[] recording = validatedClassicPayload(frame);
-
-        ClassLoader sdk = engine.sdk;
-        Object processor = engine.storedProcessor();
-        Class<?> vectorType = sdk.loadClass(KML + "ShortVector");
-        Object vector = vectorType.getConstructor(short[].class).newInstance((Object) recording);
-        Object stored = processor.getClass().getMethod("processBrushing", vectorType).invoke(processor, vector);
-        Object typed = stored.getClass().getMethod("getProcessedBrushing").invoke(stored);
-        Object brushing = typed.getClass().getMethod("toProcessedBrushing").invoke(typed);
-        Reference.reachabilityFence(stored);
-        String json = (String) brushing.getClass().getMethod("toJSON").invoke(brushing);
-        Class<?> config = sdk.loadClass(KML + "CheckupCalculatorConfig");
-        Object settings = config.getConstructor().newInstance();
-        Object calculator = sdk.loadClass(KML + "CheckupCalculator").getConstructor(config).newInstance(settings);
-        Object checkup = calculator.getClass().getMethod("computeCheckup", brushing.getClass())
-                .invoke(calculator, brushing);
-        Object timestamp = checkup.getClass().getMethod("getTimestampInSeconds").invoke(checkup);
-        Object duration = checkup.getClass().getMethod("getDurationInMilliseconds").invoke(checkup);
-        Object coverage = checkup.getClass().getMethod("getCoverage").invoke(checkup);
-        Object percent = coverage.getClass().getMethod("value").invoke(coverage);
-        Reference.reachabilityFence(checkup);
-        return new JSONObject()
-                .put("timestamp_seconds", timestamp)
-                .put("duration_ms", duration)
-                .put("coverage_percent", percent)
-                .put("frame_sha256", hexDigest(MessageDigest.getInstance("SHA-256").digest(frame)))
-                .put("processed_data", new JSONObject(json));
-    }
-
-    private static short[] validatedClassicPayload(byte[] frame) throws IOException {
-        if (frame.length < 19 || frame.length > MAX_PAYLOAD + 10 || frame[0] != 1 || frame[1] != 2) {
-            throw new IOException("Expected a Classic v2 file with CRC");
-        }
-        ByteBuffer bytes = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
-        int payload = bytes.getInt(2);
-        int samples = Short.toUnsignedInt(bytes.getShort(11));
-        int blocks = (samples + 7) / 8;
-        if (payload != frame.length - 10 || frame[10] != 0 || samples == 0 ||
-                bytes.getShort(13) != 500 || payload != 9 + blocks + 8 * samples) {
-            throw new IOException("Invalid Classic payload or unsupported sample period");
-        }
-        int rawLength = frame.length - Integer.BYTES;
-        CRC32 crc = new CRC32();
-        crc.update(frame, 0, rawLength);
-        if ((int) crc.getValue() != bytes.getInt(rawLength)) {
-            throw new IOException("Stored brushing CRC mismatch");
-        }
-        short[] recording = new short[rawLength];
-        for (int index = 0; index < rawLength; index++) {
-            recording[index] = frame[index];
-        }
-        return recording;
     }
 }
