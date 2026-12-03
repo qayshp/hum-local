@@ -2,6 +2,7 @@ import csv
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 from unittest import SkipTest, TestCase
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -74,6 +75,62 @@ class HistoryWindowIntegration(TestCase):
         self.window.person_filter.set(person)
         self.window.source_filter.set(source)
         self.window.refresh()
+
+    def test_opens_original_apple_health_archive_without_exposing_other_health_data(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "health.zip"
+            xml = ('<HealthData><Record type="HKQuantityTypeIdentifierStepCount" value="private synthetic step"/>'
+                   '<Record type="HKCategoryTypeIdentifierToothbrushingEvent" sourceName="Example Brush App" '
+                   'sourceVersion="2.20.0" startDate="2026-11-09 00:12:04 -0800" '
+                   'endDate="2026-11-09 00:13:49 -0800">'
+                   '<MetadataEntry key="unverified-key" value="private synthetic value"/></Record></HealthData>')
+            with ZipFile(path, "w") as archive:
+                archive.writestr("apple_health_export/export.xml", xml)
+            original = path.read_bytes()
+            self.window = HistoryWindow(self.root)
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(path)),
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                self.window.open_apple_health()
+                deadline = monotonic() + 5
+                while self.window.loaded_input is None and monotonic() < deadline:
+                    self.root.update()
+                    sleep(0.01)
+            visible, = self.visible_rows()
+            self.assertTrue({"Unassigned", "Apple Health", "1m 45s"}.issubset(visible))
+            item, = self.window.table.get_children()
+            self.window.table.selection_set(item)
+            self.window.show_detail()
+            detail = self.window.detail.get()
+            self.assertIn("Written to Apple Health by Example Brush App · 2.20.0", detail)
+            self.assertIn("Toothbrushing record 1", detail)
+            self.assertIn("Metadata entries in export · 1", detail)
+            self.assertNotIn("private synthetic", detail)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_a_new_file_takes_precedence_over_pending_apple_health_import(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root / "live.csv"
+            write_report(report, BASE_FIELDS, [("teal", START, "90", "observed motor", "ended", "live.jsonl")])
+            self.window = HistoryWindow(self.root)
+            original_response = (None, START, None, "Apple Health", "exported", "health.zip", None,
+                                 "2026-11-09T08:14:04+00:00", "120", "Example Brush App", "", 1, 0)
+            with (
+                patch("hum_local.history_viewer.Thread") as thread,
+                patch("hum_local.history_viewer.timeline", return_value=[original_response]),
+                patch.object(self.root, "after") as after,
+            ):
+                self.window._load(root / "health.zip", "Apple Health export")
+                worker = thread.call_args.kwargs["target"]
+                check_for_result = after.call_args.args[1]
+                self.window._load(report, "report")
+                worker()
+                check_for_result()
+            self.assertEqual(self.window.loaded_input, (report, "report"))
+            visible, = self.visible_rows()
+            self.assertIn("observed motor", visible)
 
     def test_record_open_and_export_screenshot_checkups(self):
         errors = patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError)

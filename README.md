@@ -86,6 +86,7 @@ Open `History.cmd` from the Windows bundle to view local captures saved by the c
 - **Open captures** reads a folder with one local capture subfolder per handle.
 - **Open archive** reads a SQLite archive created by `hum_local.history_archive`.
 - **Open iPhone export** reads the JSON Lines file produced by the iPhone Realm reader.
+- **Open Apple Health** shows the brushing intervals in an original Apple Health ZIP or XML.
 
 Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or iPhone exports. Use `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
 
@@ -112,7 +113,7 @@ Run `python -m hum_local.timeline captures --roster private/family-roster.json >
 
 Add `--android-room private/brushings.jsonl` to include Colgate's cached Android sessions with local captures. The CSV preserves app duration, available processed coverage, and the source of each row. [Android Room in the family timeline](docs/timeline-android-room.md)
 
-Add `--apple-health PERSON private/colgate-times.csv` to include an Apple Health export. The timeline keeps its elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
+Add `--apple-health PERSON private/apple-health.zip` to include toothbrushing events from an original Apple Health export. Previously extracted CSV and JSON Lines files also work. The timeline keeps the elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
 
 Add `--ios-realm private/iphone-brushings.jsonl` to include sessions recovered from the Colgate iPhone database. The timeline preserves the database's date fields, duration if available, and coverage status. Review the private profile report, then assign sessions using an explicit roster mapping for that export and profile ID. [Review profile links](docs/ios-local-history.md#review-profile-links-before-assigning-history) · [iPhone rows in the family timeline](docs/ios-local-history.md#combine-iphone-rows-with-local-brush-history)
 

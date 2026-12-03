@@ -10,6 +10,7 @@ from math import isfinite
 from pathlib import Path
 import sys
 
+from .apple_health import read_health_export
 from .checkups import read_checkups
 from .history_archive import archived_frames
 from .stored_file import decode_stored_file
@@ -21,7 +22,8 @@ ROOM_FIELDS = ("source_line", "room_row_id", "room_profile_id", "app_duration_se
                "room_locally_deleted", "room_fake_brushing", "coverage_status",
                "surfaces_with_times", "default_checkup_percent")
 HEALTH_FIELDS = ("apple_health_end_utc", "apple_health_elapsed_seconds",
-                 "apple_health_source_name", "apple_health_source_version")
+                 "apple_health_source_name", "apple_health_source_version", "apple_health_record",
+                 "apple_health_metadata_count")
 HEALTH_INPUT_FIELDS = {"start", "end", "duration_seconds", "source_name", "source_version"}
 IOS_DATES = ("ios_created_by_user_at", "ios_assigned_date", "ios_end_date")
 IOS_FIELDS = ("ios_realm_row", "ios_profile_object_id", *IOS_DATES, "ios_reported_timestamp",
@@ -145,14 +147,19 @@ def _room_rows(path, people, with_person):
 
 
 def _health_records(path):
+    suffix = path.suffix.casefold()
+    if suffix in {".xml", ".zip"}:
+        for ordinal, record in read_health_export(path):
+            yield None, ordinal, record
+        return
     with path.open(encoding="utf-8-sig", newline="") as stream:
-        if path.suffix.casefold() == ".jsonl":
+        if suffix == ".jsonl":
             for line_number, line in enumerate(stream, 1):
                 try:
                     record = json.loads(line)
                 except ValueError as error:
                     raise ValueError(f"{path}:{line_number}: {error}") from error
-                yield line_number, record
+                yield line_number, None, record
             return
         reader = csv.reader(stream, strict=True)
         try:
@@ -165,14 +172,14 @@ def _health_records(path):
                 if values:
                     if len(values) != len(fields):
                         raise ValueError(f"{path}:{line_number}: CSV values do not match the header.")
-                    yield line_number, dict(zip(fields, values))
+                    yield line_number, None, dict(zip(fields, values))
                 line_number = reader.line_num + 1
         except csv.Error as error:
             raise ValueError(f"{path}:{reader.line_num}: {error}") from error
 
 
 def _health_rows(profile, path, owners, people):
-    for line_number, record in _health_records(path):
+    for line_number, ordinal, record in _health_records(path):
         try:
             if not isinstance(record, dict) or not HEALTH_INPUT_FIELDS.issubset(record):
                 raise ValueError("Expected an Apple Health brushing record with the export fields.")
@@ -195,12 +202,15 @@ def _health_rows(profile, path, owners, people):
             if not isinstance(name, str) or not isinstance(version, str):
                 raise ValueError("Expected text source_name and source_version.")
         except (TypeError, ValueError, OverflowError) as error:
-            raise ValueError(f"{path}:{line_number}: {error}") from error
+            location = line_number if ordinal is None else f"toothbrushing record {ordinal}"
+            raise ValueError(f"{path}:{location}: {error}") from error
         row = (profile, start.isoformat(), None, "Apple Health", "exported", str(path))
         if owners is not None:
             person = profile if profile in people else owners.get(profile)
             row = (*row, person)
-        yield (*row, line_number, end.isoformat(), duration, name, version)
+        metadata = record.get("metadata_entries")
+        metadata_count = len(metadata) if isinstance(metadata, list) else None
+        yield (*row, line_number, end.isoformat(), duration, name, version, ordinal, metadata_count)
 
 
 def _ios_profile_key(value, kind):
@@ -328,8 +338,9 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
         raise ValueError("An Android Room export was supplied more than once.")
-    if any(not isinstance(profile, str) or not profile.strip() for profile, _ in health_inputs):
-        raise ValueError("Each Apple Health export needs a nonempty profile alias.")
+    if any(profile is not None and (not isinstance(profile, str) or not profile.strip())
+           for profile, _ in health_inputs):
+        raise ValueError("When supplied, an Apple Health profile alias must be nonempty.")
     health_paths = {path.resolve() for _, path in health_inputs}
     if len(health_paths) != len(health_inputs) or health_paths & room_paths:
         raise ValueError("An Apple Health export was supplied more than once.")
@@ -432,7 +443,7 @@ def main(argv=None):
     parser.add_argument("--android-room", type=Path, action="append", default=[],
                         help="JSON Lines export from hum_local.android_room (repeat to add more)")
     parser.add_argument("--apple-health", nargs=2, metavar=("PROFILE", "FILE"), action="append", default=[],
-                        help="profile alias and CSV or JSONL from tools/apple_health_brushings.py (repeat to add more)")
+                        help="profile alias and Apple Health ZIP, XML, or extracted CSV/JSONL (repeat to add more)")
     parser.add_argument("--ios-realm", type=Path, action="append", default=[],
                         help="JSON Lines export from tools/ios-realm/read.mjs (repeat to add more)")
     parser.add_argument("--checkups", type=Path, action="append", default=[],

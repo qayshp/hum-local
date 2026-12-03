@@ -5,7 +5,9 @@ import csv
 from datetime import date, datetime
 from math import isfinite
 from pathlib import Path
+from queue import Empty, SimpleQueue
 import sqlite3
+from threading import Thread
 import struct
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
@@ -21,6 +23,7 @@ MISSING = "—"
 ALL_PEOPLE = "All people"
 ALL_SOURCES = "All sources"
 CHECKUP_ARCHIVE = "check-up archive"
+HEALTH_EXPORT = "Apple Health export"
 DB_FILETYPES = [("SQLite archives", "*.sqlite3 *.sqlite *.db"), ("All files", "*")]
 DURATION_FIELDS = (
     ("checkup_duration_seconds", 1, "Displayed check-up duration"),
@@ -136,6 +139,7 @@ class HistoryWindow:
         self.visible = {}
         self.report_title = ""
         self.loaded_input = None
+        self.health_request = None
         self.person_filter = tk.StringVar(value=ALL_PEOPLE)
         self.source_filter = tk.StringVar(value=ALL_SOURCES)
         self.status = tk.StringVar(value="Open a report or choose a folder of saved brush captures.")
@@ -177,6 +181,7 @@ class HistoryWindow:
             ("Open captures…", self.open_captures, "History.TButton"),
             ("Open archive…", self.open_archive, "History.TButton"),
             ("Open iPhone export…", self.open_iphone, "History.TButton"),
+            ("Open Apple Health…", self.open_apple_health, "History.TButton"),
         ):
             ttk.Button(actions, text=text, style=button_style, command=command).pack(side="left", padx=(0, 6))
 
@@ -277,13 +282,25 @@ class HistoryWindow:
             notes.append("Marked deleted in the app cache")
         if record.get("room_fake_brushing") == "1":
             notes.append("Marked as a test session")
+        if record.get("apple_health_source_name"):
+            name, version = record["apple_health_source_name"], record.get("apple_health_source_version")
+            notes.append(f"Written to Apple Health by {name}" + (f" · {version}" if version else ""))
+        metadata_count = str(record.get("apple_health_metadata_count") or "")
+        if metadata_count.isdecimal() and int(metadata_count) > 0:
+            notes.append(f"Metadata entries in export · {metadata_count}")
         provenance = record.get("file")
         if provenance:
             line = record.get("source_line")
-            notes.append(f"{provenance} · Line {line}" if line else provenance)
+            health_record = record.get("apple_health_record")
+            location = f"Line {line}" if line else (f"Toothbrushing record {health_record}" if health_record else "")
+            notes.append(f"{provenance} · {location}" if location else provenance)
         self.detail.set("\n".join(("   |   ".join(notes[:4]), *notes[4:])))
 
     def _load(self, path, kind):
+        self.health_request = None
+        if kind == HEALTH_EXPORT:
+            self._start_health_import(path)
+            return True
         try:
             if kind == "report":
                 records = read_report(path)
@@ -304,6 +321,40 @@ class HistoryWindow:
         except (OSError, ValueError, sqlite3.Error) as error:
             messagebox.showerror("Could not open brushing history", str(error), parent=self.root)
             return False
+
+    def _start_health_import(self, path):
+        request = SimpleQueue()
+        self.health_request = request
+        roster = self.roster
+        self.status.set(f"Reading toothbrushing records from {path.name}…")
+
+        def read_records():
+            try:
+                columns = report_columns(roster=roster is not None, apple_health=True)
+                rows = timeline(None, roster, apple_health=((None, path),))
+                records = [dict(zip(columns, row, strict=True)) for row in rows]
+                request.put((records, None))
+            except (OSError, ValueError) as error:
+                request.put((None, str(error)))
+
+        def finish_when_ready():
+            if self.health_request is not request:
+                return  # A newer file was selected while this export was being read.
+            try:
+                records, error = request.get_nowait()
+            except Empty:
+                self.root.after(60, finish_when_ready)
+                return
+            self.health_request = None
+            if error is not None:
+                self.status.set(f"Could not open {path.name}")
+                messagebox.showerror("Could not open Apple Health export", error, parent=self.root)
+                return
+            self.load_records(records, path.name)
+            self.loaded_input = path, HEALTH_EXPORT
+
+        Thread(target=read_records, daemon=True).start()
+        finish_when_ready()
 
     def open_report(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a Hum Local report",
@@ -371,6 +422,13 @@ class HistoryWindow:
         if filename:
             self._load(Path(filename), "iPhone export")
 
+    def open_apple_health(self):
+        filename = filedialog.askopenfilename(parent=self.root, title="Open an Apple Health export",
+                                              filetypes=[("Apple Health exports", "*.zip *.xml *.csv *.jsonl"),
+                                                         ("All files", "*")])
+        if filename:
+            self._load(Path(filename), HEALTH_EXPORT)
+
     def open_roster(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a family roster",
                                               filetypes=[("Family roster", "*.json"), ("All files", "*")])
@@ -383,7 +441,7 @@ class HistoryWindow:
             messagebox.showerror("Could not open family roster", str(error), parent=self.root)
             return
         previous, self.roster = self.roster, path
-        if self.loaded_input and self.loaded_input[1] != "report":
+        if self.loaded_input and self.loaded_input[1] not in {"report", HEALTH_EXPORT}:
             if not self._load(*self.loaded_input):
                 self.roster = previous
         else:
@@ -515,6 +573,7 @@ def main(argv=None):
     start.add_argument("--captures", type=Path, help="open a directory of local capture subfolders")
     start.add_argument("--archive", type=Path, help="open a Hum Local brushing archive database")
     start.add_argument("--checkups", type=Path, help="open a Colgate check-up screenshot archive")
+    start.add_argument("--apple-health", type=Path, help="open an Apple Health export and display its brushings")
     parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
     root = tk.Tk()
@@ -525,6 +584,8 @@ def main(argv=None):
         root.after_idle(window._load, options.archive, "Hum archive")
     elif options.checkups:
         root.after_idle(window._load, options.checkups, CHECKUP_ARCHIVE)
+    elif options.apple_health:
+        root.after_idle(window._load, options.apple_health, HEALTH_EXPORT)
     elif options.captures and options.captures.is_dir():
         root.after_idle(window._load, options.captures, "capture folder")
     root.mainloop()

@@ -7,6 +7,8 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from hum_local.apple_health import read_health_export
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "apple_health_brushings.py"
 EVENT = "HKCategoryTypeIdentifierToothbrushingEvent"
@@ -62,6 +64,41 @@ class AppleHealthExportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Wrote 0 of 2", result.stderr)
         self.assertEqual(self.read_csv(), [])
+
+    def test_library_keeps_unfiltered_brushing_ordinals_and_matches_sidecar(self):
+        other = record(source="Other Brush").replace("01:59:00 -0700", "invalid")
+        matched = record().replace('value="1"/>', 'value="1"/><MetadataEntry key="example" value="2"/>')
+        xml = ("<HealthData>" + record(event="HKQuantityTypeIdentifierStepCount") + other
+               + matched + record(source="Other Brush") + matched + "</HealthData>")
+        archive = self.folder / "fictional.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zipped:
+            zipped.writestr("apple_health_export/export.xml", xml)
+        sidecar = self.folder / "sidecar.jsonl"
+        result = self.run_cli(archive, self.output, "--source", "gate", "--metadata-jsonl", sidecar)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        records = read_health_export(archive, source="GATE")
+        self.assertEqual([ordinal for ordinal, _ in records], [2, 4])
+        self.assertEqual([row for _, row in records],
+                         [json.loads(line) for line in sidecar.read_text(encoding="utf-8").splitlines()])
+        self.assertEqual(records[0][1]["metadata_entries"], [{"key": "example", "value": "1"},
+                                                           {"key": "example", "value": "2"}])
+        self.assertEqual(read_health_export(archive, source="unknown"), [])
+
+    def test_library_errors_name_the_source_and_do_not_echo_unrelated_xml(self):
+        for document in ('<HealthData><PrivateMeasurement></HealthData>',
+                         '<PrivateMeasurement/>',
+                         "<HealthData>" + record().replace("01:59:00 -0700", "invalid") + "</HealthData>"):
+            with self.subTest(document=document):
+                self.input.write_text(document, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "export.xml") as failure:
+                    read_health_export(self.input)
+                self.assertNotIn("PrivateMeasurement", str(failure.exception))
+        corrupt = self.folder / "corrupt.zip"
+        corrupt.write_bytes(b"fictional invalid container")
+        with self.assertRaisesRegex(ValueError, "corrupt.zip"):
+            read_health_export(corrupt)
+        with self.assertRaisesRegex(OSError, "absent.xml"):
+            read_health_export(self.folder / "absent.xml")
 
     def test_opt_in_metadata_preserves_matching_brushing_values_only(self):
         metadata = self.folder / "brush-metadata.jsonl"
