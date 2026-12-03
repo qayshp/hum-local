@@ -41,7 +41,7 @@ Add `--with-scales` to save sensitivity-scaled axes or `--with-calibration` to a
 
 The desktop coach can collect observer-confirmed motion for an adult calibration trial. The project can then learn from those recordings and print experimental surface estimates during replay or a live Bluetooth stream. A cross-study test of a model trained on a different brush setup achieved only 0.42% balanced accuracy on exact surfaces. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
 
-The evaluator can compare when to report or withhold a zone estimate and count false credit in deliberate wrong-surface trials. To pursue coverage from a saved Classic recording, align it conservatively with observer marks from the same brushing. [Feedback evaluation](docs/labeled-trials.md#test-when-to-withhold-feedback) · [Stored Classic calibration](docs/stored-calibration.md)
+The live evaluator can compare when to report or withhold a zone estimate and count false credit in deliberate wrong-surface trials. For saved Classic recordings there is a separate evaluator. It checks the observer labels against each original file and measures the estimate on whole held-out brushings. [Feedback evaluation](docs/labeled-trials.md#test-when-to-withhold-feedback) · [Stored Classic calibration and evaluation](docs/stored-calibration.md)
 
 ## Read stored brushings
 
@@ -80,6 +80,8 @@ If a person has used multiple handles, give each physical handle its own capture
 ```
 
 Run `python -m hum_local.timeline captures --roster private/family-roster.json > family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
+
+Add `--android-room private/brushings.jsonl` to include Colgate's cached Android sessions with local captures. The CSV preserves app duration, available processed coverage, and the source of each row. [Android Room in the family timeline](docs/timeline-android-room.md)
 
 ## Recover surface times
 

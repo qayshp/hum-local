@@ -12,4 +12,23 @@ python -m hum_local.stored_labels private/test-brushing/first.brush private/cali
 
 For sample index `j`, every allowed alignment must fit inside one observer-confirmed interval. The join tests the whole possible span from the minimum offset plus `j × 0.5` seconds to the maximum offset plus `(j + 1) × 0.5` seconds. The optional guard excludes the specified margin from both edges of each observer interval. A paused sample stays paused. An active sample whose possible span crosses an observed boundary or guard is ambiguous. An active sample with no overlap is unobserved. The output preserves all three kinds of unassigned time and the SHA-256 of the original CRC-bearing frame. The requested surface remains separate from the observed one.
 
-For a future Classic-only personal model, hold out whole original brushings and vary surface order. Compare predictions with the observer's actual surface and measure false credit when actual and requested surfaces differ. Keep unassigned or uncertain time visible in the results.
+## Evaluate a model on whole brushings
+
+Make a private CSV manifest with one row per original brushing. Use one person and the same physical handle for this study. The alias helps keep the files together. A Classic file has no verified handle identifier that the tool can use to check the alias. Each brushing needs observer-confirmed samples for the same two or more surfaces. Vary their order between sessions.
+
+```csv
+profile,frame,labels
+adult-blue,first.brush,first-labeled.jsonl
+adult-blue,second.brush,second-labeled.jsonl
+```
+
+Paths are relative to the manifest. Use the same Python 3.12 environment with NumPy and scikit-learn as the [live motion evaluator](labeled-trials.md#evaluate-the-household-recordings).
+
+```sh
+python tools/classic_coverage.py private/classic-study.csv
+python tools/classic_coverage.py private/classic-study.csv --estimate private/new-session.brush
+```
+
+The tool checks each label file against the original frame's SHA-256 and rejects repeated motion, even if a copy was given a new timestamp. The model uses only orientation and acceleration variability. It encodes angles as sine and cosine so that values on opposite sides of the ±180° boundary remain close. For each holdout, it trains on all the other brushings, then measures surface accuracy against the held-out observer marks. The report keeps ambiguous, unobserved, and paused time visible and counts when the model credits a deliberately wrong requested surface.
+
+Use `--estimate` on a separate original recording. The output accounts for active time as estimated seconds per calibrated surface plus withheld seconds. The default vote rule requires a vote share of at least 0.65 and a 0.15 lead over the runner-up. Set `--min-vote-share` and `--min-vote-margin` to evaluate a different rule. Both values are model scores. They cannot establish that an estimate is accurate on a new brush or person. Surfaces absent from calibration cannot be identified. Tests with generated Classic frames verify attribution and time accounting. Accuracy on a real Hum and comparison with Colgate's displayed coverage remain open. [Why high votes can be wrong](independent-zones.md#does-a-strong-vote-survive-the-change-in-recording-setup)

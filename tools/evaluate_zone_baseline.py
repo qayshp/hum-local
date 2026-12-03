@@ -170,7 +170,7 @@ def load_public_data(root, brush, features_for_window=window_features):
     }
 
 
-def evaluate(windows, *, include_vote_margin=False):
+def evaluate(windows, *, include_vote_margin=False, feature_count=24):
     """Return per-person balanced metrics and held-out window predictions. No model is saved."""
     participants = np.array([w.subject for w in windows])
     labels = np.array([w.actual for w in windows])
@@ -178,8 +178,8 @@ def evaluate(windows, *, include_vote_margin=False):
     if len(set(participants)) < 2 or len(study_zones) < 2 or not set(study_zones).issubset(ZONES):
         raise ValueError("Evaluation needs at least two participants and two or more known surface labels")
     features = np.stack([w.features for w in windows])
-    if features.shape != (len(windows), 24) or not np.isfinite(features).all():
-        raise ValueError("Each window must contain the 24 finite axis features")
+    if features.shape != (len(windows), feature_count) or not np.isfinite(features).all():
+        raise ValueError(f"Each window must contain {feature_count} finite features")
 
     results, predictions = [], []
     for person in sorted(set(participants)):

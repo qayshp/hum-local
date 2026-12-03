@@ -18,7 +18,7 @@ Apple defines toothbrushing as a HealthKit category event. This extractor recove
 
 ## Preserve optional metadata
 
-HealthKit category samples accept app-defined metadata. All 61 Colgate iPhone archives with a Watch extension import an app symbol named `surfaceMetadataKey` and Apple's toothbrushing event in that extension. The archive evidence leaves the actual key, value format, and whether a particular brushing writes it unresolved. A local Health export can be checked without opening a backup. [Apple's metadata API](https://developer.apple.com/documentation/healthkit/hkobject/metadata) · [Colgate's iPhone and Watch evidence](ios-features.md#apple-health-apple-watch-and-the-widget)
+Apple defines the standard toothbrushing event's category value as `notApplicable`. HealthKit category samples also accept app-defined metadata. All 61 Colgate iPhone archives with a Watch extension import an app symbol named `surfaceMetadataKey` and Apple's toothbrushing event in that extension. The archive evidence leaves the actual key, value format, and whether a particular brushing writes it unresolved. A local Health export can be checked without opening a backup. [Apple's toothbrushing category](https://developer.apple.com/documentation/healthkit/hkcategorytypeidentifier/toothbrushingevent) · [Apple's metadata API](https://developer.apple.com/documentation/healthkit/hkobject/metadata) · [Colgate's iPhone and Watch evidence](ios-features.md#apple-health-apple-watch-and-the-widget)
 
 ```sh
 python tools/apple_health_brushings.py ../export.zip ../colgate-times.csv --source Colgate --metadata-jsonl ../colgate-metadata.jsonl
