@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct CoachView: View {
@@ -110,6 +111,11 @@ struct CoachView: View {
         if model.isDemoRunning {
             Button("Stop demo", action: model.stopDemo)
                 .buttonStyle(.bordered)
+        } else if model.isReadingStored {
+            VStack(spacing: 12) {
+                ProgressView("Reading stored brushing…")
+                Button("Cancel", action: model.disconnect).buttonStyle(.bordered)
+            }
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 switch model.connection.state {
@@ -165,26 +171,55 @@ struct CoachView: View {
 @MainActor
 private struct HistorySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var exporting = false
+    @State private var exported: StoredBrushingReceipt?
+    @State private var exportError: String?
     let model: CoachModel
 
     var body: some View {
         NavigationStack {
             List {
-                if model.history.isEmpty {
+                if model.isReadingStored || model.connection.state == .ready || model.storedMessage != nil {
+                    Section("On the brush") {
+                        if model.isReadingStored {
+                            ProgressView("Reading stored brushing…")
+                            Button("Cancel", action: model.disconnect)
+                        } else if model.canReadStoredBrushing {
+                            Button("Save a stored brushing") { Task { await model.saveStoredBrushing() } }
+                        } else if model.connection.state == .ready {
+                            Text("Stop the brush before saving a stored brushing.").foregroundStyle(.secondary)
+                        }
+                        if let message = model.storedMessage { Text(message).foregroundStyle(.secondary) }
+                    }
+                }
+                if model.history.isEmpty && model.storedHistory.isEmpty {
                     Text("No completed brushings yet")
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("history-empty")
                 }
-                ForEach(model.history) { record in
-                    VStack(alignment: .leading, spacing: 4) {
-                        LabeledContent("\(record.brushName) · \(record.brushID.uuidString.suffix(4))",
-                                       value: clockText(record.motorSeconds))
-                        Text(record.observedStart.formatted(date: .abbreviated, time: .shortened))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                if !model.history.isEmpty {
+                    Section("Observed on this iPhone") {
+                        ForEach(model.history) { record in
+                            VStack(alignment: .leading, spacing: 4) {
+                                LabeledContent("\(record.brushName) · \(record.brushID.uuidString.suffix(4))",
+                                               value: clockText(record.motorSeconds))
+                                Text(record.observedStart.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                if !model.storedHistory.isEmpty {
+                    Section("Saved from a brush") {
+                        ForEach(model.storedHistory) { receipt in
+                            storedRow(receipt)
+                        }
                     }
                 }
                 if let error = model.historyError { Text(error).foregroundStyle(.secondary) }
+                if let error = model.storedArchiveError { Text(error).foregroundStyle(.secondary) }
+                if let error = exportError { Text(error).foregroundStyle(.secondary) }
             }
             .navigationTitle("History")
             .navigationBarTitleDisplayMode(.inline)
@@ -192,6 +227,51 @@ private struct HistorySheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .fileExporter(isPresented: $exporting, document: exported.map { BrushFrameDocument(frame: $0.frame) },
+                      contentType: .data, defaultFilename: exported?.exportName) { result in
+            if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
+                exportError = "The recording could not be exported."
+            }
+        }
+    }
+
+    private func storedRow(_ receipt: StoredBrushingReceipt) -> some View {
+        let timing = receipt.timing
+        return VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("\(receipt.brushName) · \(receipt.brushID.uuidString.suffix(4))",
+                           value: timing?.motorSeconds.map(storedClockText) ?? "—")
+            if let timestamp = timing?.timestamp {
+                Text(timestamp.formatted(date: .abbreviated, time: .shortened))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Original saved. Timing is unavailable for this file format.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Button("Export original file", systemImage: "square.and.arrow.up") {
+                exportError = nil
+                exported = receipt
+                exporting = true
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+private struct BrushFrameDocument: FileDocument {
+    static let readableContentTypes: [UTType] = [.data]
+    let frame: Data
+
+    init(frame: Data) { self.frame = frame }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        frame = data
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: frame)
     }
 }
 
@@ -199,4 +279,9 @@ private func clockText(_ seconds: TimeInterval) -> String {
     guard seconds.isFinite, (0...Double(Int32.max)).contains(seconds) else { return "—" }
     let whole = Int(seconds)
     return "\(whole / 60)" + String(format: ":%02d", whole % 60)
+}
+
+private func storedClockText(_ seconds: TimeInterval) -> String {
+    let time = clockText(seconds)
+    return seconds.truncatingRemainder(dividingBy: 1) == 0.5 ? time + ".5" : time
 }

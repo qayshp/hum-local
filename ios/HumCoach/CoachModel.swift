@@ -16,15 +16,21 @@ final class CoachModel {
     private(set) var timer = CoachTimer()
     private(set) var history: [BrushingRecord] = []
     private(set) var historyError: String?
+    private(set) var storedHistory: [StoredBrushingReceipt] = []
+    private(set) var storedArchiveError: String?
+    private(set) var storedMessage: String?
+    private(set) var isReadingStored = false
     private(set) var isPractice = false
     private(set) var isDemoRunning = false
 
     private let historyURL: URL
+    private let storedArchive: StoredBrushingArchive
     private let clock: () -> TimeInterval
     private let wallTime: () -> Date
     private var start: Date?
     private var brushAtStart: DiscoveredBrush?
     private var canSaveHistory = true
+    private var motorInterruptedFileRead = false
     private var demoOrigin: TimeInterval = 0
     private var nextDemoChange = 0
     // Eight times real speed, with a 1.5-second pause after 40 seconds of simulated motor time.
@@ -40,10 +46,14 @@ final class CoachModel {
         wallTime: @escaping () -> Date = Date.init
     ) {
         self.connection = BrushConnection()
-        self.historyURL = historyURL ?? URL.applicationSupportDirectory.appending(path: "brushings.json")
+        let location = historyURL ?? URL.applicationSupportDirectory.appending(path: "brushings.json")
+        self.historyURL = location
+        self.storedArchive = StoredBrushingArchive(directory: location.deletingLastPathComponent()
+            .appending(path: "stored-brushings", directoryHint: .isDirectory))
         self.clock = clock
         self.wallTime = wallTime
         loadHistory()
+        loadStoredArchive()
         connection.onPacket = { [weak self] data in
             guard let self, self.connection.state == .ready, let brush = self.connection.connectedBrush else { return }
             self.receive(data, from: brush)
@@ -52,11 +62,15 @@ final class CoachModel {
     }
 
     func scan() {
+        guard !isReadingStored else { return }
+        storedMessage = nil
         resetTiming()
         connection.scan()
     }
 
     func connect(_ id: UUID) {
+        guard !isReadingStored else { return }
+        storedMessage = nil
         resetTiming()
         connection.connect(id)
     }
@@ -68,6 +82,13 @@ final class CoachModel {
 
     func receive(_ data: Data, from brush: DiscoveredBrush) {
         guard !isPractice, let status = MotorStatus.decode(data) else { return }
+        if isReadingStored {
+            if (status.sessionActive || status.motorOn) && !motorInterruptedFileRead {
+                motorInterruptedFileRead = true
+                connection.disconnect()
+            }
+            return
+        }
         let previous = timer.phase
         timer.receive(status, at: clock())
         if timer.phase == .running && (previous == .idle || previous == .ended || previous == .interrupted) {
@@ -87,6 +108,7 @@ final class CoachModel {
     }
 
     func startDemo() {
+        guard !isReadingStored else { return }
         resetTiming()
         isPractice = true
         isDemoRunning = true
@@ -124,12 +146,57 @@ final class CoachModel {
         }
     }
 
+    var canReadStoredBrushing: Bool {
+        !isReadingStored && connection.state == .ready &&
+            timer.phase != .running && timer.phase != .paused && !isPractice
+    }
+
+    func saveStoredBrushing() async {
+        guard canReadStoredBrushing, let brush = connection.connectedBrush else { return }
+        isReadingStored = true
+        motorInterruptedFileRead = false
+        storedMessage = nil
+        defer { isReadingStored = false }
+
+        do {
+            let result = try await readFirstStoredBrushing(from: connection) { frame, pending in
+                let (record, added) = try storedArchive.save(frame, brush: brush, pendingCount: pending, at: wallTime())
+                if added { storedHistory.insert(record, at: 0) }
+                return added
+            }
+            let cleanup = result.cleanupWarning == nil ? "" : " The transfer did not close cleanly."
+            if let added = result.savedNew {
+                let outcome = added ? "Saved the selected recording." : "That recording is already saved."
+                let count = result.pendingCount
+                let reported = "The brush reported \(count) stored \(count == 1 ? "brushing" : "brushings")."
+                storedMessage = "\(outcome) \(reported)\(cleanup)"
+            } else {
+                storedMessage = "The brush reports no stored brushings.\(cleanup)"
+            }
+        } catch {
+            storedMessage = motorInterruptedFileRead ? "The brush started running during the recording transfer."
+                : error.localizedDescription
+        }
+    }
+
     private func resetTiming() {
         isDemoRunning = false
         isPractice = false
         timer = CoachTimer()
         start = nil
         brushAtStart = nil
+    }
+
+    private func loadStoredArchive() {
+        do {
+            let archive = try storedArchive.load()
+            storedHistory = archive.records
+            if archive.unreadableCount > 0 {
+                storedArchiveError = "Some saved brush recordings could not be verified."
+            }
+        } catch {
+            storedArchiveError = "The saved brush recordings could not be opened."
+        }
     }
 
     private func endObservation() {

@@ -13,13 +13,21 @@ The target requires iOS 17 or later. To run on an iPhone, add your Apple account
 3. Wait for **Ready. Start your brush.** Start the motor using the brush's own button.
 4. Follow the highlighted area. The schedule uses 30 seconds per area. Select **History** to see saved motor time after a completed observation.
 
-Moving the app to the background or losing Bluetooth ends the observation as interrupted. Timing covers only the part the phone saw while connected. The highlights are timed instructions. Coverage tracking and reading the brush's stored backlog still require separate validation and implementation on iPhone. [Live motion evidence](live-zones.md) · [Stored history tools](android-ble.md#keep-a-durable-archive)
+Moving the app to the background or losing Bluetooth ends the observation as interrupted. Timing covers only the part the phone saw while connected. The highlights are timed instructions. Tooth-surface coverage still needs separate validation. [Live motion evidence](live-zones.md)
+
+## Save a stored brushing
+
+With a connected brush and its motor stopped, open **History → Save a stored brushing**. The app checks the Classic queue and attempts one file selection. It saves the exact received bytes after checking the file length and CRC32, then closes the file session and disconnects. The command sequence is limited to open, count, select, download, and close. Whether selection advances through the queue on a specific handle still requires a physical trial. [Classic file transfer](android-ble.md#file-transfer-for-he1-and-hb1)
+
+Under **Saved from a brush**, a decoded Classic v2 row shows the brush's own timestamp and the motor-on time recorded in its activity flags. The app keeps other verified files with their original bytes available for analysis. Repeated bytes from the same brush count as one saved receipt. A locally timed observation and a downloaded recording can both describe the same brushing and remain visible in their named sections.
+
+Use **Export original file** to save a copy for the desktop tools. The app suggests a `.brush` name for a decoded Classic file and `.bin` for an unfamiliar format. Original motion data can be inspected later. [Desktop archive and decoder](../README.md#read-stored-brushings)
 
 ## Bluetooth and local data
 
-The app scans for the normal device service `04000000-a1d0-4989-b640-cfb64e5c34e0` and switches to ready after Core Bluetooth confirms the motor-status subscription on `02000004-55d0-4989-b640-cfb64e5c34e0`. It sends no brush configuration or file commands. The Bluetooth manager starts when you ask to find a brush. [Motor notification format](motor.md) · [Apple's Core Bluetooth documentation](https://developer.apple.com/documentation/corebluetooth)
+The app scans for the normal device service `04000000-a1d0-4989-b640-cfb64e5c34e0` and switches to ready after Core Bluetooth confirms the motor-status subscription on `02000004-55d0-4989-b640-cfb64e5c34e0`. The Bluetooth manager starts when you ask to find a brush. The separately selected stored-brushing transfer uses the Files service, `06000000-a1d0-4989-b640-cfb64e5c34e0`. [Motor notification format](motor.md) · [Apple's Core Bluetooth documentation](https://developer.apple.com/documentation/corebluetooth)
 
-Completed observations go to `brushings.json` in the app's Application Support directory. The file contains the local brush identifier, its displayed name, the host date when motor-on was first observed, and elapsed motor time. Demo runs and interrupted observations do not enter the completed history.
+Completed observations go to `brushings.json` in the app's Application Support directory. The file contains the local brush identifier, its displayed name, the host date when motor-on was first observed, and elapsed motor time. Demo runs and interrupted observations do not enter the completed history. Downloaded files have separate receipts in `stored-brushings`, including a SHA-256, the queue count at selection time, and the complete CRC-bearing frame.
 
 ## Run tests
 
@@ -31,4 +39,4 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
-Nine unit tests and one UI test passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The unit tests cover packet decoding, quadrant boundaries, pause and resume, interrupted sessions, and persistence for two brushes with the same name. The UI test exercised the actual demo and history screens. An unsigned Release build also succeeded for the generic iPhone destination. Physical Bluetooth discovery and notifications remain unverified.
+Nineteen unit tests and one UI test passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The unit tests cover live timing and local history, file data arriving before the download acknowledgment, checksum checks, and saving the original bytes before closing the transfer. The UI test exercised the demo and history screens. An unsigned Release build also succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, and file retrieval remain unverified.

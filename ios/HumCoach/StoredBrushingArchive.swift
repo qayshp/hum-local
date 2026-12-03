@@ -1,0 +1,80 @@
+import CryptoKit
+import Foundation
+
+struct StoredBrushingReceipt: Codable, Equatable, Identifiable {
+    let brushID: UUID
+    let brushName: String
+    let savedAt: Date
+    let pendingCount: Int
+    let sha256: String
+    let frame: Data
+
+    var id: String { "\(brushID.uuidString.lowercased())-\(sha256)" }
+    var timing: ClassicFileTiming? { ClassicFileTiming.decode(frame) }
+    var exportName: String { "hum-\(sha256.prefix(12)).\(timing == nil ? "bin" : "brush")" }
+}
+
+private enum StoredArchiveError: LocalizedError {
+    case invalidFrame
+    case invalidPendingCount
+    case unreadableReceipt
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidFrame: return "The stored file failed its integrity check."
+        case .invalidPendingCount: return "The brush did not report a pending recording for this file."
+        case .unreadableReceipt: return "A saved recording with this identity could not be verified."
+        }
+    }
+}
+
+struct StoredBrushingArchive {
+    let directory: URL
+
+    func load() throws -> (records: [StoredBrushingReceipt], unreadableCount: Int) {
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil,
+                                                                options: .skipsHiddenFiles)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return ([], 0)
+        }
+        var records: [StoredBrushingReceipt] = []
+        var unreadableCount = 0
+        for file in files where file.pathExtension == "json" {
+            do { records.append(try read(file)) }
+            catch { unreadableCount += 1 }
+        }
+        return (records.sorted { $0.savedAt > $1.savedAt }, unreadableCount)
+    }
+
+    func save(_ frame: Data, brush: DiscoveredBrush, pendingCount: Int, at date: Date) throws
+        -> (record: StoredBrushingReceipt, added: Bool) {
+        guard pendingCount > 0 else { throw StoredArchiveError.invalidPendingCount }
+        guard isVerifiedStoredFrame(frame) else { throw StoredArchiveError.invalidFrame }
+        let record = StoredBrushingReceipt(brushID: brush.id, brushName: brush.name, savedAt: date,
+                                           pendingCount: pendingCount, sha256: digest(frame), frame: frame)
+        let destination = directory.appending(path: "\(record.id).json")
+        if FileManager.default.fileExists(atPath: destination.path) {
+            let existing = try read(destination)
+            guard existing.frame == frame else { throw StoredArchiveError.unreadableReceipt }
+            return (existing, false)
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(record).write(to: destination, options: .atomic)
+        return (record, true)
+    }
+
+    private func read(_ file: URL) throws -> StoredBrushingReceipt {
+        let record = try JSONDecoder().decode(StoredBrushingReceipt.self, from: Data(contentsOf: file))
+        guard record.id == file.deletingPathExtension().lastPathComponent, record.pendingCount > 0,
+              digest(record.frame) == record.sha256, isVerifiedStoredFrame(record.frame) else {
+            throw StoredArchiveError.unreadableReceipt
+        }
+        return record
+    }
+
+    private func digest(_ frame: Data) -> String {
+        SHA256.hash(data: frame).map { String(format: "%02x", $0) }.joined()
+    }
+}

@@ -14,6 +14,10 @@
 		A00000000000000000000035 /* CoachTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000028 /* CoachTimerTests.swift */; };
 		A00000000000000000000036 /* CoachUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000029 /* CoachUITests.swift */; };
 		A00000000000000000000037 /* CoachModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002A /* CoachModelTests.swift */; };
+		A00000000000000000000038 /* StoredFileReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002B /* StoredFileReader.swift */; };
+		A00000000000000000000039 /* StoredBrushingArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002C /* StoredBrushingArchive.swift */; };
+		A0000000000000000000003A /* StoredFileReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002D /* StoredFileReaderTests.swift */; };
+		A0000000000000000000003B /* StoredBrushingArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002E /* StoredBrushingArchiveTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -45,6 +49,10 @@
 		A00000000000000000000028 /* CoachTimerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTimerTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000029 /* CoachUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachUITests.swift; sourceTree = "<group>"; };
 		A0000000000000000000002A /* CoachModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachModelTests.swift; sourceTree = "<group>"; };
+		A0000000000000000000002B /* StoredFileReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredFileReader.swift; sourceTree = "<group>"; };
+		A0000000000000000000002C /* StoredBrushingArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredBrushingArchive.swift; sourceTree = "<group>"; };
+		A0000000000000000000002D /* StoredFileReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredFileReaderTests.swift; sourceTree = "<group>"; };
+		A0000000000000000000002E /* StoredBrushingArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredBrushingArchiveTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -76,6 +84,8 @@
 				A00000000000000000000022 /* CoachModel.swift */,
 				A00000000000000000000023 /* BrushConnection.swift */,
 				A00000000000000000000024 /* CoachTimer.swift */,
+				A0000000000000000000002B /* StoredFileReader.swift */,
+				A0000000000000000000002C /* StoredBrushingArchive.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -85,6 +95,8 @@
 			children = (
 				A00000000000000000000028 /* CoachTimerTests.swift */,
 				A0000000000000000000002A /* CoachModelTests.swift */,
+				A0000000000000000000002D /* StoredFileReaderTests.swift */,
+				A0000000000000000000002E /* StoredBrushingArchiveTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -183,6 +195,8 @@
 				A00000000000000000000032 /* CoachModel.swift in Sources */,
 				A00000000000000000000033 /* BrushConnection.swift in Sources */,
 				A00000000000000000000034 /* CoachTimer.swift in Sources */,
+				A00000000000000000000038 /* StoredFileReader.swift in Sources */,
+				A00000000000000000000039 /* StoredBrushingArchive.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -192,6 +206,8 @@
 			files = (
 				A00000000000000000000035 /* CoachTimerTests.swift in Sources */,
 				A00000000000000000000037 /* CoachModelTests.swift in Sources */,
+				A0000000000000000000003A /* StoredFileReaderTests.swift in Sources */,
+				A0000000000000000000003B /* StoredBrushingArchiveTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
