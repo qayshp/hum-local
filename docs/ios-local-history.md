@@ -12,7 +12,11 @@ The survey read the XML entitlement slot from `LC_CODE_SIGNATURE` in each execut
 
 ## Find and copy one database candidate
 
-If you already have a completed, unencrypted computer backup of your own iPhone, supply its specific folder. Apple documents where Finder and Apple Devices put backups and how to locate a given backup. [Apple's backup locations](https://support.apple.com/en-us/108809)
+Use the specific folder of a completed computer backup of your iPhone. On a Mac, select your iPhone in Finder and open **General → Manage Backups**. Right-click the completed backup and choose **Archive** to keep later backups from replacing it. Use **Show in Finder** to locate its folder. You can also browse `~/Library/Application Support/MobileSync/Backup/`. On Windows, Apple Devices offers **Manage Backups** and **Show in Explorer**. Use the backup with its existing encryption setting. [Apple's backup locations and archive instructions](https://support.apple.com/en-us/108809)
+
+### Unencrypted backup
+
+For an unencrypted backup, run the inspector with its folder path.
 
 ```sh
 python -m hum_local.ios_backup PATH_TO_ONE_BACKUP
@@ -27,6 +31,25 @@ python -m hum_local.ios_backup PATH_TO_ONE_BACKUP \
   --copy-realm AppDomain-com.colgate.hum 'Library/Application Support/example.realm' \
   --out private/colgate.realm
 ```
+
+### Encrypted backup
+
+From the repository root, install the optional `ios-backup` extra. It pins `iphone-backup-decrypt` to version 0.12.0 for local encrypted backups made with iOS 13 or later. Run the inspection in a local terminal and enter the existing password when prompted. The terminal hides what you type. [Pinned decryption package](https://pypi.org/project/iphone-backup-decrypt/0.12.0/) · [Apple's backup password guidance](https://support.apple.com/en-is/108313)
+
+```sh
+python -m pip install '.[ios-backup]'
+python -m hum_local.ios_backup PATH_TO_ONE_BACKUP --encrypted
+```
+
+The inspection reads a private temporary copy of the decrypted manifest and lists database candidates in `AppDomain-com.colgate.hum` and `AppDomainGroup-group.com.colgate.hum`. Pick one candidate by its exact `domain` and `app_path`. Create the private output directory first and choose a new filename outside the backup.
+
+```sh
+python -m hum_local.ios_backup PATH_TO_ONE_BACKUP --encrypted \
+  --copy-realm AppDomain-com.colgate.hum 'Library/Application Support/example.realm' \
+  --out private/colgate.realm
+```
+
+The copy command decrypts only the selected payload into private staging and checks its Realm header before publishing the output file. The original backup stays intact. The header identifies the format. The next step checks for brushing rows.
 
 ## Inspect or export brushing rows
 
@@ -50,7 +73,7 @@ The export contains one JSON line per brushing with the present, supported acces
 
 The surface reader recognizes a complete, version-1, 16-zone payload in `kmlJson` or `jsonData`. Its optional `--checkup` calculation applies the verified Android default formula. The actual iPhone scoring and whether any recovered row contains this payload are still unverified. [Native score and time units](native-coverage.md)
 
-The backup copy passed manifest and file tests on Windows. The Realm reader ran on the MacBook against synthetic format-24 and format-23 databases. Format 23 required the disposable upgrade, and the original file hash was unchanged. An end-to-end synthetic backup preserved all 16 reference surface results after the database copy and row export. No owner backup has been inspected. The emailed PDF preserves profile details, and Apple Health may preserve intervals already shared by the iPhone app. [Account export](export-fields.md#what-the-emailed-request-returned) · [Apple Health export](apple-health.md)
+Backup inspection and copy passed tests on Windows and the MacBook using synthetic encrypted and unencrypted inputs. A separate MacBook check entered a synthetic password at the hidden prompt, preserved every source backup file byte-for-byte, and exported a brushing row from the recovered Realm. The Realm reader also passed checks against synthetic format-24 and format-23 databases, including the disposable upgrade for format 23. macOS denied SSH access to the standard backup folder, so recovery from a real iPhone backup remains unverified. The emailed PDF preserves profile details, and Apple Health may preserve intervals already shared by the iPhone app. [Account export](export-fields.md#what-the-emailed-request-returned) · [Apple Health export](apple-health.md)
 
 ## Combine iPhone rows with local brush history
 

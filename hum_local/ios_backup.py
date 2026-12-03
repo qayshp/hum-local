@@ -1,7 +1,7 @@
-"""Locate database candidates and copy a selected Realm from an unencrypted iPhone backup."""
+"""Locate Colgate database candidates and copy a selected Realm from a local iPhone backup."""
 
 import argparse
-from contextlib import closing
+from contextlib import closing, redirect_stdout
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -10,6 +10,7 @@ import re
 import shutil
 import sqlite3
 from tempfile import NamedTemporaryFile
+import sys
 
 
 DOMAIN = "AppDomain-com.colgate.hum"
@@ -76,13 +77,25 @@ def inspect_backup(backup: Path):
             "database_candidates": databases}
 
 
-def copy_realm(backup: Path, domain: str, app_path: str, destination: Path):
-    backup = backup.resolve(strict=True)
+def realm_destination(backup: Path, destination: Path):
     destination = destination.parent.resolve(strict=True) / destination.name
     if destination.is_relative_to(backup):
         raise ValueError("Choose an output path outside the backup folder.")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError("Choose a new output path. The destination already exists.")
+    return destination
+
+
+def publish_realm(temporary: Path, destination: Path):
+    if os.name == "nt":
+        temporary.rename(destination)  # Windows refuses to replace an existing destination.
+    else:
+        os.link(temporary, destination)
+
+
+def copy_realm(backup: Path, domain: str, app_path: str, destination: Path):
+    backup = backup.resolve(strict=True)
+    destination = realm_destination(backup, destination)
 
     matches = [candidate for candidate in inspect_backup(backup)["database_candidates"]
                if (candidate["domain"], candidate["app_path"]) == (domain, app_path)]
@@ -110,10 +123,7 @@ def copy_realm(backup: Path, domain: str, app_path: str, destination: Path):
                     raise ValueError("The selected database changed during copying. Use a completed backup.")
                 output.flush()
                 os.fsync(output.fileno())
-            if os.name == "nt":
-                temporary.rename(destination)  # Windows refuses to replace an existing destination.
-            else:
-                os.link(temporary, destination)  # Publish a complete file without replacing an existing file.
+            publish_realm(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
     return {"domain": domain, "app_path": app_path, "output": str(destination), "bytes": size}
@@ -125,11 +135,26 @@ def main(argv=None):
     parser.add_argument("--copy-realm", nargs=2, metavar=("DOMAIN", "APP_PATH"),
                         help="copy exactly one Realm candidate from the inspection")
     parser.add_argument("--out", type=Path, help="new file outside the backup folder")
+    parser.add_argument("--encrypted", action="store_true", help="read an encrypted backup with its existing password")
     args = parser.parse_args(argv)
     if (args.copy_realm is None) != (args.out is None):
         parser.error("--copy-realm and --out must be used together")
     try:
-        if args.copy_realm:
+        if args.encrypted:
+            from .ios_encrypted import (
+                copy_encrypted_realm, encrypted_backend, encrypted_root, inspect_encrypted, prompt_password,
+            )
+
+            backup = encrypted_root(args.backup)
+            encrypted_backend()
+            password = prompt_password()
+            # The backend may emit a size diagnostic while extracting a file. Keep stdout as JSON.
+            with redirect_stdout(sys.stderr):
+                if args.copy_realm:
+                    result = copy_encrypted_realm(backup, *args.copy_realm, args.out, password)
+                else:
+                    result = inspect_encrypted(backup, password)
+        elif args.copy_realm:
             result = copy_realm(args.backup, *args.copy_realm, args.out)
         else:
             result = inspect_backup(args.backup)

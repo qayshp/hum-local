@@ -9,6 +9,9 @@ description = "Local BLE observations and session tools for Colgate hum toothbru
 requires-python = ">=3.11"
 dependencies = ["bleak>=2.1,<4"]
 
+[project.optional-dependencies]
+ios-backup = ["iphone-backup-decrypt==0.12.0"]
+
 [project.scripts]
 hum-local = "hum_local.cli:main"
 
