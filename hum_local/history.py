@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+import warnings
 import zlib
 
 from .protocol import characteristic
@@ -95,17 +96,24 @@ async def first_file(client) -> bytes:
             crc = int.from_bytes(frame[-4:], "little")
             result.set_result("" if zlib.crc32(frame[:-4]) == crc else "File CRC mismatch.")
 
-    async with file_session(client) as command:
-        if await file_count(command) == 0:
-            raise ValueError("No classic brushing files are pending.")
-        await command(b"\x02\x01")
-        await client.start_notify(data_channel, receive)
-        try:
-            await command(b"\x03")
-            error = await asyncio.wait_for(result, timeout=30)
-            if error:
-                raise ValueError(error)
-            return bytes(frame)
-        finally:
-            if client.is_connected:
-                await client.stop_notify(data_channel)
+    verified = None
+    try:
+        async with file_session(client) as command:
+            if await file_count(command) == 0:
+                raise ValueError("No classic brushing files are pending.")
+            await command(b"\x02\x01")
+            await client.start_notify(data_channel, receive)
+            try:
+                await command(b"\x03")
+                error = await asyncio.wait_for(result, timeout=30)
+                if error:
+                    raise ValueError(error)
+                verified = bytes(frame)
+            finally:
+                if client.is_connected:
+                    await client.stop_notify(data_channel)
+    except Exception as error:
+        if verified is None:
+            raise
+        warnings.warn(f"File passed CRC, but closing the transfer failed: {error!r}", RuntimeWarning)
+    return verified

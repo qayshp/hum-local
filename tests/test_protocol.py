@@ -1,11 +1,12 @@
 import asyncio
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from hum_local.history import decode_records_count
 from hum_local.protocol import characteristic, parse_advertisement, service
 from hum_local.sensors import decode_raw, stream_raw
+from hum_local.transport import discover
 
 
 class WireFields(TestCase):
@@ -49,6 +50,26 @@ class SensorTransport(IsolatedAsyncioTestCase):
         frames = [call.args[1] for call in client.write_gatt_char.await_args_list]
         self.assertEqual(frames, [bytes.fromhex("01003201"), bytes.fromhex("00003201")])
         client.stop_notify.assert_awaited_once()
+
+    async def test_discovery_combines_partial_advertisements(self):
+        class Scanner:
+            def __init__(self, receive, **kwargs):
+                self.receive = receive
+            async def __aenter__(self):
+                device = SimpleNamespace(address="demo", name=None)
+                vendor = {1120: bytes.fromhex("000000000006")}
+                self.receive(device, SimpleNamespace(service_uuids=[], rssi=-70,
+                                                     local_name="Hum", manufacturer_data=vendor))
+                self.receive(device, SimpleNamespace(service_uuids=[service(4)], rssi=-65,
+                                                     local_name=None, manufacturer_data={}))
+                self.receive(SimpleNamespace(address="other", name="other"),
+                             SimpleNamespace(service_uuids=[], rssi=-40, local_name=None,
+                                             manufacturer_data=vendor))
+            async def __aexit__(self, *args):
+                pass
+        with patch("hum_local.transport.BleakScanner", Scanner):
+            self.assertEqual(await discover(0), [dict(identifier="demo", name="Hum", rssi=-65,
+                                                      model="hum electric", model_code=6)])
 
     async def test_cancel_disables_stream(self):
         client = self.client()

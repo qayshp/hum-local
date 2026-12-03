@@ -6,7 +6,7 @@ The Android package chooses a driver from the advertised model and services, the
 
 Android 2.27.0, `classes3.dex`, class `tu0.v` methods j, m, h and p, distinguishes a normal advertisement by service `04000000-a1d0-4989-b640-cfb64e5c34e0`. For manufacturer ID `0x0460`, the first six bytes **after the company ID** hold a seamless-connection flag, a four-byte owner-device field, and a model byte. The client does not need the owner-device value. Model 6 maps to hum electric. Model 7 can map to hum battery or Low Entry depending on the app configuration. Codes 3 and 4 are also configuration dependent. Missing scan-response data leaves the model unknown. [Bluetooth SIG company number assignments](https://www.bluetooth.com/wp-content/uploads/Files/Specification/Assigned_Numbers.pdf)
 
-On December 2, 2026, a Windows ARM64 scan received a device name starting with Hum, the normal service UUID, and company ID 1120. A later scan received the service UUID without a decodable model. No device address or owner field is needed in the research record. These observations verify radio discovery only.
+On December 2, 2026, a Windows ARM64 scan received a device name starting with Hum, the normal service UUID, and company ID 1120. A subsequent scan received the service UUID without a decodable model. After combining partial advertisements by device identifier, the installed scanner observed model code 6, which Android maps to **hum electric**. No device address or owner field is needed in the research record. Household ownership, GATT connectivity and session transfer were not established by these advertisements.
 
 ## GATT
 
@@ -22,6 +22,8 @@ In 2.27.0 the enums `vt0.b` and `vt0.a` construct UUIDs. The service template is
 ## Live motion and coverage
 
 For HE1 and HB1 the app's raw stream requests 50 Hz. An individual 20-byte value contains one little-endian unsigned 16-bit tick, followed by nine signed 16-bit values, in accelerometer, gyroscope and magnetometer order. The tick divided by 50 is seconds and wraps at 65536 ticks. The CLI keeps the raw counts, tick and host time. Physical units require device-specific scale and calibration. See `st0.f`, `tt0.n2.W/E1`, `au0.b.a` and `bt0.d` in Android 2.27.0. Live coverage also depends on model support and interpretation of those samples.
+
+The name `SENSORS_DETECTIONS` is insufficient evidence that current hum firmware emits a live zone there. In the inspected 2.27.0 DEX disassembly, the only direct field references to that enum member (`vt0.a.l`) are its initialization and inclusion in the enum array. The base APK contains model-data resources with names starting with `gru_data_cb1`, `gru_data_ce2`, `gru_data_ce1_cluster` and `gru_data_glint_cluster`; the arm64 split contains `libkml_jni.so`. Their presence makes local processing worth investigating. It does not establish an exact classifier or a particular resource mapping for a given handle. For a portable replacement, the next experiment is to compare labeled live samples with the app's zone transitions while the manufacturer app is still available.
 
 ## Validate against one handle
 

@@ -1,0 +1,28 @@
+{
+  "version": "2.27.0",
+  "archive_sha256": "0c8c8524a814031d48f1f75770d77c30ed79854cb03372f90ad7d1ae07f9bd45",
+  "signer_sha256": "2c94993d1e6d34efdc90fcfee6b45b7530d1023b15388385682fdd7d7cab0019",
+  "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d",
+  "verified_apks": [
+    {
+      "name": "com.colgate.hum.apk",
+      "sha256": "f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a",
+      "package": "package: name='com.colgate.hum' versionCode='7002' versionName='2.27.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'"
+    },
+    {
+      "name": "config.arm64_v8a.apk",
+      "sha256": "cc61dfe06cc797f1fc399f5b15a5d15fe6305ee99be03d35de0dd637ff3fcd6d",
+      "package": "package: name='com.colgate.hum' versionCode='7002' versionName='' split='config.arm64_v8a'"
+    },
+    {
+      "name": "config.en.apk",
+      "sha256": "39f0282c79069d3eb2b9c427b35647bb86874a08476a2f989a69285004f1861a",
+      "package": "package: name='com.colgate.hum' versionCode='7002' versionName='' split='config.en'"
+    },
+    {
+      "name": "config.mdpi.apk",
+      "sha256": "556f3f0c6b8910bd0e81a544045fdcb4e8100bb953f89ac7d6c070fe3b1737f4",
+      "package": "package: name='com.colgate.hum' versionCode='7002' versionName='' split='config.mdpi'"
+    }
+  ]
+}

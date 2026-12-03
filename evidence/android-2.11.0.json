@@ -1,0 +1,13 @@
+{
+  "version": "2.11.0",
+  "archive_sha256": "e7c7feb9d8bb9930d3a674af7755fe91ac12cfbef4059631d52e9311512f6bd3",
+  "signer_sha256": "2c94993d1e6d34efdc90fcfee6b45b7530d1023b15388385682fdd7d7cab0019",
+  "source_stamp_sha256": "3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d",
+  "verified_apks": [
+    {
+      "name": "2.11.0.apk",
+      "sha256": "e7c7feb9d8bb9930d3a674af7755fe91ac12cfbef4059631d52e9311512f6bd3",
+      "package": "package: name='com.colgate.hum' versionCode='6654' versionName='2.11.0' platformBuildVersionName='13' platformBuildVersionCode='33' compileSdkVersion='33' compileSdkVersionCodename='13'"
+    }
+  ]
+}

@@ -65,6 +65,16 @@ class FileTransport(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("0201", brush.sends)
         self.assertFalse(brush.handlers)
 
+    async def test_keep_valid_file_on_teardown_failure(self):
+        brush = Brush(example())
+        async def stop(channel):
+            del brush.handlers[channel.uuid]
+            if channel.uuid == brush.data_channel:
+                raise OSError("radio lost after transfer")
+        brush.stop_notify = stop
+        with self.assertWarnsRegex(RuntimeWarning, "passed CRC"):
+            self.assertEqual(await first_file(brush), example())
+
     async def test_crc_and_length_errors(self):
         for invalid in (example()[:-1] + b"x", bytes.fromhex("0102ffffffff")):
             brush = Brush(invalid)

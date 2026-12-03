@@ -1,7 +1,7 @@
 import argparse
 import asyncio
 from collections import Counter
-from contextlib import nullcontext
+from contextlib import AsyncExitStack, nullcontext
 from dataclasses import asdict
 from datetime import datetime, timezone
 import json
@@ -14,6 +14,7 @@ from bleak.exc import BleakError
 
 from . import transport
 from .history import first_file, records_count
+from .legacy_history import peek_legacy
 from .motor import MotorCoach, decode_motor_status
 from .protocol import CHARACTERISTICS, SERVICES, characteristic
 from .sensors import decode_raw, stream_raw
@@ -40,18 +41,21 @@ def stamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-async def observe(client, args):
+async def observe(client, args, on_event=None):
     ids = [characteristic(4, 2), characteristic(1, 1), characteristic(1, 2),
            characteristic(1, 3)]
     channels = [c for uuid in ids if (c := client.services.get_characteristic(uuid))
                 and {"notify", "indicate"}.intersection(c.properties)]
     if not channels:
         raise ValueError("This brush has no supported live notification channels.")
+    if on_event is not None and all(c.uuid != characteristic(4, 2) for c in channels):
+        raise ValueError("This handle has no motor-status notification channel for the coach.")
     capture = args.out.open("x", encoding="utf-8") if args.out else nullcontext(None)
     with capture as out:
         started = monotonic()
         counts = Counter()
         coach = MotorCoach()
+        listening = True
 
         def emit(event, **fields):
             row = dict(event=event, utc=stamp(), elapsed_s=round(monotonic() - started, 3),
@@ -59,10 +63,15 @@ async def observe(client, args):
             line = json.dumps(row, ensure_ascii=False)
             if out is not None:
                 print(line, file=out, flush=True)
-            if event != "packet" or args.raw:
+            if on_event is not None:
+                if event != "packet":
+                    on_event(row)
+            elif event != "packet" or args.raw:
                 print(line, flush=True)
 
         def receive(sender, data):
+            if not listening:
+                return
             counts[sender.uuid] += 1
             emit("packet", uuid=sender.uuid, hex=data.hex())
             if sender.uuid == characteristic(4, 2):
@@ -74,17 +83,24 @@ async def observe(client, args):
             for event in events:
                 emit("coach", **asdict(event))
 
-        emit("begin", channels=[c.uuid for c in channels])
-        try:
-            for channel in channels:
-                await client.start_notify(channel, receive)
-            deadline = monotonic() + args.seconds
-            while client.is_connected and monotonic() < deadline:
-                report(coach.tick(monotonic()))
-                await asyncio.sleep(min(0.2, max(0, deadline - monotonic())))
-        finally:
-            report(coach.disconnect(monotonic()))
-            emit("end", connected=client.is_connected, packets=dict(counts))
+        async def unsubscribe(channel):
+            if client.is_connected:
+                await client.stop_notify(channel)
+
+        async with AsyncExitStack() as subscriptions:
+            try:
+                for channel in channels:
+                    await client.start_notify(channel, receive)
+                    subscriptions.push_async_callback(unsubscribe, channel)
+                emit("begin", channels=[c.uuid for c in channels])
+                deadline = monotonic() + args.seconds
+                while client.is_connected and monotonic() < deadline:
+                    report(coach.tick(monotonic()))
+                    await asyncio.sleep(min(0.2, max(0, deadline - monotonic())))
+            finally:
+                listening = False
+                report(coach.disconnect(monotonic()))
+                emit("end", connected=client.is_connected, packets=dict(counts))
 
 
 def parser():
@@ -97,12 +113,13 @@ def parser():
         ("inspect", "list a selected brush's services and characteristics"),
         ("count", "read the stored brushing count"),
         ("peek", "save the first classic brushing file from a file-service handle"),
+        ("peek-legacy", "save the first record and its zone samples from a legacy handle"),
         ("observe", "record notifications while you use the physical button"),
         ("imu", "collect a bounded sample of live motion data from a hum handle"),
     ]:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("identifier", help="identifier from scan on this computer")
-        if name == "peek":
+        if name in {"peek", "peek-legacy"}:
             command.add_argument("--out", type=Path, required=True, help="new file for the brush data")
         if name == "observe":
             command.add_argument("--seconds", type=seconds, default=150)
@@ -163,6 +180,14 @@ async def run(args):
             with args.out.open("xb") as output:
                 output.write(file_bytes)
             print(json.dumps(dict(saved_bytes=len(file_bytes), output=str(args.out))))
+        elif args.command == "peek-legacy":
+            if args.out.exists():
+                raise ValueError("Choose a new output path.")
+            record = (await peek_legacy(client)).to_dict()
+            with args.out.open("x", encoding="utf-8") as output:
+                json.dump(record, output, indent=2)
+            print(json.dumps(dict(output=str(args.out), samples=record["sample_count"],
+                                  active_seconds=record["motor_on_ms"] / 1000)))
         elif args.command == "imu":
             await imu(client, args)
         else:
@@ -174,7 +199,7 @@ def main():
     try:
         asyncio.run(run(args))
     except (BleakError, OSError, TimeoutError, ValueError) as exc:
-        print(f"hum-local: {exc}", file=sys.stderr)
+        print(f"hum-local: {exc or type(exc).__name__}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130

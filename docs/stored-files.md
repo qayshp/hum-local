@@ -47,11 +47,29 @@ The source artifact is the arm64 split and base DEX of Android package `com.colg
 | Feature interpretation | `extractFeaturesFromBlock` at `0x46c6d8` and `0x46d988`, and `decodeAngle` at `0x46ca90`. Cleared first-mask bits map to the pause status removed by `BrushingBuilder::build` at `0x2400a0` and its partition helper at `0x241338`. |
 | Result construction | `StoredBrushingProcessorImpl::processBrushing` at `0x22f880`, `BrushingBuilder::buildFromStoredBrushing` at `0x23fef8`, and `yt0/t$b$a` consume timestamps in seconds and output duration in milliseconds. |
 
-SHA-256 values for replication:
+The following SHA-256 values identify the inspected binaries.
 
 ```text
 libkml_jni.so    869e4da994adf90996a766dd61c98581228d002fafe0004e526e162d2b1f4da2
 classes3.dex     64bf61d095198e41cb69482d33746d3d9ba7421ccc63d3e156e7979ff27c7f6a
 ```
 
-Tests build synthetic files covering block boundaries, activity masks, timing-only summaries, angle bounds, an early-return status, corruption and truncation. No brush capture was available during this analysis. For a physical check, save one original file from a known handle, compare the timestamp and active time with the manufacturer's app, and explicitly record firmware and file family before attributing the format to that handle.
+## Cross-check against the original Android library
+
+Three fixed synthetic inputs were also executed by the original ARM64 library in an isolated CPU emulator. The emulator loaded the ELF segments, applied normal dynamic relocations and supplied memory allocation and copy operations. Each fixture went through the native dispatcher and the selected family parser. For Classic and Glimmer, the native pause-removal partition was run on the resulting feature array to count retained samples. For Adopt, the duration came directly out of the native result structure.
+
+| Synthetic case | Native result compared with the Python decoder |
+| --- | --- |
+| Classic v2, nine samples across two blocks | All three angles and five feature channels matched in every sample. The native pause filter kept indices 0, 7 and 8. Three periods at 500 ms give 1,500 ms active over a 4,500 ms span. |
+| Glimmer v1, same samples with an additional flag mask | Same active indices, timing and numeric feature values. The second-mask values also matched sample by sample. |
+| Adopt v1, 240 periods with 20 excluded | The native result contained 110,000 ms. Both decoders returned the supplied timestamp 1,700,000,000 on all three fixtures. |
+
+The app converts native seconds through `yt0/t$b$a` → `zt0/e.b` → `gc1/f.D`, then uses the system's default timezone in `n8/a.j` to obtain local date/time. The same instant representation is used by `gc1/a$b` for Java's Unix-epoch `System.currentTimeMillis()`, with milliseconds divided by 1,000. For the test value, UTC rendering is 2023-11-14 22:13:20. A real brush with an inaccurate clock can still report an inaccurate timestamp.
+
+To rerun this cross-check, install `unicorn==2.1.4` and `pyelftools==0.33` in a separate Python environment, then supply the privately obtained ARM64 library from the Android 2.27.0 split. [Unicorn CPU emulator](https://www.unicorn-engine.org/)
+
+```sh
+python tools/verify_native_stored.py /path/to/libkml_jni.so
+```
+
+The ordinary unit tests also exercise angle bounds, a nonzero status, malformed input, corruption and truncation. No brush capture was available during this analysis. To check a physical handle, save one original file, compare the timestamp and active time with the manufacturer's app, and record firmware and file family before attributing a format to that handle.
