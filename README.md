@@ -6,6 +6,8 @@ Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop
 
 ## Try the local coach
 
+The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts. It includes an offline demo and keeps completed observations on the phone. [Run the iPhone prototype](docs/iphone-coach.md)
+
 On Windows, a portable build includes the Python runtime and Bluetooth dependencies. Open `Coach.cmd` from the extracted folder. [Windows quick start and bundle builder](docs/windows-quickstart.md)
 
 Install Python 3.11 or newer and run these from the checkout. A Python virtual environment keeps the Bluetooth dependency local to the project.

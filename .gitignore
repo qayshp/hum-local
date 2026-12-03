@@ -20,3 +20,5 @@ captures/
 node_modules/
 *.realm
 *.realm.*
+DerivedData/
+xcuserdata/
