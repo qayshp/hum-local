@@ -1,13 +1,59 @@
+from contextlib import redirect_stdout
+import csv
+from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 import zlib
 
-from hum_local.timeline import timeline
+from hum_local.timeline import FIELDS, main, timeline
 
 
 class FamilyTimeline(unittest.TestCase):
+    def test_roster_csv_keeps_independent_handles_and_skips_unseen_ones(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            roster = root / "roster.json"
+            roster.write_text(json.dumps({"people": [
+                {"id": "researcher", "handles": [{"id": "blue"}, {"id": "green", "color": "green"},
+                                                   {"id": "unseen"}]},
+                {"id": "observer", "handles": []}]}), encoding="utf-8")
+            for alias in ("blue", "green"):
+                folder = root / alias
+                folder.mkdir()
+                raw = json.dumps(dict(pending_count_before=1, pending_count_after=1, motor_on_ms=1500,
+                                      timestamp_utc="2025-01-01T00:00:00+00:00"))
+                for copy in ("one", "repeat"):
+                    (folder / f"{copy}.legacy.json").write_text(raw, encoding="utf-8")
+            def exported(args):
+                output = StringIO()
+                with redirect_stdout(output):
+                    main([str(root), *args])
+                return list(csv.reader(StringIO(output.getvalue())))
+            old, mapped = exported([]), exported(["--roster", str(roster)])
+            self.assertEqual(old[0], list(FIELDS))
+            self.assertEqual([row[:-1] for row in mapped], old)
+            self.assertEqual([(row[0], row[-1]) for row in mapped],
+                             [("profile", "person"), ("blue", "researcher"), ("green", "researcher")])
+
+    def test_roster_rejects_duplicates_and_missing_captured_handle(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            roster = root / "roster.json"
+            (root / "blue").mkdir()
+            (root / "blue" / "session.jsonl").write_text("", encoding="utf-8")
+            for people, problem in [
+                ([{"id": "a", "handles": []}, {"id": "a", "handles": []}], "Duplicate roster person"),
+                ([{"id": p, "handles": [{"id": "blue"}]} for p in ("a", "b")], "Duplicate roster handle"),
+                ([{"id": "a", "handles": []}], "Add this handle id"),
+                ([{"id": "a", "handles": ["blue"]}], "nonempty string id"),
+            ]:
+                with self.subTest(problem=problem):
+                    roster.write_text(json.dumps({"people": people}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, problem):
+                        timeline(root, roster)
+
     def test_duplicate_peek_and_independent_profiles(self):
         body = bytes.fromhex("04010b000000 01000000 00 0a00 f401 0200")
         record = body + zlib.crc32(body).to_bytes(4, "little")

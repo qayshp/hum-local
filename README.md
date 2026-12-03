@@ -62,6 +62,17 @@ python -m hum_local.timeline captures > family-history.csv
 
 The CSV keeps the start time, active seconds, alias, original filename and source of each observation. Within each alias, identical device files or observation logs count once. Repeated legacy peeks also count once when the queue grows and the saved session content matches. A live observation and a separately saved device file can describe the same brushing. They appear as separate source rows for comparison.
 
+If a person has used multiple handles, give each physical handle its own capture folder and map both to the same person in a private roster. For example, a `private/family-roster.json` file could contain the following entries.
+
+```json
+{"people": [
+  {"id": "person-a", "handles": [{"id": "blue"}, {"id": "blue-replacement"}]},
+  {"id": "person-b", "handles": [{"id": "green"}]}
+]}
+```
+
+Run `python -m hum_local.timeline captures --roster private/family-roster.json > family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
+
 ## Recover surface times
 
 For a `.legacy.json` record, or a single app session containing Colgate's 16-zone `processed_data`, the following command produces one CSV row per surface. A bare processed object and a session with `processed_data` as either JSON text or an object are supported.
