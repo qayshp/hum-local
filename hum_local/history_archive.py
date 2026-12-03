@@ -1,4 +1,4 @@
-"""Preserve Classic file-service records and inspect a disposable erase trial."""
+"""Preserve Classic recordings, attach offline model scores, and inspect a disposable erase trial."""
 
 import argparse
 import asyncio
@@ -16,10 +16,13 @@ from . import transport
 from .history import file_count, file_session, selected_classic_file
 from .history_probe import save_frame
 from .stored_file import StoredFileError, decode_stored_file
+from .surfaces import default_checkup
 
 
 APPLICATION_ID = int.from_bytes(b"HUML", "big")
 RECEIPT_FIELDS = "id, saved_utc, sha256, length(frame) AS bytes, pending_before, pending_after, state"
+ARCHIVE_SCORE_SOURCE = "Colgate Connect 2.27.0 HE1 offline replay"
+MAX_SCORE_REPORT_BYTES = 1024 * 1024
 
 
 def check_schema(connection):
@@ -213,19 +216,49 @@ def checked_frame(row):
     return frame
 
 
-def archived_frames(path: Path):
-    """Yield alias, receipt ID, verified digest, and original file bytes."""
+def _archive_alias(connection):
+    handles = connection.execute("SELECT id FROM handle LIMIT 2").fetchall()
+    if len(handles) != 1 or not isinstance(handles[0][0], str) or not handles[0][0].strip():
+        raise ValueError("Expected exactly one handle identity in the archive.")
+    return transport.handle_alias(handles[0][0])
+
+
+def _archive_rows(path, *, scores=False):
     try:
         with open_archive(path) as connection:
-            handles = connection.execute("SELECT id FROM handle LIMIT 2").fetchall()
-            if len(handles) != 1 or not isinstance(handles[0][0], str) or not handles[0][0].strip():
-                raise ValueError("Expected exactly one handle identity in the archive.")
-            alias = transport.handle_alias(handles[0][0])
-            for row in connection.execute("SELECT id, sha256, frame FROM recording ORDER BY id"):
+            alias = _archive_alias(connection)
+            has_scores = scores and connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'model_score'"
+            ).fetchone()
+            query = "SELECT id, sha256, frame, NULL AS report FROM recording ORDER BY id"
+            if has_scores:
+                query = (
+                    "SELECT recording.id, recording.sha256, recording.frame, model_score.report "
+                    "FROM recording LEFT JOIN model_score USING (sha256) ORDER BY recording.id"
+                )
+            for row in connection.execute(query):
                 frame = checked_frame(row)
-                yield alias, row["id"], bytes.fromhex(row["sha256"]), frame
+                report = None
+                if row["report"] is not None:
+                    try:
+                        report = json.loads(row["report"])
+                        _checked_score(report, frame, row["sha256"])
+                    except (TypeError, ValueError) as error:
+                        raise ValueError(f"Archive receipt {row['id']} has an invalid model score. {error}") from error
+                yield alias, row["id"], bytes.fromhex(row["sha256"]), frame, report
     except (sqlite3.Error, ValueError) as error:
         raise ValueError(f"{path}: {error}") from error
+
+
+def archived_frames(path: Path):
+    """Yield alias, receipt ID, verified digest, and original file bytes."""
+    for alias, number, digest, frame, _ in _archive_rows(path):
+        yield alias, number, digest, frame
+
+
+def archived_scored_frames(path: Path):
+    """Yield each original recording with its verified model report when available."""
+    yield from _archive_rows(path, scores=True)
 
 
 def _receipt_frame(connection, number):
@@ -235,11 +268,72 @@ def _receipt_frame(connection, number):
     return checked_frame(row)
 
 
+def read_recorded_frame(path: Path, number: int) -> bytes:
+    """Read one original receipt after checking its stored SHA-256."""
+    with open_archive(path) as connection:
+        return _receipt_frame(connection, number)
+
+
+def _checked_score(report, frame, digest):
+    if not isinstance(report, dict) or report.get("brush_model") != "HE1":
+        raise ValueError("Expected an offline HE1 replay report.")
+    if report.get("frame_sha256") != digest:
+        raise ValueError("The replay SHA-256 differs from the selected archive receipt.")
+    decoded = decode_stored_file(frame)
+    if decoded.family != "Classic" or decoded.header_status or not decoded.samples:
+        raise ValueError("Scoring requires a successful Classic v2 recording with motion samples.")
+    for field, expected in (("timestamp_seconds", decoded.timestamp_seconds), ("motor_on_ms", decoded.active_time_ms)):
+        if type(report.get(field)) is not int or report[field] != expected:
+            raise ValueError(f"The replay {field} differs from the original recording.")
+    duration = report.get("duration_ms")
+    if type(duration) is not int or duration < 0:
+        raise ValueError("The replay duration_ms must be a nonnegative integer.")
+    coverage = report.get("coverage_percent")
+    if type(coverage) is not int or not 0 <= coverage <= 100:
+        raise ValueError("The replay coverage_percent must be an integer from 0 to 100.")
+    if not isinstance(report.get("processed_data"), dict):
+        raise ValueError("The replay must contain a processed_data object for all 16 surfaces.")
+    if coverage != default_checkup({"processed_data": report["processed_data"]})["coverage_percent"]:
+        raise ValueError("The replay coverage_percent disagrees with the saved surface passes.")
+    return coverage
+
+
+def save_model_score(path: Path, number: int, report: dict) -> dict:
+    """Attach a verified replay report to exact frame bytes in an existing archive."""
+    uri = path.resolve().as_uri() + "?mode=rw"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA synchronous = FULL")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            check_schema(connection)
+            _archive_alias(connection)
+            frame = _receipt_frame(connection, number)
+            digest = sha256(frame).hexdigest()
+            coverage = _checked_score(report, frame, digest)
+            try:
+                document = json.dumps(report, allow_nan=False, sort_keys=True, separators=(",", ":"))
+            except (TypeError, ValueError) as error:
+                raise ValueError("The model score is not a valid JSON report.") from error
+            if len(document) > MAX_SCORE_REPORT_BYTES:
+                raise ValueError("The model score exceeds the 1 MiB report limit.")
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS model_score (sha256 TEXT PRIMARY KEY NOT NULL, report TEXT NOT NULL)"
+            )
+            prior = connection.execute("SELECT report FROM model_score WHERE sha256 = ?", (digest,)).fetchone()
+            if prior is None:
+                connection.execute("INSERT INTO model_score VALUES (?, ?)", (digest, document))
+                state = "saved"
+            elif prior[0] == document:
+                state = "already_saved"
+            else:
+                raise ValueError("This recording already has a different model score. The saved report was retained.")
+    return {"receipt_id": number, "coverage_percent": coverage, "state": state}
+
+
 def export_record(path: Path, number: int, output: Path) -> dict:
     """Recover the exact bytes of one receipt after checking its stored SHA-256."""
-    with open_archive(path) as connection:
-        frame = _receipt_frame(connection, number)
-    return save_frame(output, frame, retryable=True)
+    return save_frame(output, read_recorded_frame(path, number), retryable=True)
 
 
 def read_archive(path: Path, output=None):
@@ -261,6 +355,14 @@ def read_archive(path: Path, output=None):
     return rows
 
 
+def _load_score_report(path: Path) -> dict:
+    with path.open("rb") as source:
+        content = source.read(MAX_SCORE_REPORT_BYTES + 1)
+    if len(content) > MAX_SCORE_REPORT_BYTES:
+        raise ValueError("The model score exceeds the 1 MiB report limit.")
+    return json.loads(content)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
@@ -280,6 +382,10 @@ def main(argv=None):
     single.add_argument("archive", type=Path)
     single.add_argument("number", type=int, help="receipt ID shown by inspect")
     single.add_argument("output", type=Path, help="new destination file")
+    score = sub.add_parser("attach-score", help="save an offline 2.27.0 replay report for a known Hum Electric HE1")
+    score.add_argument("archive", type=Path)
+    score.add_argument("number", type=int, help="receipt ID whose bytes were scored")
+    score.add_argument("report", type=Path, help="JSON report from the offline Android scorer")
     args = parser.parse_args(argv)
     try:
         if args.operation == "capture":
@@ -288,6 +394,8 @@ def main(argv=None):
             result = asyncio.run(capture_queue(args.archive, args.identifier, limit=args.limit))
         elif args.operation == "export":
             result = export_record(args.archive, args.number, args.output)
+        elif args.operation == "attach-score":
+            result = save_model_score(args.archive, args.number, _load_score_report(args.report))
         else:
             result = read_archive(args.archive, args.export_to)
     except (BleakError, OSError, ValueError, sqlite3.Error) as error:

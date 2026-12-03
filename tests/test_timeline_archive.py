@@ -1,6 +1,7 @@
 from contextlib import closing, redirect_stdout
 import csv
 from datetime import datetime, timezone
+from hashlib import sha256
 from io import StringIO
 import json
 from pathlib import Path
@@ -10,9 +11,11 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zlib import crc32
 
-from hum_local.history_archive import open_for_capture, record_frame
-from hum_local.timeline import FIELDS, UNRECOGNIZED_STORED, main, timeline
+from hum_local.history_archive import ARCHIVE_SCORE_SOURCE, open_for_capture, record_frame, save_model_score
+from hum_local.stored_file import decode_stored_file
+from hum_local.timeline import ARCHIVE_SCORE_FIELDS, FIELDS, UNRECOGNIZED_STORED, main, report_columns, timeline
 from hum_local.transport import handle_alias
+from test_stored_activity import masked_record
 
 
 STAMP = 1800000000
@@ -35,6 +38,18 @@ def write_archive(path, identifier, *frames):
     with open_for_capture(path, identifier) as database:
         for frame in frames:
             record_frame(database, frame, count=1)
+
+
+def scored_fixture():
+    frame = masked_record(1, 32, [0xff] * 4)
+    decoded = decode_stored_file(frame)
+    fixture = Path(__file__).parent / "fixtures" / "native-processed-v1.json"
+    return frame, {
+        "brush_model": "HE1", "frame_sha256": sha256(frame).hexdigest(),
+        "timestamp_seconds": decoded.timestamp_seconds, "motor_on_ms": decoded.active_time_ms,
+        "duration_ms": 15500, "coverage_percent": 8,
+        "processed_data": json.loads(fixture.read_text(encoding="utf-8")),
+    }
 
 
 class TimelineArchive(TestCase):
@@ -119,6 +134,50 @@ class TimelineArchive(TestCase):
             timeline(None, archives=(self.archive,))
 
         self.assertEqual(self.archive.read_bytes(), before)
+
+    def test_model_score_replaces_loose_duplicate_only_for_the_same_handle(self):
+        frame, score = scored_fixture()
+        write_archive(self.archive, self.identifier, frame, frame)
+        save_model_score(self.archive, 2, score)
+        other = self.root / "Other brush.sqlite3"
+        other_identifier = "other-fictional-hum"
+        write_archive(other, other_identifier, frame)
+        captures = self.root / "captures"
+        folder = captures / self.alias
+        folder.mkdir(parents=True)
+        (folder / "loose.brush").write_bytes(frame)
+        options = dict(archives=(self.archive, other))
+        originals = {path: path.read_bytes() for path in options["archives"]}
+
+        plain = [dict(zip(FIELDS, row, strict=True)) for row in timeline(captures, **options)]
+        self.assertEqual(next(row["file"] for row in plain if row["profile"] == self.alias), "loose.brush")
+        columns = report_columns(include_archive_scores=True, include_activity=True, include_surfaces=True)
+        rows = timeline(captures, **options, include_archive_scores=True, include_activity=True,
+                        include_surfaces=True)
+        records = {row[0]: dict(zip(columns, row, strict=True)) for row in rows}
+        self.assertEqual(set(records), {self.alias, handle_alias(other_identifier)})
+        recorded = records[self.alias]
+        self.assertEqual(recorded["file"], f"{self.archive} (receipt 1)")
+        self.assertEqual((recorded["source"], recorded["active_seconds"], recorded["stored_span_seconds"]),
+                         ("stored Classic", 16, 16))
+        self.assertEqual(tuple(recorded[field] for field in ARCHIVE_SCORE_FIELDS),
+                         (8, ARCHIVE_SCORE_SOURCE, 15500))
+        self.assertEqual(next(row.effective_ms for row in recorded["surface_times"] if row.zone == "LoMolLeOcc"),
+                         2500)
+        other_row = records[handle_alias(other_identifier)]
+        self.assertTrue(all(other_row[field] is None for field in (*ARCHIVE_SCORE_FIELDS, "surface_times")))
+
+        output = StringIO()
+        with redirect_stdout(output):
+            main([str(captures), "--archive", str(self.archive), "--archive", str(other)])
+        report = csv.DictReader(StringIO(output.getvalue()))
+        self.assertEqual(tuple(report.fieldnames), report_columns(include_archive_scores=True))
+        records = {row["profile"]: row for row in report}
+        self.assertEqual(tuple(records[self.alias][field] for field in ARCHIVE_SCORE_FIELDS),
+                         ("8", ARCHIVE_SCORE_SOURCE, "15500"))
+        self.assertEqual(tuple(records[handle_alias(other_identifier)][field] for field in ARCHIVE_SCORE_FIELDS),
+                         ("", "", ""))
+        self.assertEqual({path: path.read_bytes() for path in originals}, originals)
 
     def test_matching_digest_still_requires_a_valid_stored_frame_crc(self):
         good = classic()

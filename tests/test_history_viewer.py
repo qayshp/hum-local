@@ -660,6 +660,41 @@ class HistoryWindowIntegration(TestCase):
             self.assertIn("Coverage unavailable", detail)
             self.assertFalse(self.window.surface_button.winfo_manager())
 
+    def test_open_archive_shows_verified_model_coverage_and_surface_times(self):
+        from hum_local.history_archive import ARCHIVE_SCORE_SOURCE, save_model_score
+        from test_timeline_archive import scored_fixture, write_archive
+
+        with TemporaryDirectory() as directory:
+            archive = Path(directory) / "fictional.sqlite3"
+            frame, score = scored_fixture()
+            write_archive(archive, "fictional scored brush", frame)
+            save_model_score(archive, 1, score)
+            before = archive.read_bytes()
+            self.window = HistoryWindow(self.root)
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(archive)),
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                self.window.open_archive()
+            (visible,) = self.visible_rows()
+            self.assertEqual(visible[2:], ("16s", "stored Classic", "8%"))
+            (selection,) = self.window.table.get_children()
+            self.window.table.selection_set(selection)
+            self.window.show_detail()
+            detail = self.window.detail.get()
+            self.assertIn("Motor time · 16 s", detail)
+            self.assertIn(f"8% · Estimated coverage from {ARCHIVE_SCORE_SOURCE}", detail)
+            self.assertIn("Model-processed duration · 15.5 s", detail)
+            self.assertEqual(self.window.surface_button.winfo_manager(), "pack")
+            table = self.window.show_surfaces()
+            self.addCleanup(table.winfo_toplevel().destroy)
+            self.assertEqual(table.heading("time", "text"), "Model-assigned time")
+            timings = {row[0]: row[1:] for item in table.get_children() if (row := table.item(item, "values"))}
+            self.assertEqual(len(timings), 16)
+            self.assertEqual(timings["Lower left molars, chewing"], ("2.5 s", "5 s", "1"))
+            self.assertEqual(timings["Upper front teeth, inner"], ("3.5 s", "5 s", "1"))
+            self.assertEqual(archive.read_bytes(), before)
+
     def test_opens_extensionless_android_orphan_database_and_retains_unassigned_sessions(self):
         from hum_local.timeline import ROOM_ORPHAN_SOURCE
         from test_android_room import FIXTURE, ORPHAN_INSERT, ORPHAN_TABLE

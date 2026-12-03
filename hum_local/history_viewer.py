@@ -12,6 +12,7 @@ import struct
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
+from .history_archive import ARCHIVE_SCORE_SOURCE
 from .timeline import (COACH_OBSERVED, COACH_RECORDING, FIELDS, ROOM_ORPHAN_SOURCE, STORED_ACTIVITY_FIELDS,
                        UNRECOGNIZED_STORED, report_columns, roster_handles, timeline)
 from .watch_history import WATCH_SOURCE
@@ -143,6 +144,9 @@ def _coverage(record):
         return f"{displayed}%", f"{displayed}% · Displayed check-up coverage"
     if record.get("source") == "Colgate check-up" and record.get("checkup_image"):
         return "See screenshot", "See the original check-up screenshots for coverage. No percentage was entered."
+    model_percent = record.get("archive_default_checkup_percent")
+    if record.get("archive_score_source") == ARCHIVE_SCORE_SOURCE and model_percent not in (None, ""):
+        return f"{model_percent}%", f"{model_percent}% · Estimated coverage from {ARCHIVE_SCORE_SOURCE}"
     percent = record.get("default_checkup_percent")
     if percent not in (None, ""):
         return f"{percent}%", f"{percent}% · Recomputed with the default Android scoring rule"
@@ -182,13 +186,15 @@ def _stored_activity(record):
 
 
 def _timeline_records(path, kind, roster, on_coach_warning=None):
-    include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT}
+    include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT, HUM_ARCHIVE}
     include_activity = kind in {"capture folder", HUM_ARCHIVE, IPHONE_COACH}
+    include_archive_scores = kind == HUM_ARCHIVE
     columns = report_columns(roster=roster is not None, android_room=kind == ANDROID_ROOM,
                              ios_realm=kind == IPHONE_EXPORT, apple_health=kind == HEALTH_EXPORT,
                              checkups=kind == CHECKUP_ARCHIVE, watch_coredata=kind == WATCH_CORE,
                              iphone_coach=kind == IPHONE_COACH,
-                             include_surfaces=include_surfaces, include_activity=include_activity)
+                             include_surfaces=include_surfaces, include_activity=include_activity,
+                             include_archive_scores=include_archive_scores)
     rows = timeline(path if kind == "capture folder" else None, roster,
                     archives=(path,) if kind == HUM_ARCHIVE else (),
                     android_room=(path,) if kind == ANDROID_ROOM else (),
@@ -198,6 +204,7 @@ def _timeline_records(path, kind, roster, on_coach_warning=None):
                     watch_coredata=(path,) if kind == WATCH_CORE else (),
                     iphone_coach=path if kind == IPHONE_COACH else None,
                     include_surfaces=include_surfaces, include_activity=include_activity,
+                    include_archive_scores=include_archive_scores,
                     on_coach_warning=on_coach_warning)
     return [dict(zip(columns, row, strict=True)) for row in rows]
 
@@ -365,6 +372,13 @@ class HistoryWindow:
         date_detail = f"{date_label} · {raw_date}" if raw_date else date_label
         source = record.get("source") or "Unknown source"
         notes = [source, date_detail, _duration(record)[1], _coverage(record)[1], *_stored_activity(record)]
+        if record.get("archive_score_source") == ARCHIVE_SCORE_SOURCE:
+            try:
+                seconds = float(record.get("archive_model_duration_ms", "")) / 1000
+            except (TypeError, ValueError, OverflowError):
+                seconds = None
+            if seconds is not None and isfinite(seconds) and seconds >= 0:
+                notes.append(f"Model-processed duration · {seconds:g} s")
         image_count = str(record.get("checkup_image_count") or 1)
         multiple = image_count.isdecimal() and image_count not in {"0", "1"}
         if record.get("checkup_image"):
@@ -452,7 +466,9 @@ class HistoryWindow:
         table.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         table.pack(side="left", expand=True, fill="both")
-        headings = (("Surface", 230), ("Recorded time", 120), ("Saved goal", 115), ("Passes", 75))
+        model_times = record.get("archive_score_source") == ARCHIVE_SCORE_SOURCE
+        time_heading = ("Model-assigned time", 132) if model_times else ("Recorded time", 120)
+        headings = (("Surface", 230), time_heading, ("Saved goal", 115), ("Passes", 75))
         for column, (label, width) in zip(columns, headings):
             table.heading(column, text=label)
             table.column(column, anchor="w" if column == "surface" else "e", width=width, stretch=column == "surface")

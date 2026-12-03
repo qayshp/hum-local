@@ -27,11 +27,34 @@ python -m hum_local.surfaces private/saved-coverage.json --passes
 
 The result gives the Unix start time, the native processed duration, the whole-mouth coverage for the default five-second per-zone goal, the time the motor was active in the original recording and the source SHA-256. `processed_data` contains the native pass and quality fields. Hum Local independently recomputes the whole-mouth percentage from the serialized passes before emitting the result. Keep the input and output local if they describe an actual brushing.
 
+## Add coverage to a family archive
+
+For a SQLite archive created from a known Hum Electric HE1, install the Hum Local Python package into the environment that runs the scorer. Pass the archive with `--archive`, or add `--receipt 1` to score just receipt 1. This uses the same offline emulator setup as a single-file replay.
+
+```sh
+python -m pip install .
+python tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
+  --lab-apk private/hum-score-lab.apk --serial emulator-5554 --archive private/electric.sqlite3
+```
+
+The scorer processes distinct recordings and saves each successful result immediately. It skips existing scores and reports recordings with unsupported formats. Rerun the command after an interruption to resume. The score is attached inside the archive by the SHA-256 of the original CRC-bearing recording. The archive keeps the original bytes and capture receipts. A Classic file carries no brush model identifier, so use the HE1 model for archives from a confirmed HE1.
+
+If the emulator runs on a different computer, export the original receipt, run the single-file scorer there, and attach its JSON report back to the original archive. The attachment checks the frame SHA-256 and CRC, timestamp, motor time and the coverage recomputed from all 16 surfaces.
+
+```sh
+python -m hum_local.history_archive export private/electric.sqlite3 1 private/recording.brush
+python -m hum_local.history_archive attach-score private/electric.sqlite3 1 private/saved-coverage.json
+```
+
+In the Windows history viewer, choose **Open archive** and select the scored SQLite file. Select a session to see the default coverage, model source and processed duration. Choose **View surface times** for the per-zone measurements. To combine the coverage with other family history, use `python -m hum_local.timeline --archive private/electric.sqlite3`. The CSV includes the default model percentage, source and model duration in milliseconds alongside the original motor-on time in seconds. The percentage uses the archive model's default five-second goal. [Windows history viewer](windows-quickstart.md#view-brushing-history)
+
 ## Verified results
 
 The pinned 320-byte fixture produced **15%** whole-mouth coverage, a **15.5-second** native session duration and **16 seconds** of observed motor activity. It assigned four passes to three zones. The upper-right inside molar zone received 4.0 seconds, the upper-left inside molar zone received 3.0 seconds and the upper-front inside zone received 7.0 seconds over two passes. An invented 240-sample recording with a two-minute span returned **40%**, a **103.5-second** native duration and **104 seconds** of observed motor activity.
 
 The short recording produced the same pass JSON and check-up using either normal installed-package resources or the archived APK alone. For the second test, Colgate Connect was removed from the disposable guest. The network was disabled throughout. The repository tool uses the archive-only route.
+
+In the archive workflow, the offline model scored two distinct invented receipts at 15% each. A repeated copy of the first recording shared its score, and a second brush archive with the same bytes stayed unscored. Rerunning the scorer reused both saved scores. The combined timeline kept the separate 16-second motor-on time and 15.5-second model duration for each scored row. The original CRC-bearing bytes still matched their receipts.
 
 The Android lab app loads the pinned base APK's resources through `ResourcesProvider` and its Java classes through `DexClassLoader`. It loads the exact ARM64 JNI library from the matching split and calls the app's local HE1 providers and stored-brushing processor. It has no network permission, uses its own app identity and removes its per-run files from the emulator. The source repository contains the lab code. The original binaries and model resources come from the local archive and stay on the computer and in the temporary emulator workspace during the test. [Android resource loader](https://developer.android.com/reference/android/content/res/loader/ResourcesProvider) · [Android class loader](https://developer.android.com/reference/dalvik/system/DexClassLoader) · [Read-only file requirements](https://developer.android.com/about/versions/14/behavior-changes-14#safer-dynamic-code-loading)
 

@@ -116,6 +116,8 @@ The CSV keeps the start time, active seconds, alias, original filename and sourc
 
 Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include recordings directly from a saved archive. Repeat `--archive` for other handles. The reader checks each receipt's SHA-256 digest and decodes the stored timestamp and active duration. An unsupported file with valid framing and CRC appears with the reason its measurements are unavailable. The output identifies the source file and, for a database row, its receipt number. It uses the same handle alias as the coach's brush chooser on the computer that made the capture. Repeated copies of the same bytes under that alias count once, including copies present in the captures folder.
 
+For a Hum Electric HE1 archive, run the offline Android scorer on the saved recordings to add default coverage to those same rows. **Open archive** in the Windows viewer can then show the percentage and per-surface times. The original brush timestamp and motor-on time stay available beside the model's processed duration. [Score a saved brush archive](docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
+
 If a person has used multiple handles, give each physical handle its own capture folder and map both to the same person in a private roster. For example, a `private/family-roster.json` file could contain the following entries.
 
 ```json

@@ -6,6 +6,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import sys
 from time import monotonic, sleep
@@ -45,10 +46,14 @@ def load_frame(path):
     else:
         with path.open("rb") as source:
             frame = source.read(MAX_FRAME + 1)
+    return frame, classic_record(frame)
+
+
+def classic_record(frame):
     decoded = decode_stored_file(frame)
     if decoded.family != "Classic" or not decoded.samples:
-        raise ValueError("Select an original Classic v2 file with recorded motor samples and its CRC.")
-    return frame, decoded
+        raise ValueError("Select an original Classic v2 file with 500 ms motor samples and its CRC.")
+    return decoded
 
 
 class AndroidReplay:
@@ -150,26 +155,74 @@ def write_report(result, output):
         print(answer)
 
 
+def score_frame(args, model, frame, decoded):
+    result = AndroidReplay(args.adb, args.adb_port, args.serial).replay(args.lab_apk, (*model, frame))
+    if (result["frame_sha256"] != sha256(frame).hexdigest()
+            or result["timestamp_seconds"] != decoded.timestamp_seconds or result["brush_model"] != "HE1"):
+        raise ValueError("The result did not match the verified input recording.")
+    if result["coverage_percent"] != default_checkup(result)["coverage_percent"]:
+        raise ValueError("The Android and Hum Local default coverage computations disagree.")
+    result["motor_on_ms"] = decoded.active_time_ms
+    return result
+
+
+def score_archive(args):
+    from hum_local.history_archive import archived_scored_frames, read_recorded_frame, save_model_score
+
+    seen = set()
+    results = []
+    pending = []
+    # End the archive's read transaction before committing any scores.
+    for _, receipt, digest, frame, report in archived_scored_frames(args.archive):
+        if (args.receipt is not None and receipt != args.receipt) or digest in seen:
+            continue
+        seen.add(digest)
+        if report is not None:
+            results.append({"receipt_id": receipt, "state": "already_saved",
+                            "coverage_percent": report["coverage_percent"]})
+            continue
+        try:
+            classic_record(frame)
+        except ValueError as error:
+            if args.receipt is not None:
+                raise ValueError(f"Receipt {receipt}: {error}") from error
+            results.append({"receipt_id": receipt, "state": "unscorable", "reason": str(error)})
+        else:
+            pending.append(receipt)
+    if args.receipt is not None and not seen:
+        raise ValueError(f"No archive receipt with ID {args.receipt}.")
+    if pending:
+        model = archived_code(args.xapk)
+        for receipt in pending:
+            try:
+                frame = read_recorded_frame(args.archive, receipt)
+                report = score_frame(args, model, frame, classic_record(frame))
+                results.append(save_model_score(args.archive, receipt, report))
+            except (OSError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as error:
+                raise ValueError(f"Receipt {receipt}: {error}. Earlier committed scores remain available.") from error
+    return {"receipts": sorted(results, key=lambda result: result["receipt_id"])}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     replay_arguments(parser)
-    parser.add_argument("--record", type=Path, help="Classic v2 file from a Hum Electric HE1 (default is invented)")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--record", type=Path, help="Classic v2 file from a Hum Electric HE1 (default is invented)")
+    inputs.add_argument("--archive", type=Path, help="score distinct recordings in a known HE1 brush's Hum archive")
+    parser.add_argument("--receipt", type=int, help="with --archive, score just this receipt ID")
     args = parser.parse_args()
+    if args.receipt is not None and (args.archive is None or args.receipt < 1):
+        parser.error("--receipt requires --archive and a positive receipt ID")
     try:
         if args.output and args.output.exists():
             raise FileExistsError("Choose a new output file for the replay.")
-        frame, decoded = load_frame(args.record)
-        base, library = archived_code(args.xapk)
-        result = AndroidReplay(args.adb, args.adb_port, args.serial).replay(args.lab_apk,
-                                                                            (base, library, frame))
-        if (result["frame_sha256"] != sha256(frame).hexdigest()
-                or result["timestamp_seconds"] != decoded.timestamp_seconds or result["brush_model"] != "HE1"):
-            raise ValueError("The result did not match the verified input recording.")
-        if result["coverage_percent"] != default_checkup(result)["coverage_percent"]:
-            raise ValueError("The Android and Hum Local default coverage computations disagree.")
-        result["motor_on_ms"] = decoded.active_time_ms
+        if args.archive is not None:
+            result = score_archive(args)
+        else:
+            frame, decoded = load_frame(args.record)
+            result = score_frame(args, archived_code(args.xapk), frame, decoded)
         write_report(result, args.output)
-    except (OSError, ValueError, KeyError, BadZipFile, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, BadZipFile, sqlite3.Error, subprocess.SubprocessError) as error:
         parser.exit(1, f"Could not replay the stored brushing. {error}\n")
 
 
