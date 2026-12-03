@@ -26,13 +26,16 @@ The CSV keeps the reported start and end dates, the six metrics, and the origina
 
 ## Recover rows from a saved Android database
 
-Use this path if you already have a consistent copy of the Android app database. Keep its original name and put any matching `com.kolibree.sdkws.db-wal` or `com.kolibree.sdkws.db-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps its local profile ID, device fields, deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)
+Use this path if you already have a consistent copy of an Android app database. Keep its original name and put any matching `-wal` or `-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps the saved profile and device fields, any deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)
 
 ```sh
 python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl
+python -m hum_local.android_room private/kolibree-room-db private/orphan-brushings.jsonl
 ```
 
-Open the JSON Lines file in a text editor. Each line is one row, ordered by local `id`. To examine the surfaces from a particular row, substitute its actual ID for `42` below. A row with null or unrecognized `processed_data` still preserves its recorded time and duration. Surface details can only be decoded for supported payloads. A stored `profile_id` identifies an app profile, and a nullable `serial`, `mac` or `model` describes the handle when the app recorded it. Matching a profile to a family member requires your own records.
+The second database is named `kolibree-room-db`, with no extension. It stores `orphan_brushing` rows with an optional `assigned_profile_id`. A null ID stays unassigned. The export keeps the original fields, including the synchronization and deletion flags, and marks the source table with `room_table`. Where the app saved a supported version-1 payload, Hum Local can recover the times for the reported surfaces directly from `processed_data`. [Android history and source fields](timeline-android-room.md)
+
+Open the JSON Lines file in a text editor. Each line is one row, ordered by the source table's local `id`. To examine the surfaces from a particular row, substitute its ID and use the corresponding database. A row with null or unrecognized `processed_data` still preserves its recorded time and duration. Matching a stored profile to a family member requires your own records.
 
 ```sh
 python -m hum_local.android_room private/com.kolibree.sdkws.db private/session-42.json --row 42

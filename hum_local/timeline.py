@@ -18,13 +18,14 @@ from .apple_health import read_health_export
 from .checkups import read_checkups
 from .history_archive import archived_frames
 from .iphone_coach_history import read_history as read_coach_history
-from .stored_file import UnsupportedStoredFile, decode_stored_file
+from .stored_file import UnsupportedStoredFile, decode_stored_file, summarize_activity
 from .surfaces import default_checkup, surface_times
 from .watch_history import WATCH_SOURCE, read_brushings as read_watch_brushings
 
 
 FIELDS = ("profile", "start_utc", "active_seconds", "source", "status", "file")
 UNRECOGNIZED_STORED = "stored file (unrecognized)"
+ROOM_ORPHAN_SOURCE = "Android Room orphan brushing"
 ROOM_FIELDS = ("source_line", "room_row_id", "room_profile_id", "app_duration_seconds",
                "room_locally_deleted", "room_fake_brushing", "coverage_status",
                "surfaces_with_times", "default_checkup_percent")
@@ -47,6 +48,9 @@ COACH_OBSERVED = "iPhone coach observation"
 COACH_RECORDING = "iPhone coach recording"
 COACH_FIELDS = ("coach_record_id", "coach_person_id", "coach_brush_name", "coach_saved_at",
                 "coach_pending_count", "coach_frame_suffix")
+STORED_ACTIVITY_FIELDS = ("stored_span_seconds", "stored_inactive_seconds", "stored_internal_pause_count",
+                          "stored_internal_pause_seconds", "stored_active_bout_count",
+                          "stored_longest_active_bout_seconds")
 UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
@@ -174,21 +178,32 @@ def _room_rows(path, people, with_person):
     resolved = path.resolve()
     for line_number, record in _room_records(path):
         try:
+            if not isinstance(record, dict):
+                raise ValueError("Expected an Android Room record object.")
+            table = record.get("room_table", "brushing")
+            if table not in ("brushing", "orphan_brushing"):
+                raise ValueError("Expected Android Room brushing or orphan_brushing table.")
+            orphan = table == "orphan_brushing"
             row_id, timestamp, duration = (record[field] for field in ("id", "timestamp", "duration"))
-            profile_id = record.get("profile_id", record.get("profileid"))
-            if any(type(value) is not int for value in (row_id, profile_id, timestamp, duration)):
-                raise ValueError("Expected integer Room row ID, profile ID, timestamp and duration.")
+            profile_id = (record.get("assigned_profile_id") if orphan
+                          else record.get("profile_id", record.get("profileid")))
+            if any(type(value) is not int for value in (row_id, timestamp, duration)):
+                raise ValueError("Expected integer Room row ID, timestamp and duration.")
+            if type(profile_id) is not int and not (orphan and profile_id is None):
+                raise ValueError("Expected an integer Room profile ID, or null for an unassigned orphan brushing.")
             if duration < 0:
                 raise ValueError("Expected a nonnegative duration in seconds.")
             start = datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
-            flags = tuple(record.get(field) for field in ("is_deleted_locally", "is_fake_brushing"))
+            flags = (record.get("is_deleted_locally"), None if orphan else record.get("is_fake_brushing"))
             if any(flag is not None and (type(flag) is not int or flag not in (0, 1)) for flag in flags):
                 raise ValueError("Expected Android Room flags of 0, 1 or null.")
             coverage, times = _coverage(record)
         except (KeyError, TypeError, ValueError, OverflowError, OSError) as error:
-            location = line_number if line_number is not None else f"Room row {record.get('id', 'unknown')}"
+            row_identity = record.get("id", "unknown") if isinstance(record, dict) else "unknown"
+            location = line_number if line_number is not None else f"Room row {row_identity}"
             raise ValueError(f"{path}:{location}: {error}") from error
-        row = (None, start, None, "Android Room", "cached", str(path))
+        source = ROOM_ORPHAN_SOURCE if orphan else "Android Room"
+        row = (None, start, None, source, "cached", str(path))
         if with_person:
             row = (*row, people.get((resolved, profile_id)))
         yield (*row, line_number, row_id, profile_id, duration, *flags, *coverage), times
@@ -360,10 +375,11 @@ def _app_columns(room, health, ios, checkups, watch, coach):
 
 
 def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False, checkups=False,
-                   watch_coredata=False, iphone_coach=False, include_surfaces=False):
+                   watch_coredata=False, iphone_coach=False, include_surfaces=False, include_activity=False):
     """Return the exported column order for the sources present in a report."""
     return (*FIELDS, *(("person",) if roster or iphone_coach else ()),
             *_app_columns(android_room, apple_health, ios_realm, checkups, watch_coredata, iphone_coach),
+            *(STORED_ACTIVITY_FIELDS if include_activity else ()),
             *(("surface_times",) if include_surfaces else ()))
 
 
@@ -385,18 +401,24 @@ def _chronological_date(row, saved_date_indexes):
     return datetime.max.replace(tzinfo=timezone.utc)
 
 
-def _stored_row(profile, frame, file):
+def _stored_row(profile, frame, file, include_activity):
     try:
         record = decode_stored_file(frame)
     except UnsupportedStoredFile as error:
-        return (profile, None, None, UNRECOGNIZED_STORED, str(error), file)
+        return (profile, None, None, UNRECOGNIZED_STORED, str(error), file), None
     start = datetime.fromtimestamp(record.timestamp_seconds, timezone.utc).isoformat()
     active_seconds = record.active_time_ms / 1000 if record.active_time_ms is not None else None
-    return (profile, start, active_seconds, "stored " + record.family,
-            f"device status {record.header_status}", file)
+    row = (profile, start, active_seconds, "stored " + record.family,
+           f"device status {record.header_status}", file)
+    summary = summarize_activity(record) if include_activity else None
+    if summary is None:
+        return row, None
+    return row, (record.sample_span_ms / 1000, summary.inactive_time_ms / 1000,
+                 summary.internal_pause_count, summary.internal_pause_time_ms / 1000,
+                 summary.active_bout_count, summary.longest_active_bout_ms / 1000)
 
 
-def _coach_rows(path, snapshot):
+def _coach_rows(path, snapshot, include_activity):
     names = Counter(name.casefold() for name in snapshot.people.values())
     prefixes = Counter((name.casefold(), key[:8]) for key, name in snapshot.people.items())
     people = {}
@@ -408,23 +430,25 @@ def _coach_rows(path, snapshot):
         start = (UNIX_EPOCH + timedelta(seconds=record.observed_start_unix_s)).isoformat()
         row = (record.brush_id, start, record.motor_seconds, COACH_OBSERVED, "ended", file,
                people.get(record.person_id), record.id, record.person_id, record.brush_name, None, None, None)
-        yield row, None
+        yield row, None, None
     for record in snapshot.recordings:
         try:
-            _, start, active, source, status, _ = _stored_row(record.brush_id, record.frame, file)
+            stored, activity = _stored_row(record.brush_id, record.frame, file, include_activity)
+            _, start, active, source, status, _ = stored
         except ValueError as error:
             start, active, source, status = None, None, UNRECOGNIZED_STORED, str(error)
+            activity = None
         suffix = ".bin" if source == UNRECOGNIZED_STORED else ".brush"
         saved = (UNIX_EPOCH + timedelta(seconds=record.saved_at_unix_s)).isoformat()
         row = (record.brush_id, start, active, COACH_RECORDING, status, file,
                people.get(record.person_id), record.receipt_id, record.person_id, record.brush_name,
                saved, record.pending_count, suffix)
-        yield row, None
+        yield row, None, activity
 
 
 def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=(), checkups=(),
-             watch_coredata=(), iphone_coach=None, include_surfaces=False, on_coach_warning=None):
-    """Build a report. The desktop reader can include decoded SurfaceTime rows as the final column."""
+             watch_coredata=(), iphone_coach=None, include_surfaces=False, include_activity=False, on_coach_warning=None):
+    """Build a report, optionally including stored activity and decoded surface times."""
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
     rows = []
@@ -476,7 +500,7 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
         if on_coach_warning is not None:
             for warning in snapshot.warnings:
                 on_coach_warning(warning)
-        coach_rows = _coach_rows(iphone_coach, snapshot)
+        coach_rows = _coach_rows(iphone_coach, snapshot, include_activity)
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
@@ -508,13 +532,14 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                     except ValueError:
                         pass  # Older captures can still provide a start time and duration.
                 rows.append(((profile, record["timestamp_utc"], record["motor_on_ms"] / 1000,
-                              "stored legacy", "verified queue head", path.name), times))
+                              "stored legacy", "verified queue head", path.name), times, None))
                 continue
             if path.suffix.lower() == ".jsonl":
-                rows.extend((row, None) for row in observed(path, profile))
+                rows.extend((row, None, None) for row in observed(path, profile))
                 continue
             with path.open("rb") as stream:
-                rows.append((_stored_row(profile, stream.read(10251), path.name), None))
+                row, activity = _stored_row(profile, stream.read(10251), path.name, include_activity)
+                rows.append((row, None, activity))
         except (ValueError, OSError, KeyError, TypeError) as exc:
             raise ValueError(f"{path}: {exc}") from exc
     for path in archive_inputs:
@@ -524,36 +549,38 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                 continue
             file = f"{path} (receipt {receipt_id})"
             try:
-                rows.append((_stored_row(profile, frame, file), None))
+                row, activity = _stored_row(profile, frame, file, include_activity)
+                rows.append((row, None, activity))
             except (ValueError, OSError) as exc:
                 raise ValueError(f"{file}: {exc}") from exc
             seen.add(digest)
     with_person = owners is not None or iphone_coach is not None
     health_owners = (owners or {}) if with_person else None
     if with_person:
-        rows = [((*row, (owners or {}).get(row[0])), times) for row, times in rows]
+        rows = [((*row, (owners or {}).get(row[0])), times, activity) for row, times, activity in rows]
     app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs, watch_inputs, iphone_coach)
     if app_fields:
         source_index = len(FIELDS) + int(with_person)
         app_padding = (None,) * len(app_fields)
-        rows = [((*row, *app_padding), times) for row, times in rows]
+        rows = [((*row, *app_padding), times, activity) for row, times, activity in rows]
         incoming = (
-            (ROOM_FIELDS, (row for path in room_inputs for row in _room_rows(path, room_people, with_person))),
-            (("source_line", *HEALTH_FIELDS), ((row, None) for profile, path in health_inputs
+            (ROOM_FIELDS, ((row, times, None) for path in room_inputs
+                           for row, times in _room_rows(path, room_people, with_person))),
+            (("source_line", *HEALTH_FIELDS), ((row, None, None) for profile, path in health_inputs
                                                for row in _health_rows(profile, path, health_owners, people))),
-            (("source_line", *IOS_FIELDS), (row for path in ios_inputs
-                                            for row in _ios_rows(path, ios_people, with_person))),
-            (CHECKUP_FIELDS, ((row, None) for path in checkup_inputs
+            (("source_line", *IOS_FIELDS), ((row, times, None) for path in ios_inputs
+                                            for row, times in _ios_rows(path, ios_people, with_person))),
+            (CHECKUP_FIELDS, ((row, None, None) for path in checkup_inputs
                               for row in _checkup_rows(path, with_person))),
-            (WATCH_FIELDS, ((row, None) for path in watch_inputs
+            (WATCH_FIELDS, ((row, None, None) for path in watch_inputs
                             for row in _watch_rows(path, watch_people, with_person))),
             (COACH_FIELDS, coach_rows),
         )
         for fields, source_rows in incoming:
-            for row, times in source_rows:
+            for row, times, activity in source_rows:
                 app_values = dict(zip(fields, row[source_index:], strict=True))
                 report_row = (*row[:source_index], *(app_values.get(field) for field in app_fields))
-                rows.append((report_row, times if include_surfaces else None))
+                rows.append((report_row, times, activity))
         saved_dates = (*IOS_DATES, "checkup_recorded_at", *WATCH_DATES, "coach_saved_at")
         saved_date_indexes = tuple(source_index + app_fields.index(field) for field in saved_dates if field in app_fields)
         def report_order(pair):
@@ -567,7 +594,15 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
             return profile, start is None, datetime.fromisoformat(start) if start is not None else datetime.min, source
 
         rows.sort(key=capture_order)
-    return [(*row, times) if include_surfaces else row for row, times in rows]
+    report = []
+    blank_activity = (None,) * len(STORED_ACTIVITY_FIELDS)
+    for row, times, activity in rows:
+        if include_activity:
+            row = (*row, *(activity if activity is not None else blank_activity))
+        if include_surfaces:
+            row = (*row, times)
+        report.append(row)
+    return report
 
 
 def _hash(path):
@@ -592,19 +627,23 @@ def main(argv=None):
     parser.add_argument("--watch-coredata", type=Path, action="append", default=[],
                         help="saved Apple Watch Core Data SQLite database (repeat to add more)")
     parser.add_argument("--iphone-coach", type=Path, help="history backup JSON from Hum Coach for iPhone")
+    parser.add_argument("--stored-activity", action="store_true",
+                        help="include sample span, inactivity, pauses and active bouts for stored Classic/Glimmer files")
     args = parser.parse_args(argv)
     try:
         health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
         rows = timeline(args.root, args.roster, archives=args.archive, android_room=args.android_room,
                         apple_health=health_inputs, ios_realm=args.ios_realm, checkups=args.checkups,
                         watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach,
+                        include_activity=args.stored_activity,
                         on_coach_warning=lambda warning: print(warning, file=sys.stderr))
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
                                    apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups,
-                                   watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach))
+                                   watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach,
+                                   include_activity=args.stored_activity))
     writer.writerows(rows)
 
 

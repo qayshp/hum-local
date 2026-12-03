@@ -12,8 +12,8 @@ import struct
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
-from .timeline import (COACH_OBSERVED, COACH_RECORDING, FIELDS, UNRECOGNIZED_STORED,
-                       report_columns, roster_handles, timeline)
+from .timeline import (COACH_OBSERVED, COACH_RECORDING, FIELDS, ROOM_ORPHAN_SOURCE, STORED_ACTIVITY_FIELDS,
+                       UNRECOGNIZED_STORED, report_columns, roster_handles, timeline)
 from .watch_history import WATCH_SOURCE
 from .weekly_email import read_recaps, read_recaps_csv, write_recaps_csv
 
@@ -158,13 +158,37 @@ def _coverage(record):
     return MISSING, "Coverage unavailable"
 
 
+def _stored_activity(record):
+    """Show the brush's saved activity flags without interpreting mouth coverage."""
+    if record.get("source") not in {"stored Classic", "stored Glimmer", COACH_RECORDING}:
+        return ()
+    try:
+        values = tuple(float(record.get(field, "")) for field in STORED_ACTIVITY_FIELDS)
+    except (TypeError, ValueError, OverflowError):
+        return ()
+    if any(not isfinite(value) or value < 0 for value in values):
+        return ()
+    span, inactive, pauses, pause_seconds, bouts, longest = values
+    if not pauses.is_integer() or not bouts.is_integer():
+        return ()
+    activity = [
+        f"Brush recording · {span:g} s total span, {inactive:g} s inactive",
+        f"Active stretches · {bouts:g} (longest {longest:g} s)",
+        f"Internal pauses · {pauses:g} ({pause_seconds:g} s)",
+    ]
+    if inactive > pause_seconds:
+        activity.append(f"Inactive time outside internal pauses · {inactive - pause_seconds:g} s")
+    return activity
+
+
 def _timeline_records(path, kind, roster, on_coach_warning=None):
     include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT}
+    include_activity = kind in {"capture folder", HUM_ARCHIVE, IPHONE_COACH}
     columns = report_columns(roster=roster is not None, android_room=kind == ANDROID_ROOM,
                              ios_realm=kind == IPHONE_EXPORT, apple_health=kind == HEALTH_EXPORT,
                              checkups=kind == CHECKUP_ARCHIVE, watch_coredata=kind == WATCH_CORE,
                              iphone_coach=kind == IPHONE_COACH,
-                             include_surfaces=include_surfaces)
+                             include_surfaces=include_surfaces, include_activity=include_activity)
     rows = timeline(path if kind == "capture folder" else None, roster,
                     archives=(path,) if kind == HUM_ARCHIVE else (),
                     android_room=(path,) if kind == ANDROID_ROOM else (),
@@ -173,7 +197,8 @@ def _timeline_records(path, kind, roster, on_coach_warning=None):
                     checkups=(path,) if kind == CHECKUP_ARCHIVE else (),
                     watch_coredata=(path,) if kind == WATCH_CORE else (),
                     iphone_coach=path if kind == IPHONE_COACH else None,
-                    include_surfaces=include_surfaces, on_coach_warning=on_coach_warning)
+                    include_surfaces=include_surfaces, include_activity=include_activity,
+                    on_coach_warning=on_coach_warning)
     return [dict(zip(columns, row, strict=True)) for row in rows]
 
 
@@ -339,7 +364,7 @@ class HistoryWindow:
         _, _, _, date_label, raw_date = _when(record)
         date_detail = f"{date_label} · {raw_date}" if raw_date else date_label
         source = record.get("source") or "Unknown source"
-        notes = [source, date_detail, _duration(record)[1], _coverage(record)[1]]
+        notes = [source, date_detail, _duration(record)[1], _coverage(record)[1], *_stored_activity(record)]
         image_count = str(record.get("checkup_image_count") or 1)
         multiple = image_count.isdecimal() and image_count not in {"0", "1"}
         if record.get("checkup_image"):
@@ -369,6 +394,10 @@ class HistoryWindow:
             notes.append("Marked deleted in the app cache")
         if str(record.get("room_fake_brushing")) == "1":
             notes.append("Marked as a test session")
+        if source == ROOM_ORPHAN_SOURCE:
+            assigned = record.get("room_profile_id")
+            notes.append(f"Saved Android profile assignment · {assigned}" if assigned not in (None, "")
+                         else "No profile assignment saved in Android")
         if record.get("apple_health_source_name"):
             name, version = record["apple_health_source_name"], record.get("apple_health_source_version")
             notes.append(f"Written to Apple Health by {name}" + (f" · {version}" if version else ""))
@@ -597,7 +626,7 @@ class HistoryWindow:
 
     def open_android(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a saved Android database or export",
-                                              filetypes=[("Android history", "*.db *.sqlite *.sqlite3 *.jsonl"),
+                                              filetypes=[("Android history", "*.db *.sqlite *.sqlite3 *.jsonl kolibree-room-db"),
                                                          ("All files", "*")])
         if filename:
             self._load(Path(filename), ANDROID_ROOM)

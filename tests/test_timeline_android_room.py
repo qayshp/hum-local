@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from hum_local.android_room import extract_brushings
-from hum_local.timeline import main, timeline
+from hum_local.timeline import ROOM_ORPHAN_SOURCE, main, timeline
 from test_android_room import FIXTURE, INSERT, TABLE
 from test_stored_file import fixture
 
@@ -94,3 +94,44 @@ class RoomTimeline(TestCase):
                 timeline(root, android_room=[room])
             with self.assertRaisesRegex(ValueError, "supplied more than once"):
                 timeline(root, android_room=[room, room.resolve()])
+
+    def test_orphan_rows_keep_table_provenance_and_only_explicit_assignments(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            regular = root / "regular.jsonl"
+            orphan = root / "orphan.jsonl"
+            regular.write_text(json.dumps(dict(id=1, profile_id=88, duration=70, timestamp=1700000000,
+                                               processed_data=None)) + "\n", encoding="utf-8")
+            base = dict(room_table="orphan_brushing", timestamp=1700000000, duration=70, profile_id=88,
+                        toothbrush_serial="synthetic source-only identifier")
+            records = (dict(base, id=1, assigned_profile_id=None, processed_data=None),
+                       dict(base, id=2, assigned_profile_id=88, processed_data=FIXTURE.read_text(encoding="utf-8")),
+                       dict(base, id=3, assigned_profile_id=89, processed_data=None))
+            orphan.write_text("".join(json.dumps(row) + "\n" for row in records), encoding="utf-8")
+            roster = root / "roster.json"
+            roster.write_text(json.dumps({"people": [
+                {"id": "Casey", "handles": [], "android_room": [{"file": regular.name, "profile_id": 88}]},
+                {"id": "Blake", "handles": [], "android_room": [{"file": orphan.name, "profile_id": 88}]},
+            ]}), encoding="utf-8")
+            original = orphan.read_bytes()
+            output = StringIO()
+            with redirect_stdout(output):
+                main(["--roster", str(roster), "--android-room", str(regular), "--android-room", str(orphan)])
+            result = csv.DictReader(StringIO(output.getvalue()))
+            rows = {(row["source"], row["room_row_id"]): row for row in result}
+            self.assertEqual(len(rows), 4)
+            self.assertEqual(rows["Android Room", "1"]["person"], "Casey")
+            pending = rows[ROOM_ORPHAN_SOURCE, "1"]
+            self.assertEqual((pending["person"], pending["room_profile_id"], pending["source_line"]), ("", "", "1"))
+            assigned = rows[ROOM_ORPHAN_SOURCE, "2"]
+            self.assertEqual((assigned["person"], assigned["room_profile_id"], assigned["source_line"]),
+                             ("Blake", "88", "2"))
+            self.assertEqual((assigned["active_seconds"], assigned["app_duration_seconds"],
+                              assigned["surfaces_with_times"], assigned["default_checkup_percent"],
+                              assigned["coverage_status"], assigned["room_fake_brushing"]),
+                             ("", "70", "16", "8", "decoded", ""))
+            self.assertEqual(assigned["start_utc"], "2023-11-14T22:13:20+00:00")
+            self.assertEqual((rows[ROOM_ORPHAN_SOURCE, "3"]["person"], rows[ROOM_ORPHAN_SOURCE, "3"]["room_profile_id"]),
+                             ("", "89"))
+            self.assertNotIn("synthetic source-only identifier", output.getvalue())
+            self.assertEqual(orphan.read_bytes(), original)

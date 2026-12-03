@@ -1,6 +1,6 @@
 # View Android brushing history alongside local captures
 
-In **History.cmd → Open phone history → Android database or export**, choose a consistent copy of `com.kolibree.sdkws.db` or an existing Room JSON Lines export. Keep a matching `-wal` or `-journal` beside the database when available. The reader works from a temporary snapshot of those files. Select a row and choose **View surface times** for its decoded measurements. [Recover rows from a saved Android database](export-fields.md#recover-rows-from-a-saved-android-database)
+In **History.cmd → Open phone history → Android database or export**, choose a consistent copy of `com.kolibree.sdkws.db`, `kolibree-room-db`, or an existing Room JSON Lines export. Keep a matching `-wal` or `-journal` beside the database when available. The reader works from a temporary snapshot of those files. Select a row and choose **View surface times** for its decoded measurements. [Recover rows from a saved Android database](export-fields.md#recover-rows-from-a-saved-android-database)
 
 ```sh
 python -m hum_local.timeline captures --roster private/family-roster.json --android-room private/com.kolibree.sdkws.db > private/family-history.csv
@@ -33,3 +33,9 @@ In signed 2.27.0, `AccountRoomDatabase$a.<init>` (DEX offset `0x2cf380` in `clas
 The same numeric profile in another database needs its own mapping. Rows preserve any local-deletion and test-brushing flags. Keep these flags visible when interpreting a history report.
 
 The `coverage_status` column records whether the row's `processed_data` decoded, was absent, or was unsupported. `surfaces_with_times` counts the surfaces with explicit time information, including recorded zeros. `default_checkup_percent` uses the verified Android five-seconds-per-zone scoring rule only for a complete version-1 dataset. This is a recomputed default score and the original app may have used a different goal. For times on individual surfaces, extract the corresponding Room row and read it with the surface tool. [Stored surface data and score](native-coverage.md)
+
+## Brushings without a profile assignment
+
+Android Connect's multi-user handling can store processed sessions in the separate `kolibree-room-db` database. Its `orphan_brushing` table can hold a timestamp, duration, processed surface data, and brush identifiers independently of a profile assignment. Hum Local labels these rows **Android Room orphan brushing**. An empty `assigned_profile_id` remains **Unassigned**. If the app assigned a profile, the timeline can use the same explicit file-and-profile roster mapping described above. Local row IDs belong to their source database.
+
+The signed 2.27.0 `classes3.dex` anchors are `OfflineBrushingsRoomDatabase$a.<init>` at `0x2c0e74` for the filename and `OfflineBrushingsRoomDatabase_Impl$a.a` at `0x2c1158` for the table definition. The app branches into this path from `rm0.j.C` for multi-user mode and forwards the processed row to the orphan DAO from `rm0.j.P`. The local write path passes whole seconds from `rm0.q$d.a` and `gc1.e.h`. The date factory `rm0.u$a.a` calls `gc1.l.T` for the Unix timestamp and keeps the offset separately. The Room insert adapter `tm0.d$a.o` binds the original processed text and nullable profile assignment. The importer accepts an earlier layout that omits `toothbrush_model`. Tests recovered a committed row from the matching write-ahead log and decoded synthetic coverage for an unassigned session. [Signed Android releases](android-releases.md) · [Room import tests](../tests/test_android_room.py)

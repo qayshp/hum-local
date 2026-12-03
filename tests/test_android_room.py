@@ -23,6 +23,18 @@ TABLE = """CREATE TABLE brushing (
 INSERT = """INSERT INTO brushing (id, game, duration, timestamp, timestampZoneOffset,
     profile_id, coins, issync, goal_duration, processed_data, is_deleted_locally, uuid,
     is_fake_brushing) VALUES (?, 'Coach', 90, 1700000000, '-08:00', ?, 0, 1, 120, ?, ?, ?, 0)"""
+# OfflineBrushingsRoomDatabase_Impl, stored separately in kolibree-room-db.
+ORPHAN_TABLE = """CREATE TABLE orphan_brushing (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, duration INTEGER NOT NULL,
+    goal_duration INTEGER NOT NULL, timestamp INTEGER NOT NULL, timestampZoneOffset TEXT NOT NULL,
+    toothbrush_mac TEXT NOT NULL, toothbrush_serial TEXT NOT NULL, toothbrush_model TEXT NOT NULL,
+    processed_data TEXT, kolibree_id INTEGER, is_deleted_locally INTEGER NOT NULL,
+    is_synchronized INTEGER NOT NULL, assigned_profile_id INTEGER
+)"""
+ORPHAN_INSERT = """INSERT INTO orphan_brushing (id, assigned_profile_id, processed_data,
+    is_deleted_locally, is_synchronized, duration, goal_duration, timestamp, timestampZoneOffset,
+    toothbrush_mac, toothbrush_serial, toothbrush_model, kolibree_id)
+    VALUES (?, ?, ?, ?, ?, 90, 120, 1700000000, '-08:00', '00:00:00:00:00:00', 'fixture', 'HE1', NULL)"""
 FIXTURE = Path(__file__).parent / "fixtures" / "native-processed-v1.json"
 
 
@@ -83,6 +95,61 @@ class AndroidRoom(unittest.TestCase):
         self.assertFalse(Path(str(self.database) + "-shm").exists())
         for suffix, data in snapshots.items():
             self.assertEqual(Path(str(self.database) + suffix).read_bytes(), data)
+
+    def test_orphan_wal_snapshot_preserves_original_fields_and_coverage(self):
+        live = self.root / "live"
+        saved = self.root / "kolibree-room-db"
+        raw = FIXTURE.read_text(encoding="utf-8")
+        with closing(sqlite3.connect(live)) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA wal_autocheckpoint=0")
+            db.execute(ORPHAN_TABLE)
+            db.execute(ORPHAN_INSERT, (5, None, raw, 0, 0))
+            db.commit()
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute(ORPHAN_INSERT, (3, 12, None, 1, 1))
+            db.commit()
+            for suffix in ("", "-wal"):
+                shutil.copyfile(str(live) + suffix, str(saved) + suffix)
+            db.row_factory = sqlite3.Row
+            expected = [dict(r, room_table="orphan_brushing") for r in
+                        db.execute("SELECT * FROM orphan_brushing ORDER BY id")]
+        snapshot = {s: Path(str(saved) + s).read_bytes() for s in ("", "-wal")}
+        self.assertEqual(list(read_brushings(saved)), expected)
+        self.assertEqual([r["assigned_profile_id"] for r in expected], [12, None])
+        self.assertNotIn("profile_id", expected[1])
+        self.assertEqual(default_checkup(expected[1])["coverage_percent"], 8)
+        self.assertEqual(extract_brushings(saved, self.output), 2)
+        self.assertEqual([json.loads(s) for s in self.output.read_text(encoding="utf-8").splitlines()], expected)
+        single = self.root / "single.json"
+        self.assertEqual(extract_brushings(saved, single, row_id=5), 1)
+        self.assertEqual(json.loads(single.read_text(encoding="utf-8")), expected[1])
+        with self.assertRaises(FileExistsError):
+            extract_brushings(saved, single, row_id=3)
+        with self.assertRaisesRegex(ValueError, "No brushing with"):
+            extract_brushings(saved, self.root / "missing.json", row_id=17)
+        self.assertFalse((self.root / "missing.json").exists())
+        for suffix, data in snapshot.items():
+            self.assertEqual(Path(str(saved) + suffix).read_bytes(), data)
+        self.assertFalse(Path(str(saved) + "-shm").exists())
+
+    def test_earlier_orphan_schema_has_no_model_and_rejects_missing_assignment_column(self):
+        saved = self.root / "old"
+        with closing(sqlite3.connect(saved)) as db:
+            db.execute(ORPHAN_TABLE.replace("toothbrush_model TEXT NOT NULL,", ""))
+            db.execute(ORPHAN_INSERT.replace("toothbrush_model,", "").replace("'HE1',", ""),
+                       (2, None, "unrecognized", 0, 0))
+            db.commit()
+        row, = read_brushings(saved)
+        self.assertNotIn("toothbrush_model", row)
+        self.assertEqual(row["processed_data"], "unrecognized")
+        self.assertIsNone(row["assigned_profile_id"])
+        with closing(sqlite3.connect(saved)) as db:
+            db.execute("ALTER TABLE orphan_brushing RENAME COLUMN assigned_profile_id TO other")
+            db.commit()
+        with self.assertRaisesRegex(ValueError, "supported Android Room schema"):
+            extract_brushings(saved, self.output)
+        self.assertFalse(self.output.exists())
 
     def test_older_profileid_empty_and_wrong_schemas(self):
         with closing(sqlite3.connect(self.database)) as db:

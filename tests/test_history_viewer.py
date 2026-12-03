@@ -635,3 +635,71 @@ class HistoryWindowIntegration(TestCase):
             with patch("hum_local.history_viewer.filedialog.asksaveasfilename") as dialog:
                 self.window.export_recording()
             dialog.assert_not_called()
+
+    def test_reports_saved_pause_activity_separately_from_surface_coverage(self):
+        from test_stored_activity import masked_record
+        from test_timeline_archive import write_archive
+
+        with TemporaryDirectory() as directory:
+            archive = Path(directory) / "fictional.sqlite3"
+            write_archive(archive, "fictional pause test", masked_record(1, 8, [0x66]))
+            self.window = HistoryWindow(self.root)
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(archive)),
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                self.window.open_archive()
+            (selection,) = self.window.table.get_children()
+            self.window.table.selection_set(selection)
+            self.window.show_detail()
+            detail = self.window.detail.get()
+            self.assertIn("4 s total span, 2 s inactive", detail)
+            self.assertIn("Active stretches · 2 (longest 1 s)", detail)
+            self.assertIn("Internal pauses · 1 (1 s)", detail)
+            self.assertIn("Inactive time outside internal pauses · 1 s", detail)
+            self.assertIn("Coverage unavailable", detail)
+            self.assertFalse(self.window.surface_button.winfo_manager())
+
+    def test_opens_extensionless_android_orphan_database_and_retains_unassigned_sessions(self):
+        from hum_local.timeline import ROOM_ORPHAN_SOURCE
+        from test_android_room import FIXTURE, ORPHAN_INSERT, ORPHAN_TABLE
+
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            database = base / "kolibree-room-db"
+            payload = FIXTURE.read_text(encoding="utf-8")
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.execute(ORPHAN_TABLE)
+                connection.executemany(ORPHAN_INSERT, [(1, None, payload, 0, 0), (2, 42, None, 0, 1)])
+            roster = base / "roster.json"
+            roster.write_text(json.dumps({"people": [{"id": "Casey", "handles": [], "android_room": [
+                {"file": database.name, "profile_id": 42},
+            ]}]}), encoding="utf-8")
+            original = database.read_bytes()
+            self.window = HistoryWindow(self.root, roster)
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(database)) as picker,
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                self.window.open_android()
+                deadline = monotonic() + 5
+                while self.window.phone_request and monotonic() < deadline:
+                    self.root.update()
+                    sleep(0.02)
+                self.assertIn(database.name, picker.call_args.kwargs["filetypes"][0][1].split())
+            self.assertEqual(len(self.visible_rows()), 2)
+            self.apply_filters("Unassigned", ROOM_ORPHAN_SOURCE)
+            (selection,) = self.window.table.get_children()
+            self.window.table.selection_set(selection)
+            self.window.show_detail()
+            self.assertIn("No profile assignment saved in Android", self.window.detail.get())
+            self.assertIn("Room row 1", self.window.detail.get())
+            self.assertTrue(self.window.surface_button.winfo_manager())
+            self.apply_filters("Person · Casey", ROOM_ORPHAN_SOURCE)
+            (selection,) = self.window.table.get_children()
+            self.window.table.selection_set(selection)
+            self.window.show_detail()
+            self.assertIn("Saved Android profile assignment · 42", self.window.detail.get())
+            self.assertIn("Room row 2", self.window.detail.get())
+            self.assertFalse(self.window.surface_button.winfo_manager())
+            self.assertEqual(database.read_bytes(), original)

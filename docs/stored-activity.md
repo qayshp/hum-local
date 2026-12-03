@@ -13,6 +13,16 @@ The second command adds `activity.intervals` and the decoded motion samples. Eac
 
 An empty, successful Classic or Glimmer file has zero samples and zero intervals. A nonzero status has no decoded activity sequence. Adopt v1 stores a total number of excluded intervals and cannot supply their positions. The report leaves `activity` null for these latter records and retains the available header and aggregate fields.
 
+## View recorded activity in the family history
+
+The desktop history shows the recorded span, total inactive time, internal pauses, number of active bouts, and longest bout when you select a supported recording. This works for loose capture files, a Hum Local SQLite archive, and recordings embedded in a Hum Coach iPhone backup. The activity comes from the brush's saved flags. The view keeps that timing distinct from any separate surface measurements.
+
+Add `--stored-activity` when you want these values in a timeline CSV. Rows without a supported stored activity sequence leave these six columns blank.
+
+```sh
+python -m hum_local.timeline captures --stored-activity > history-with-activity.csv
+```
+
 ## Motion sample fields
 
 The Android 2.27.0 ARM64 library identifies all eight fields that it writes to its stored-brushing Avro record. With `--samples`, the JSON key `sample_fields` supplies their names in the same order as each sample's arrays.

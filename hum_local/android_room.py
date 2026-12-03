@@ -11,8 +11,32 @@ import sqlite3
 import tempfile
 
 
+def _brushing_table(connection: sqlite3.Connection) -> str:
+    tables = connection.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' "
+        "AND name IN ('brushing', 'orphan_brushing')"
+    ).fetchall()
+    if len(tables) > 1:
+        raise ValueError("Both brushing tables are present. Supply one original Room database at a time.")
+    if not tables or not tables[0]["sql"].upper().startswith("CREATE TABLE"):
+        raise ValueError("No ordinary brushing or orphan_brushing table in the supplied database.")
+    name = tables[0]["name"]
+    columns = {row["name"] for row in connection.execute(f"PRAGMA table_info({name})")}
+    required = {"id", "timestamp", "duration", "processed_data"}
+    if name == "orphan_brushing":
+        # The earlier Room schema lacks toothbrush_model. Both store the original
+        # offset and a nullable assigned_profile_id even when the brush is known.
+        required.update({"goal_duration", "timestampZoneOffset", "toothbrush_mac", "toothbrush_serial",
+                         "kolibree_id", "is_deleted_locally", "is_synchronized", "assigned_profile_id"})
+    elif not columns.intersection({"profile_id", "profileid"}):
+        raise ValueError("The brushing table does not match a supported Android Room schema.")
+    if not required <= columns or "room_table" in columns:
+        raise ValueError(f"The {name} table does not match a supported Android Room schema.")
+    return name
+
+
 def read_brushings(database: Path, row_id: int | None = None) -> Generator[dict, None, None]:
-    """Yield original brushing rows by local ID from a private copy of a saved snapshot."""
+    """Yield rows in local ID order. Mark rows from the separate orphan_brushing table."""
     with tempfile.TemporaryDirectory(prefix="hum-room-") as directory:
         snapshot = Path(directory) / "brush.db"
         shutil.copyfile(database, snapshot)
@@ -26,25 +50,22 @@ def read_brushings(database: Path, row_id: int | None = None) -> Generator[dict,
         with closing(sqlite3.connect(snapshot)) as connection:
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA trusted_schema = OFF")
-            table = connection.execute(
-                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'brushing'"
-            ).fetchone()
-            if table is None or not table[0].upper().startswith("CREATE TABLE"):
-                raise ValueError("No ordinary brushing table in the supplied database.")
             connection.execute("PRAGMA query_only = ON")
-            columns = {row["name"] for row in connection.execute("PRAGMA table_info(brushing)")}
-            required = {"id", "timestamp", "duration", "processed_data"}
-            if not required <= columns or not {"profile_id", "profileid"} & columns:
-                raise ValueError("The brushing table does not match a supported Android Room schema.")
-
-            if row_id is None:
-                for row in connection.execute("SELECT * FROM brushing ORDER BY id"):
-                    yield dict(row)
-            else:
-                row = connection.execute("SELECT * FROM brushing WHERE id = ?", (row_id,)).fetchone()
-                if row is None:
-                    raise ValueError(f"No brushing with local row ID {row_id}.")
-                yield dict(row)
+            table = _brushing_table(connection)
+            with closing(connection.cursor()) as cursor:
+                if row_id is None:
+                    cursor.execute(f"SELECT * FROM {table} ORDER BY id")
+                else:
+                    cursor.execute(f"SELECT * FROM {table} WHERE id = ?", (row_id,))
+                found = False
+                for row in cursor:
+                    found = True
+                    record = dict(row)
+                    if table == "orphan_brushing":
+                        record["room_table"] = table
+                    yield record
+                if row_id is not None and not found:
+                    raise ValueError(f"No brushing with local row ID {row_id} in {table}.")
 
 
 def extract_brushings(database: Path, output: Path, row_id: int | None = None) -> int:
@@ -67,7 +88,7 @@ def extract_brushings(database: Path, output: Path, row_id: int | None = None) -
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("database", type=Path, help="a consistent copy of com.kolibree.sdkws.db")
+    parser.add_argument("database", type=Path, help="a saved copy of com.kolibree.sdkws.db or kolibree-room-db")
     parser.add_argument("output", type=Path, help="new UTF-8 JSON Lines file, or JSON with --row")
     parser.add_argument("--row", type=int, help="extract just this local brushing ID as one JSON object")
     args = parser.parse_args()
