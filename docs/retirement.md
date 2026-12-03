@@ -2,6 +2,8 @@
 
 Verified December 2, 2026. The two US retirement FAQs set **Friday, December 11, 2026** as the date support and access to accounts end. Both instruct users to retrieve data **before** that date. Neither specifies an hour or time zone. Colgate says it will delete or anonymize personal information after closure. [Colgate Connect retirement](https://shop.colgate.com/pages/colgate-connect-retirement) · [hum kids retirement](https://shop.colgate.com/pages/hum-kids-retirement)
 
+In the signed Android bases for 2.24.1, 2.25.0 and 2.27.0, the default English resource `appRetirement_popUp_body_text` gives the same December 11, 2026 date. Only 2.27.0 among the retrieved builds contains the dedicated final-screen component. Its Android date check starts on December 12 in the phone's local time zone. [Android release comparison](android-releases.md) · [Complete feature matrix](android-feature-matrix.md)
+
 | App on the phone | How to retrieve history while account access is available | What continues |
 | --- | --- | --- |
 | **Colgate Connect** (formerly hum by Colgate) | Open the three-bar menu beside your name, select **Settings**, then **Email me my data**. Open the emailed link within **10 minutes** and save your data. Repeat for each separate account. | Colgate confirms standalone powered brushing. Its FAQ describes guided brushing as available “until December.” It gives December 1, 2026 as the last day to redeem rewards. [Connect retirement FAQ](https://shop.colgate.com/pages/colgate-connect-retirement) |

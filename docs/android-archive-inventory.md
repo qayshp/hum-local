@@ -29,3 +29,10 @@ python tools/inventory_android_features.py PATH_TO_ARCHIVES --json evidence/andr
 ```
 
 The [feature matrix](android-feature-matrix.md) examines base and split contents across the complete corpus. The [Bluetooth protocol](android-ble.md), [clock and motion calibration](clock-calibration.md) and [Go! Pirate](android-games.md) notes identify the versions studied in greater depth and the physical observations supporting those traces. The separately distributed camera-based hum kids app uses a different package.
+
+## Why Journal and whitening still appear after removal
+
+The Android 2.19.0 release notes, dated December 24, 2024 in the distribution catalog, report that Colgate removed Journal and whitening. The signed packages show how both features could disappear for users while their screens and databases remained in the app. [2.19.0 release listing](https://apkpure.net/colgate-connect/com.colgate.hum/download/2.19.0) · [Per-release package evidence](../evidence/android-features.json)
+
+- **Journal.** All three base APKs still declare `bottom_navigation_journal` in `res/menu/home_bottom_navigation.xml`. The home screen builds a list of visible tabs and checks the `Show Journal` feature toggle before including Journal. The toggle's built-in value changed from true in 2.18.0 (`classes3.dex`, `cc0.s`) to false in 2.19.0 (`dc0.s`) and stayed false in 2.27.0 (`rg0.s`). The corresponding tab-list builders are `HomeScreenViewModel.w8`, `.z8` and `.B8`. The old menu item and `QuestionnaireActivity` therefore survive even with the tab hidden by default.
+- **Whitening.** Version 2.19.0 added `DisableWhiteningFeatureUseCaseImpl` (`uw0.c`). The home view model calls it from `HomeScreenViewModel$g.invokeSuspend` and can show a whitening-disabled dialog. The use case reads account profiles and treatment state and calls the forget-device use case on its applicable branch. In 2.27.0 the home coroutine still reports successful disablement, and `WhiteningSettingsComposeActivity` and `WhiteningDevicesDatabase` remain packaged. These are static findings. We did not run the upgrade with a paired whitening device or an existing Journal account.
