@@ -3,6 +3,28 @@ import XCTest
 @testable import HumCoach
 
 final class CoachTimerTests: XCTestCase {
+    func testGardenProgressUsesOnlyElapsedMotorTimeAndStartsFresh() {
+        let running = MotorStatus(sessionActive: true, motorOn: true)
+        let paused = MotorStatus(sessionActive: true, motorOn: false)
+        let ended = MotorStatus(sessionActive: false, motorOn: false)
+        var timer = CoachTimer()
+        timer.receive(running, at: 0)
+        timer.tick(at: 35)
+        XCTAssertEqual(timer.progress(for: .upperRight), 1)
+        XCTAssertEqual(timer.progress(for: .upperLeft), 1.0 / 6.0, accuracy: 1e-12)
+        XCTAssertEqual(timer.progress(for: .lowerLeft), 0)
+        timer.receive(paused, at: 35)
+        timer.tick(at: 100)
+        XCTAssertEqual(timer.progress(for: .upperLeft), 1.0 / 6.0, accuracy: 1e-12)
+        timer.receive(running, at: 100)
+        timer.tick(at: 185)
+        timer.receive(ended, at: 187)
+        XCTAssertTrue(timer.reachedGoal)
+        XCTAssertTrue(MouthArea.allCases.allSatisfy { timer.progress(for: $0) == 1 })
+        timer.receive(running, at: 200)
+        XCTAssertTrue(MouthArea.allCases.allSatisfy { timer.progress(for: $0) == 0 })
+    }
+
     private let on = MotorStatus(sessionActive: true, motorOn: true)
     private let paused = MotorStatus(sessionActive: true, motorOn: false)
     private let off = MotorStatus(sessionActive: false, motorOn: false)

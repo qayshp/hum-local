@@ -36,6 +36,9 @@ final class CoachUITests: XCTestCase {
     func testDemoAdvancesThroughPauseAndKeepsHistoryEmpty() {
         let app = XCUIApplication()
         app.launch()
+        let timerStyle = app.segmentedControls["coach-style-picker"].buttons["Timer"]
+        XCTAssertTrue(timerStyle.waitForExistence(timeout: 10))
+        if !timerStyle.isSelected { timerStyle.tap() }
         let instruction = app.staticTexts["coach-instruction"]
         XCTAssertTrue(instruction.waitForExistence(timeout: 10))
         XCTAssertEqual(instruction.label, "Two-minute timer")
@@ -50,6 +53,38 @@ final class CoachUITests: XCTestCase {
         assertLabel("Paused", on: instruction, timeout: 9)
         assertLabel("Demo complete", on: instruction, timeout: 20)
 
+        app.buttons["history-button"].tap()
+        XCTAssertTrue(app.staticTexts["history-empty"].waitForExistence(timeout: 5))
+    }
+
+    func testGardenPausesGrowthAndCompletesWithoutSavingPractice() {
+        let app = XCUIApplication()
+        app.launch()
+        let garden = app.segmentedControls["coach-style-picker"].buttons["Garden"]
+        XCTAssertTrue(garden.waitForExistence(timeout: 10))
+        if !garden.isSelected { garden.tap() }
+        let upperRight = app.staticTexts["garden-cell-0"]
+        let upperLeft = app.staticTexts["garden-cell-1"]
+        XCTAssertTrue(upperRight.waitForExistence(timeout: 5))
+        XCTAssertLessThan(upperLeft.frame.midX, upperRight.frame.midX)
+
+        let demo = app.buttons["try-demo"]
+        let scrolledToDemo = !demo.isHittable
+        if scrolledToDemo { app.swipeUp() }
+        demo.tap()
+        if scrolledToDemo { app.swipeDown() }
+        let instruction = app.staticTexts["coach-instruction"]
+        assertLabel("Paused", on: instruction, timeout: 10)
+        XCTAssertEqual(upperRight.value as? String, "In bloom, 30 of 30 seconds")
+        XCTAssertTrue((upperLeft.value as? String)?.hasPrefix("Paused here, ") == true)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Garden paused during practice"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        assertLabel("Demo complete", on: instruction, timeout: 20)
+        for area in 0..<4 {
+            XCTAssertEqual(app.staticTexts["garden-cell-\(area)"].value as? String, "In bloom, 30 of 30 seconds")
+        }
         app.buttons["history-button"].tap()
         XCTAssertTrue(app.staticTexts["history-empty"].waitForExistence(timeout: 5))
     }

@@ -30,10 +30,17 @@ struct MotorStatus: Equatable {
 struct CoachTimer {
     enum Phase: Equatable { case idle, running, paused, ended, interrupted }
 
+    static let areaSeconds: TimeInterval = 30
+    static let goalSeconds = areaSeconds * Double(MouthArea.allCases.count)
     private(set) var phase: Phase = .idle
     private(set) var area: MouthArea?
     private(set) var elapsed: TimeInterval = 0
-    var reachedGoal: Bool { elapsed >= 120 }
+    var reachedGoal: Bool { elapsed >= Self.goalSeconds }
+
+    func progress(for area: MouthArea) -> Double {
+        let areaStart = Double(area.rawValue) * Self.areaSeconds
+        return min(1, max(0, (elapsed - areaStart) / Self.areaSeconds))
+    }
 
     private var lastTime: TimeInterval?
 
@@ -54,7 +61,7 @@ struct CoachTimer {
     }
 
     private mutating func updateArea() {
-        area = reachedGoal ? nil : MouthArea(rawValue: Int(elapsed / 30))
+        area = reachedGoal ? nil : MouthArea(rawValue: Int(elapsed / Self.areaSeconds))
     }
 
     mutating func receive(_ status: MotorStatus, at now: TimeInterval) {

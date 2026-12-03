@@ -28,6 +28,9 @@
 		A0000000000000000000004D /* PortableHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* PortableHistoryTests.swift */; };
 		A0000000000000000000004E /* HistoryStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000017 /* HistoryStorage.swift */; };
 		A0000000000000000000004F /* HistoryStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000018 /* HistoryStorageTests.swift */; };
+		A0000000000000000000005A /* CoachGardenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000019 /* CoachGardenView.swift */; };
+		A0000000000000000000005B /* CoachSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000A /* CoachSpeech.swift */; };
+		A0000000000000000000005C /* CoachSpeechTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000B /* CoachSpeechTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +76,9 @@
 		A00000000000000000000016 /* PortableHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableHistoryTests.swift; sourceTree = "<group>"; };
 		A00000000000000000000017 /* HistoryStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStorage.swift; sourceTree = "<group>"; };
 		A00000000000000000000018 /* HistoryStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStorageTests.swift; sourceTree = "<group>"; };
+		A00000000000000000000019 /* CoachGardenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachGardenView.swift; sourceTree = "<group>"; };
+		A0000000000000000000000A /* CoachSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSpeech.swift; sourceTree = "<group>"; };
+		A0000000000000000000000B /* CoachSpeechTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSpeechTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -112,6 +118,8 @@
 				A0000000000000000000001E /* BrushDetailsView.swift */,
 				A0000000000000000000002F /* PortableHistory.swift */,
 				A00000000000000000000017 /* HistoryStorage.swift */,
+				A00000000000000000000019 /* CoachGardenView.swift */,
+				A0000000000000000000000A /* CoachSpeech.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -127,6 +135,7 @@
 				A0000000000000000000001F /* BrushDetailsTests.swift */,
 				A00000000000000000000016 /* PortableHistoryTests.swift */,
 				A00000000000000000000018 /* HistoryStorageTests.swift */,
+				A0000000000000000000000B /* CoachSpeechTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -233,6 +242,8 @@
 				A0000000000000000000004A /* BrushDetailsView.swift in Sources */,
 				A0000000000000000000004C /* PortableHistory.swift in Sources */,
 				A0000000000000000000004E /* HistoryStorage.swift in Sources */,
+				A0000000000000000000005A /* CoachGardenView.swift in Sources */,
+				A0000000000000000000005B /* CoachSpeech.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -248,6 +259,7 @@
 				A0000000000000000000004B /* BrushDetailsTests.swift in Sources */,
 				A0000000000000000000004D /* PortableHistoryTests.swift in Sources */,
 				A0000000000000000000004F /* HistoryStorageTests.swift in Sources */,
+				A0000000000000000000005C /* CoachSpeechTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

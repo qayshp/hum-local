@@ -15,6 +15,12 @@ The target requires iOS 17 or later. To run on an iPhone, add your Apple account
 
 Moving the app to the background or losing Bluetooth ends the observation as interrupted. Timing covers only the part the phone saw while connected. The highlights are timed instructions. Tooth-surface coverage still needs separate validation. [Live motion evidence](live-zones.md)
 
+## Use Garden and spoken cues
+
+Choose **Garden** above the timer. Each of the four brushing areas has a plant that grows during its 30-second turn. A pot blooms as its turn finishes, growth holds while the motor is paused, and a fresh brushing starts a new garden. The plants track observed motor time. Use **Try demo** to see it work without connecting a brush.
+
+Turn on **Spoken cues** in either style to hear each area and the two-minute cue from an available English iPhone voice. Spoken cues start off each time the app opens and honor the Silent switch. They stop when you turn them off, leave the app, or pause the brush. With VoiceOver enabled, use the accessible area labels and progress values.
+
 ## Check a connected brush
 
 With the brush stopped, open **Brush details → Refresh details**. Check the name and short suffix against the handle you connected. The app reads the firmware and hardware versions, then uses the advertised model to interpret the battery reply. A rechargeable hum electric reports its percentage and charging state. Supported replaceable-battery models report a battery category. When a scan omits the model code, the battery field stays unavailable.
@@ -73,4 +79,4 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
-Fifty unit tests and two UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration replies, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. The UI tests exercise the demo and family history filters. Separate tests with simulated Bluetooth callbacks verified interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, file retrieval, and clock setting from the iPhone remain unverified.
+Fifty-five unit tests and three UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration replies, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. The UI tests exercise both practice modes and family history filters. The Garden test checks the paused pot, four completed blooms, and empty history after practice. Speech tests verify cue timing and cancellation without playing audio. Separate tests with simulated Bluetooth callbacks verify interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical iPhone audio playback and Bluetooth validation remain pending.

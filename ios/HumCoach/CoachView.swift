@@ -2,21 +2,39 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum CoachStyle: String {
+    case timer, garden
+}
+
 @MainActor
 struct CoachView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @AppStorage("hum-coach-style") private var style = CoachStyle.timer
     @State private var model = CoachModel()
+    @State private var voice = CoachVoice()
+    @State private var speaksCues = false
     @State private var showsHistory = false
 
     private let mint = Color(red: 0.08, green: 0.43, blue: 0.34)
     private var needsTicks: Bool { model.isDemoRunning || model.timer.phase == .running }
+    private var speechState: CoachSpeechState {
+        CoachSpeechState(phase: model.timer.phase, area: model.timer.area,
+                         reachedGoal: model.timer.reachedGoal,
+                         enabled: speaksCues && scenePhase == .active && !voiceOverEnabled)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
+                    coachControls
                     timerCard
-                    areaGrid
+                    if style == .garden {
+                        CoachGardenView(timer: model.timer)
+                    } else {
+                        areaGrid
+                    }
                     connectionPanel
                 }
                 .padding(20)
@@ -55,6 +73,24 @@ struct CoachView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { model.pauseForBackground() }
         }
+        .onChange(of: speechState, initial: true) { _, state in voice.update(state) }
+        .onDisappear { voice.stop() }
+    }
+
+    private var coachControls: some View {
+        VStack(spacing: 11) {
+            Picker("Coach style", selection: $style) {
+                Text("Timer").tag(CoachStyle.timer)
+                Text("Garden").tag(CoachStyle.garden)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("coach-style-picker")
+            Toggle(isOn: $speaksCues) {
+                Label("Spoken cues", systemImage: "speaker.wave.2")
+                    .font(.subheadline.weight(.medium))
+            }
+            .accessibilityIdentifier("coach-spoken-cues")
+        }
     }
 
     private var instruction: String {
@@ -86,7 +122,7 @@ struct CoachView: View {
                 .accessibilityLabel("Observed motor time")
                 .accessibilityValue(clockText(model.timer.elapsed))
                 .accessibilityIdentifier("coach-clock")
-            ProgressView(value: min(model.timer.elapsed, 120), total: 120)
+            ProgressView(value: min(model.timer.elapsed, CoachTimer.goalSeconds), total: CoachTimer.goalSeconds)
                 .accessibilityLabel("Two-minute goal")
             Text(model.isPractice ? "Simulated practice" : "Timed area cues")
                 .font(.footnote)
