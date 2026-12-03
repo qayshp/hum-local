@@ -60,7 +60,8 @@ def _stage_plain_candidates(backup, staging, selection):
 def _call_reader(reader, source, *options, node="node"):
     try:
         process = subprocess.run([str(node), str(reader), str(source), *options],
-                                 capture_output=True, encoding="utf-8", check=False)
+                                 capture_output=True, encoding="utf-8", check=False,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError as error:
         raise ValueError("Install Node.js and the pinned Realm dependency, or select Node.js with --node.") from error
     if process.returncode:

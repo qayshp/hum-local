@@ -37,6 +37,14 @@ On the MacBook, the command recovered both files from unencrypted and encrypted 
 
 ### Run recovery in Windows
 
+Extract the Windows bundle whose filename ends in `-iphone-recovery.zip`. Open **iPhone Recovery.cmd**, choose a completed Apple Devices or iTunes backup, then choose where to save the recovered records. The list includes backups found in the standard Windows locations. **Choose folder…** opens an archived backup from elsewhere. In Apple Devices, **General → Manage Backups → Show in Explorer** opens the folder to select. [Apple's backup locations](https://support.apple.com/en-us/108809)
+
+Select **Recover brushing records**. Enter the existing backup password if the backup is encrypted. Choose a database if the app finds multiple populated candidates. If an older database cannot be opened, retry with the option to upgrade a temporary copy. The tool creates a new `Colgate iPhone history` folder inside the destination you chose and writes the brushing and profile exports there. Use **View recovered brushings** to open the results in Hum Local.
+
+The bundle includes its own Python, x64 Node.js, Realm reader, and encrypted-backup reader. Recovery runs locally using the existing backup. Keep the two exported files in a local folder you use for private records.
+
+#### Run from a checkout
+
 The same reader runs on Windows with x64 Node.js and the Windows x64 build of Realm JS. On Windows ARM64, use the x64 Node.js executable through Windows emulation. Use Python 3.11 or later for the backup command. Python can run natively. [Node.js Windows x64 archive](https://nodejs.org/en/download/archive/v24.18.0) · [Realm JS 20.2.0](https://github.com/realm/realm-js/releases/tag/v20.2.0)
 
 Extract the x64 ZIP anywhere you can read. In PowerShell at the repository root, set `$nodeDir` to the extracted folder. Run the npm commands with that copy of Node.js so the Realm binary matches it.
@@ -61,6 +69,14 @@ python -m hum_local.ios_recover 'C:\path\to\completed iPhone backup' 'C:\private
 ```
 
 On Windows ARM64, this ran with x64 Node.js 24.18.0 and recovered the expected sessions and profile evidence from encrypted and unencrypted synthetic format-24 backups. It also recovered a format-23 session using `--upgrade-copy`. The encrypted run used one hidden password prompt. The source backup files and directory inventories matched before and after, and recovered version-1 surface measurements were readable by Hum Local. A family iPhone backup still needs to establish which Colgate database it includes and whether it contains processed surface measurements. [Node.js release checksums](https://nodejs.org/dist/v24.18.0/SHASUMS256.txt)
+
+#### Build the portable recovery bundle
+
+Run the normal Windows bundle builder with `-WithIphoneRecovery`. Use `arm64` for Windows on ARM and `amd64` for Intel or AMD x64 Windows. Both builds use the verified x64 Realm reader. The build checks the runtime archives, the native Realm addon, and the Python wheel hashes. It installs the JavaScript dependencies from the checked-in lock file with installation scripts disabled. Package setup downloads those dependencies as needed. The extracted app runs offline. [Bundle builder](../tools/build_windows_bundle.ps1) · [Backup dependency hashes](../tools/windows-iphone-recovery-dependencies.txt)
+
+```powershell
+.\tools\build_windows_bundle.ps1 -Architecture arm64 -WithIphoneRecovery -OutputDirectory .\dist -WorkDirectory .\build-iphone-recovery
+```
 
 ## Find and copy one database candidate manually
 

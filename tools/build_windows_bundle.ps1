@@ -4,12 +4,20 @@ param(
     [Parameter(Mandatory)] [string] $OutputDirectory,
     [Parameter(Mandatory)] [string] $WorkDirectory,
     [string] $RuntimeZip,
-    [string] $DependencyDirectory
+    [string] $DependencyDirectory,
+    [switch] $WithIphoneRecovery,
+    [string] $NodeZip,
+    [string] $IphoneDependencyDirectory
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $tag = "hum-local-windows-$Architecture"
+if ($WithIphoneRecovery) {
+    $tag += '-iphone-recovery'
+} elseif ($NodeZip -or $IphoneDependencyDirectory) {
+    throw 'Use -WithIphoneRecovery with -NodeZip or -IphoneDependencyDirectory.'
+}
 $runtimeVersion = '3.14.10'
 $runtimeHashes = @{
     arm64 = 'a7dae9a65d9ffb674d6f3c6d0476cdd10adc77876bb4426007684f8886ac2f77'
@@ -105,6 +113,10 @@ Copy-Item -LiteralPath (Join-Path $repo 'docs/windows-quickstart.md') -Destinati
 Copy-Item -LiteralPath $requirements -Destination $bundle
 $bundleTools = New-Item -ItemType Directory -Path (Join-Path $bundle 'tools')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'apple_health_brushings.py') -Destination $bundleTools.FullName
+if ($WithIphoneRecovery) {
+    & (Join-Path $PSScriptRoot 'add-windows-iphone-recovery.ps1') -Bundle $bundle -Build $build `
+        -Python $python -NodeZip $NodeZip -DependencyDirectory $IphoneDependencyDirectory
+}
 Invoke-Python @('-c', 'import tkinter, bleak, hum_local.live_capture; r = tkinter.Tk(); r.withdraw(); r.destroy()')
 Invoke-Python @('-m', 'hum_local', 'demo')
 Invoke-Python @('-m', 'hum_local.coach', '--help')

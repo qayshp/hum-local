@@ -37,6 +37,12 @@ Select a supported Classic or Glimmer recording to see its recorded span, inacti
 
 Select a brushing with recorded area data and choose **View surface times**. The table shows the time saved for each surface. A dash means that the source omitted that measurement.
 
+## Recover a Colgate Connect iPhone history backup
+
+The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Choose a completed local Apple Devices or iTunes backup and a destination folder. If the backup is encrypted, enter the existing password in the hidden prompt. The app exports the available brushing records and evidence for matching profiles to people. Select **View recovered brushings** to open the history. [Recover an iPhone backup on Windows](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#run-recovery-in-windows)
+
+## Save Colgate check-up screenshots
+
 Use **Record check-up** to save the displayed values and one or more original screenshots from Colgate Connect. **Open check-ups** reopens the private archive. [Save check-up screens](https://github.com/qayshp/hum-local/blob/main/docs/save-checkup-screens.md)
 
 Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people to local captures, archives, or saved phone and Watch history. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline)
