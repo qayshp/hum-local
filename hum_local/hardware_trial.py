@@ -139,7 +139,7 @@ async def run_trial(identifier, directory, *, observe_seconds=180, queue_wait=30
                               on_motor=session.check_motor_state)
             else:
                 report["motion"] = dict(hand=motion_hand, valid_samples=0, motor_on_samples=0, unknown_packets=0,
-                                        motor_on_discontinuities=0, cleanup_errors=[])
+                                        motor_on_discontinuities=0, cleanup_errors=[], stream_disable="unconfirmed")
                 await observe_with_motion(client, directory, motion_hand, observe_seconds, session, report["motion"])
         report["motor"] = session.result()
         if session.end is None or session.problem is not None:
@@ -163,9 +163,12 @@ async def run_trial(identifier, directory, *, observe_seconds=180, queue_wait=30
             report["stored"] = stored_timing(Path(result["copies"][0]["path"]), report["motor"])
         if result["status"] == "repeatable":
             motion = report.get("motion")
-            if motion is not None and (not motion["motor_on_samples"] or motion["cleanup_errors"]):
-                error = ("The motion stream cleanup could not be confirmed." if motion["cleanup_errors"] else
-                         "No valid raw IMU sample arrived during an observed motor-on interval.")
+            if motion is not None and (not motion["motor_on_samples"] or motion["cleanup_errors"]
+                                       or motion["stream_disable"] == "unconfirmed"):
+                if motion["cleanup_errors"] or motion["stream_disable"] == "unconfirmed":
+                    error = "The motion stream cleanup could not be confirmed."
+                else:
+                    error = "No valid raw IMU sample arrived during an observed motor-on interval."
                 report.update(state="motion_incomplete", stage="complete", error=error)
             else:
                 report.update(state="observed_and_repeatable", stage="complete")

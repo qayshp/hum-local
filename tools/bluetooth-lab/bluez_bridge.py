@@ -86,11 +86,17 @@ async def virtual_link():
         yield link
 
 
-async def run_lab(output):
+async def run_lab(output, motion_hand=None):
     async with virtual_link() as link:
-        brush = await attach_fixture(link)
+        brush = await attach_fixture(link, motion_hand=motion_hand)
         try:
-            result = await run(ADDRESS, 2, output, ADAPTER)
+            result = await run(ADDRESS, 2, output, ADAPTER, motion_hand=motion_hand)
+            if motion_hand is not None:
+                fixture = brush.verify_motion()
+                with (output / "fixture-check.json").open("x", encoding="utf-8") as stream:
+                    json.dump(fixture, stream, indent=2)
+                    stream.write("\n")
+                result["peripheral_motion"] = fixture
         finally:
             await brush.close()
     print(json.dumps(result, indent=2))
@@ -99,4 +105,6 @@ async def run_lab(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="new directory for the synthetic trial report")
-    asyncio.run(run_lab(parser.parse_args().output.resolve()))
+    parser.add_argument("--motion-hand", choices=("left", "right"), help="check sensor streaming and the saved file together")
+    arguments = parser.parse_args()
+    asyncio.run(run_lab(arguments.output.resolve(), arguments.motion_hand))

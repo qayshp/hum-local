@@ -100,7 +100,7 @@ To check both live notifications and repeatable storage retrieval, use a spare b
 .\runtime\python.exe -I -m hum_local.hardware_trial BRUSH_ID --out-dir "$env:LOCALAPPDATA\HumLocal\spare-trial"
 ```
 
-Add `--motion-hand right` or `--motion-hand left` to capture raw motion during the same trial and check whether the brush queues a recording with streaming enabled.
+Add `--motion-hand right` or `--motion-hand left` to capture raw motion during the same trial and check whether the brush queues a recording with streaming enabled. In `report.json`, the `stream_disable` field distinguishes an acknowledged write, a write sent without a response, and an unconfirmed stop request.
 
 After a completed trial, use `hum_local.stored_alignment` to compare pauses in `motor.jsonl` and `history/first.brush`. The comparison uses stated timing bounds and reports if the recordings support a common shift. [Pause comparison and timing assumptions](https://github.com/qayshp/hum-local/blob/main/docs/stored-calibration.md#compare-internal-pauses-before-choosing-label-offsets)
 

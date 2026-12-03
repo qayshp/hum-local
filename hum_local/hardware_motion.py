@@ -82,6 +82,8 @@ async def observe_with_motion(client, directory, hand, seconds, session, summary
                 channels.add(channel)
             if state == "cleanup_failed":
                 summary["cleanup_errors"].append({"channel": channel, "detail": detail})
+            if channel == "imu" and state == "stream_disable":
+                summary["stream_disable"] = detail
             if channel == "capture" and state == "ready":
                 if channels == {"motor", "imu"}:
                     send_motor("begin", elapsed, channels=sorted(channels))

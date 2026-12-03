@@ -41,7 +41,7 @@ class MotionTrialTests(IsolatedAsyncioTestCase):
         self.time = 100.0
 
     async def run_fake(self, *, hand="right", stale=None, no_motion=False, disconnected=False, missing=(),
-                       no_scales=False, cleanup_failure=False):
+                       no_scales=False, cleanup_failure=False, disconnected_after_end=False):
         self.time = 100.0
 
         @asynccontextmanager
@@ -128,6 +128,8 @@ class MotionTrialTests(IsolatedAsyncioTestCase):
             notify(15, MOTOR, ON)
             notify(16, RAW, BAD if no_motion else sample(78))
             notify(39, MOTOR, ENDED)
+            if disconnected_after_end:
+                client.is_connected = False
 
         def emit(message):
             self.messages.append(message)
@@ -179,6 +181,7 @@ class MotionTrialTests(IsolatedAsyncioTestCase):
         self.assertEqual(report["motion"]["motor_on_samples"], 4)
         self.assertEqual(report["motion"]["unknown_packets"], 1)
         self.assertEqual(report["motion"]["motor_on_discontinuities"], 1)
+        self.assertEqual(report["motion"]["stream_disable"], "write_sent")
         self.assertEqual((report["motion"]["first_motor_on_sample_s"], report["motion"]["last_motor_on_sample_s"]),
                          (2, 16))
         motion = self.records("motion.jsonl")
@@ -217,9 +220,22 @@ class MotionTrialTests(IsolatedAsyncioTestCase):
 
         self.assertEqual(report["state"], "motion_incomplete")
         self.assertEqual(report["motion"]["motor_on_samples"], 4)
+        self.assertEqual(report["motion"]["stream_disable"], "unconfirmed")
         failure, = report["motion"]["cleanup_errors"]
         self.assertIn("Synthetic stream disable failed", failure["detail"])
         self.assert_stream_order("right")
+        self.assert_reread(report)
+
+    async def test_disconnect_after_motor_end_records_unconfirmed_stream_disable(self):
+        report = await self.run_fake(disconnected_after_end=True)
+
+        self.assertEqual(report["state"], "motion_incomplete")
+        self.assertEqual(report["motor"]["observed_motor_s"], 35)
+        self.assertEqual(report["motion"]["stream_disable"], "unconfirmed")
+        self.assertEqual(report["motion"]["cleanup_errors"], [])
+        self.assertIn("cleanup could not be confirmed", report["error"])
+        writes = [operation[3] for operation in self.operations if operation[1:3] == ("write", CONTROL)]
+        self.assertEqual(writes, [b"\x01\x00\x32\x01"])
         self.assert_reread(report)
 
     async def test_missing_either_channel_never_signals_ready_or_selects(self):

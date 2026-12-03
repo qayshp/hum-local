@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-if [ "$#" -ne 1 ]; then
-  echo "Usage: sh tools/bluetooth-lab/run-bluez.sh NEW_OUTPUT_DIRECTORY" >&2
+if [ "$#" -lt 1 ]; then
+  echo "Usage: sh tools/bluetooth-lab/run-bluez.sh NEW_OUTPUT_DIRECTORY [--motion-hand left|right]" >&2
   exit 2
 fi
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -64,7 +64,7 @@ for tick in $(seq 1 30); do
 done
 grep -q '^org.bluez' "$scratch/names"
 
-PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" HUM_LAB_RUN="$scratch" "$python" -B "$here/bluez_bridge.py" "$1"
+PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" HUM_LAB_RUN="$scratch" "$python" -B "$here/bluez_bridge.py" "$@"
 cleanup
 trap - EXIT
 for adapter in /sys/class/bluetooth/hci*; do

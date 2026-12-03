@@ -95,11 +95,21 @@ async def capture_live(client, *, seconds, right_handed, on_motor, on_imu, on_st
             return await action(*args, **kwargs)
 
     async def cleanup(channel, action, *args, **kwargs):
-        if client.is_connected:
-            try:
-                await bounded(action, *args, **kwargs)
-            except Exception as error:
-                status(channel, "cleanup_failed", f"{action.__name__}: {error!r}")
+        if not client.is_connected:
+            return False
+        try:
+            await bounded(action, *args, **kwargs)
+        except Exception as error:
+            status(channel, "cleanup_failed", f"{action.__name__}: {error!r}")
+            return False
+        return True
+
+    async def disable_raw(target, packet, *, response):
+        written = await cleanup("imu", client.write_gatt_char, target, packet, response=response)
+        if not written:
+            status("imu", "stream_disable", "unconfirmed")
+        else:
+            status("imu", "stream_disable", "write_acknowledged" if response else "write_sent")
 
     motor = client.services.get_characteristic(characteristic(4, 2))
     raw = client.services.get_characteristic(characteristic(1, 1))
@@ -130,8 +140,7 @@ async def capture_live(client, *, seconds, right_handed, on_motor, on_imu, on_st
                         if channel == "imu":
                             response = "write" in control.properties
                             stop = raw_stream_command(enabled=False, right_handed=right_handed)
-                            subscriptions.push_async_callback(cleanup, channel, client.write_gatt_char,
-                                                              control, stop, response=response)
+                            subscriptions.push_async_callback(disable_raw, control, stop, response=response)
                             start = raw_stream_command(enabled=True, right_handed=right_handed)
                             await bounded(client.write_gatt_char, control, start, response=response)
                     except Exception as error:
