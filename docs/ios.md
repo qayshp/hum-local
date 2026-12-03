@@ -1,5 +1,7 @@
 # iOS release evidence and acquisition
 
+Use the [Mac handoff](ios-mac-handoff.md) to acquire and inspect the releases and report back to this repository.
+
 Checked on December 2, 2026, against the US storefront. The BLE family handle uses **Colgate Connect**, App Store ID `1505852279`, bundle `com.colgate.hum`. Colgate lists phone-free recording, frequency, duration, coverage, live guidance, Apple Watch and Apple Health on its listing. **hum kids by Colgate** is a separate app, ID `1541616251`, bundle `com.colgate.humkids`. A child using a regular hum handle still falls under the adult app investigation. [Colgate Connect](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [hum kids](https://apps.apple.com/us/app/hum-kids-by-colgate/id1541616251) · [Apple catalog response](https://itunes.apple.com/lookup?id=1505852279,1541616251&country=us)
 
 | Adult iOS version | US release date | Why collect it |
