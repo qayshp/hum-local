@@ -2,7 +2,7 @@
 
 Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop can listen for a handle, time brushing from motor notifications, give a child timed quadrant prompts, and capture motion samples. The history tools cover the two storage protocols found in Colgate Connect for Android. The software runs without a Colgate account.
 
-**Export existing history before December 11, 2026.** Sync each brush in the iPhone app, verify the latest session, then use the menu beside your name → Settings → **Email me my data**. Open the emailed link within ten minutes. The separate camera-based hum kids app has its own export path. [Retirement and export details](docs/retirement.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+**Save your data before December 11, 2026.** The tested Colgate Connect email export contains shared-account and profile details. It omits brushing sessions. Save important check-up screens from the app and check Apple Health for any intervals already shared there. The separate camera-based hum kids app has its own export path. [Retirement and export details](docs/retirement.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
 
 ## Try the local coach
 
@@ -103,7 +103,7 @@ For a version-1 processed session with all 16 zones, add `--checkup` to calculat
 python -m hum_local.surfaces tests/fixtures/native-processed-v1.json --checkup
 ```
 
-Save the emailed archive outside Git, for example in the checkout's ignored `private/` folder. Check a familiar session for zone fields. The app requests the archive by email and its published instructions do not list the fields in it. [What the export evidence establishes](docs/export-fields.md)
+The Colgate Connect email delivered a PDF with account and profile details. It contained no brushing sessions or surface data in the tested account. Keep your PDF in a private location. [What the export evidence establishes](docs/export-fields.md)
 
 If you already have a copy of the Android app's Room database, `python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl` saves its brushing rows, including any processed coverage. Extract a single row with `--row ID` when you want an input for the surface reader. [Android database recovery](docs/export-fields.md#recover-rows-from-a-saved-android-database)
 
