@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
@@ -55,6 +56,10 @@ public final class ReplayActivity extends Activity {
         File input = new File(getFilesDir(), run);
         boolean live = getIntent().getBooleanExtra("live", false);
         boolean bluetooth = getIntent().getBooleanExtra("bluetooth", false);
+        boolean guided = bluetooth && getIntent().getBooleanExtra("guided", false);
+        if (bluetooth) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         try {
             File archive = pinned(input, "archive.apk", APK_SHA);
             Resources resources = loadResources(archive);
@@ -67,7 +72,8 @@ public final class ReplayActivity extends Activity {
                     JSONObject result;
                     if (bluetooth) {
                         checkpoint("coach over Bluetooth");
-                        result = GattCoach.run(this, engine, message -> runOnUiThread(() -> view.setText(message)));
+                        result = GattCoach.run(this, engine, message -> runOnUiThread(() -> view.setText(message)),
+                                               guided);
                     } else if (live) {
                         checkpoint("process live motion");
                         result = LiveReplay.run(engine, getAssets(), input);
@@ -79,7 +85,15 @@ public final class ReplayActivity extends Activity {
                     result.put("brush_model", "HE1");
                     writeResult(input, "result.json", result.toString());
                     checkpoint("success");
-                    runOnUiThread(() -> view.setText(bluetooth ? "Coaching session complete" : "Brushing replay complete"));
+                    String finished = bluetooth ? "Coaching session complete" : "Brushing replay complete";
+                    if (guided && !result.getJSONObject("guidance").isNull("completion")) {
+                        finished = "Two minutes complete";
+                    }
+                    String status = finished;
+                    runOnUiThread(() -> {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        view.setText(status);
+                    });
                 } catch (Throwable error) {
                     report(error, view, input);
                 }
@@ -105,7 +119,10 @@ public final class ReplayActivity extends Activity {
         } catch (IOException reportError) {
             Log.e(TAG, "Could not save replay status");
         }
-        runOnUiThread(() -> view.setText("Replay stopped at " + phase));
+        runOnUiThread(() -> {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            view.setText("Replay stopped at " + phase);
+        });
     }
 
     private static void writeResult(File parent, String name, String content) throws IOException {

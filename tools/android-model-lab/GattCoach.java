@@ -38,7 +38,6 @@ import org.json.JSONObject;
 final class GattCoach extends BluetoothGattCallback {
     private static final String NAME = "HumCoachLab";
     private static final String ADDRESS = "C2:F0:00:00:00:62";
-    private static final String TARGET = "UpIncExt";
     private static final long MOTION_TIMEOUT_MS = 250;
     private static final UUID MARKER_SERVICE = UUID.fromString("c24721d0-f15d-4a35-bf80-65d0786894cc");
     private static final UUID MARKER = UUID.fromString("c24721d1-f15d-4a35-bf80-65d0786894cc");
@@ -56,9 +55,11 @@ final class GattCoach extends BluetoothGattCallback {
     private final ArchivedEngine engine;
     private final Handler handler;
     private final Consumer<String> show;
+    private final GuidedPlan guide;
     private final CountDownLatch done = new CountDownLatch(1);
     private final JSONArray motor = new JSONArray();
     private final Runnable motionTimeout = this::motionTimedOut;
+    private final Runnable guideDeadline = this::guideDeadlineReached;
     private Stage stage = Stage.SCAN;
     private Motor state = Motor.UNKNOWN;
     private BluetoothLeScanner scanner;
@@ -86,21 +87,23 @@ final class GattCoach extends BluetoothGattCallback {
     private long readyAt;
     private long lastMotionArrival = -1;
 
-    private GattCoach(Context context, ArchivedEngine engine, Handler handler, Consumer<String> show) {
+    private GattCoach(Context context, ArchivedEngine engine, Handler handler, Consumer<String> show, boolean guided) {
         this.context = context;
         this.engine = engine;
         this.handler = handler;
         this.show = show;
+        guide = new GuidedPlan(guided);
     }
 
-    static JSONObject run(Context context, ArchivedEngine engine, Consumer<String> show) throws Exception {
+    static JSONObject run(Context context, ArchivedEngine engine, Consumer<String> show, boolean guided)
+            throws Exception {
         HandlerThread thread = new HandlerThread("hum-gatt");
         thread.start();
         Handler handler = new Handler(thread.getLooper());
-        GattCoach coach = new GattCoach(context, engine, handler, show);
+        GattCoach coach = new GattCoach(context, engine, handler, show, guided);
         handler.post(() -> coach.step(coach::scan));
         try {
-            if (!coach.done.await(24, TimeUnit.SECONDS)) {
+            if (!coach.done.await(guided ? 145 : 24, TimeUnit.SECONDS)) {
                 throw new IOException("The synthetic brush did not finish its Bluetooth session");
             }
             if (coach.failure != null) {
@@ -290,7 +293,7 @@ final class GattCoach extends BluetoothGattCallback {
             } else if (stage == Stage.ENABLE && CONTROL.equals(value.getUuid())) {
                 stage = Stage.LIVE;
                 if (state == Motor.UNKNOWN || state == Motor.IDLE) {
-                    show.accept("Ready · Upper front teeth, outside");
+                    showCoach("Ready", SystemClock.elapsedRealtime());
                 }
             } else {
                 check(stage == Stage.DISABLE && CONTROL.equals(value.getUuid()), "Unexpected BLE write reply");
@@ -348,25 +351,31 @@ final class GattCoach extends BluetoothGattCallback {
         }
         if (state == Motor.RUNNING) {
             motorTime += now - runningSince;
+            // Settle the clock on a pause or stop without entering another region.
+            guide.reachGoal(motorTime, now - readyAt);
         }
         if (next == Motor.RUNNING) {
             runningSince = now;
             watchMotion();
         } else {
             handler.removeCallbacks(motionTimeout);
+            handler.removeCallbacks(guideDeadline);
         }
         state = next;
         movingStreak = 0;
-        motor.put(new JSONObject().put("state", next.name()).put("elapsed_ms", now - readyAt));
+        motor.put(new JSONObject().put("state", next.name()).put("elapsed_ms", now - readyAt)
+                  .put("motor_on_ms", motorTime));
         switch (next) {
             case RUNNING:
-                show.accept("Brushing · Upper front teeth, outside");
+                advanceGuide(now, false);
+                scheduleGuide(now);
+                showCoach("Brushing", now);
                 break;
             case PAUSED:
-                show.accept("Paused");
+                showCoach("Paused", now);
                 break;
             case ENDED:
-                show.accept("Brush stopped");
+                showCoach("Brush stopped", now);
                 stage = Stage.DISABLE;
                 write(control, streamCommand(false));
                 break;
@@ -405,27 +414,83 @@ final class GattCoach extends BluetoothGattCallback {
         boolean paused = state == Motor.PAUSED;
         if (!paused) {
             watchMotion();
+            if (advanceGuide(arrived, true)) {
+                scheduleGuide(arrived);
+            }
         }
         movingStreak = paused ? 0 : movingStreak + 1;
-        JSONObject update = scorer.add(sensorTime, TARGET, paused, bytes);
-        if (update == null || paused) {
+        JSONObject update = scorer.add(sensorTime, guide.zone(), paused, bytes);
+        if (update == null) {
+            return;
+        }
+        update.put("prompt_position", guide.position()).put("motor_on_ms", activeTime(arrived))
+                .put("received_elapsed_ms", arrived - readyAt)
+                .put("active_contiguous_samples", movingStreak);
+        if (paused || guide.completed()) {
+            return;
+        }
+        long feedbackTime = SystemClock.elapsedRealtime();
+        if (advanceGuide(feedbackTime, true)) {
+            // Keep the result under its input prompt, but don't show a cue from
+            // a native call that finished after the next prompt became due.
+            scheduleGuide(feedbackTime);
             return;
         }
         JSONObject quality = update.optJSONObject("quality");
-        String speed = quality == null ? "" : quality.optString("speed");
+        String speed = movingStreak < 25 || quality == null ? "" : quality.optString("speed");
         boolean positive = movingStreak >= 25 && update.getBoolean("prompt_credit") && quality != null
                 && quality.getBoolean("movement_correct") && "Correct".equals(speed);
         update.put("movement_feedback", positive);
+        String cue;
         if (positive) {
             positiveCues++;
-            show.accept("Good movement · Upper front teeth, outside");
+            cue = "Good movement";
         } else if ("Underspeed".equals(speed)) {
-            show.accept("Move the brush · Upper front teeth, outside");
+            cue = "Move the brush";
         } else if ("Overspeed".equals(speed)) {
-            show.accept("Slow down · Upper front teeth, outside");
+            cue = "Slow down";
         } else {
-            show.accept("Keep brushing · Upper front teeth, outside");
+            cue = "Keep brushing";
         }
+        update.put("cue", cue);
+        showCoach(cue, feedbackTime);
+    }
+
+    private long activeTime(long now) {
+        return motorTime + (state == Motor.RUNNING ? now - runningSince : 0);
+    }
+
+    private void showCoach(String status, long now) {
+        show.accept(guide.screen(status, activeTime(now)));
+    }
+
+    private boolean advanceGuide(long now, boolean announce) throws Exception {
+        if (!guide.advance(activeTime(now), now - readyAt)) {
+            return false;
+        }
+        movingStreak = 0;
+        if (announce) {
+            showCoach("Next area", now);
+        }
+        return true;
+    }
+
+    private void scheduleGuide(long now) {
+        handler.removeCallbacks(guideDeadline);
+        long next = guide.nextBoundary();
+        if (next >= 0 && state == Motor.RUNNING) {
+            handler.postDelayed(guideDeadline, Math.max(1, next - activeTime(now)));
+        }
+    }
+
+    private void guideDeadlineReached() {
+        step(() -> {
+            if (state == Motor.RUNNING) {
+                long now = SystemClock.elapsedRealtime();
+                advanceGuide(now, true);
+                scheduleGuide(now);
+            }
+        });
     }
 
     private void watchMotion() {
@@ -442,24 +507,28 @@ final class GattCoach extends BluetoothGattCallback {
 
     private void waitForFreshMotion() {
         movingStreak = 0;
-        if (state == Motor.RUNNING) {
-            show.accept("Brushing · waiting for a fresh motion window");
+        if (state == Motor.RUNNING && !guide.completed()) {
+            showCoach("Brushing · waiting for a fresh motion window", SystemClock.elapsedRealtime());
         }
     }
 
     private void finish() throws Exception {
-        result = scorer.report().put("fixture", NAME).put("target_zone", TARGET)
+        result = scorer.report().put("fixture", NAME).put("guidance", guide.report())
                 .put("motor", motor).put("motor_on_ms", motorTime)
                 .put("sensor_packets_received", receivedPackets).put("sensor_tick_wraps", wraps)
                 .put("duplicate_ticks", duplicates).put("missing_ticks", missingTicks)
                 .put("motion_timeouts", motionTimeouts)
                 .put("movement_feedback_count", positiveCues).put("stream_disable_acknowledged", true);
+        if (guide.mode().equals("single_area")) {
+            result.put("target_zone", guide.zone());
+        }
         done.countDown();
     }
 
     private void close() {
         done.countDown();
         handler.removeCallbacks(motionTimeout);
+        handler.removeCallbacks(guideDeadline);
         stopScan();
         if (gatt != null) {
             gatt.disconnect();

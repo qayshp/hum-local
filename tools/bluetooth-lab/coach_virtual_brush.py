@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from collections import Counter
 from dataclasses import dataclass, field
 import json
 import math
@@ -25,6 +26,11 @@ SCALES = struct.pack("<B3f", 0x43, 0.488296, 61.037018, 2.0)
 RATE = 50
 # Edge indices count complete 20 ms sample periods. An edge precedes that index's sample.
 EDGES = {0: (0, 0), 25: (1, 1), 275: (1, 0), 325: (1, 1), 525: (0, 0)}
+# Pause just before the 7.5 s and 60 s motor-on prompt boundaries. Finish one
+# second beyond the 120 s goal so receipt-time jitter can still reach the goal.
+# The second pause lasts 101 samples, offsetting later prompts from 25-sample windows.
+GUIDED_EDGES = {0: (0, 0), 25: (1, 1), 370: (1, 0), 445: (1, 1),
+                3085: (1, 0), 3186: (1, 1), 6251: (0, 0)}
 
 
 def sample(index):
@@ -54,8 +60,9 @@ class Session:
 
 
 class CoachBrush:
-    def __init__(self, device):
+    def __init__(self, device, *, guided=False):
         self.device = device
+        self.edges = GUIDED_EDGES if guided else EDGES
         self.sessions = {}
         self.tasks = set()
         props, perms = Characteristic.Properties, Characteristic.Permissions
@@ -148,18 +155,20 @@ class CoachBrush:
         loop = asyncio.get_running_loop()
         # Allow the ATT write response to arrive before the first synthetic edge.
         origin = loop.time() + 0.1
-        last = max(EDGES)
+        last = max(self.edges)
+        sent = Counter()
         for index in range(last + 1):
             await asyncio.sleep(max(0, origin + index / RATE - loop.time()))
             async with state.lock:
-                if index in EDGES:
-                    state.flags = EDGES[index]
+                if index in self.edges:
+                    state.flags = self.edges[index]
                     await self.device.notify_subscriber(connection, self.parameters, bytes((0x21, *state.flags)))
                     print(json.dumps({"motor_index": index, "flags": list(state.flags)}), flush=True)
                 if index < last:
                     await self.device.notify_subscriber(connection, self.raw, sample(index))
-        print(json.dumps({"campaign_complete": True, "samples": last, "active_samples": 450,
-                          "paused_samples": 50, "initial_idle_samples": 25}), flush=True)
+                    sent[state.flags] += 1
+        print(json.dumps({"campaign_complete": True, "samples": sent.total(), "active_samples": sent[1, 1],
+                          "paused_samples": sent[1, 0], "initial_idle_samples": sent[0, 0]}), flush=True)
 
     async def advertise(self):
         ad = AdvertisingData.Type
@@ -182,10 +191,10 @@ class CoachBrush:
         await self.device.power_off()
 
 
-async def run(port):
+async def run(port, *, guided=False):
     async with await open_transport(f"tcp-client:127.0.0.1:{port}") as transport:
         device = Device.with_hci(NAME, Address(ADDRESS), transport.source, transport.sink)
-        brush = CoachBrush(device)
+        brush = CoachBrush(device, guided=guided)
         try:
             await brush.advertise()
             print(json.dumps({"advertising": NAME, "address": ADDRESS, "loopback_port": port}), flush=True)
@@ -197,10 +206,12 @@ async def run(port):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", required=True, type=int, help="emulator loopback HCI TCP port")
+    parser.add_argument("--guided", action="store_true",
+                        help="send 121 motor-on seconds with two pauses (default: 9 seconds with one pause)")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("The loopback HCI TCP port must be between 1 and 65535.")
     try:
-        asyncio.run(run(args.port))
+        asyncio.run(run(args.port, guided=args.guided))
     except KeyboardInterrupt:
         pass

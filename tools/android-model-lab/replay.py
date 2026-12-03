@@ -77,12 +77,12 @@ class AndroidReplay:
         if b"Active default network: none" not in self.shell("dumpsys connectivity").stdout:
             raise ValueError("Disable the emulator's Wi-Fi and mobile data before starting the replay.")
 
-    def wait_result(self):
+    def wait_result(self, timeout):
         command = (
             f"if test -f {self.directory}/result.json; then cat {self.directory}/result.json; "
             f"elif test -f {self.directory}/error.txt; then cat {self.directory}/error.txt; fi"
         )
-        deadline = monotonic() + 30
+        deadline = monotonic() + timeout
         while monotonic() < deadline:
             report = self.shell(f"run-as {PACKAGE} sh -c '{command}'").stdout.strip()
             if report.startswith(b"{"):
@@ -90,7 +90,7 @@ class AndroidReplay:
             if report:
                 raise ValueError(report.decode(errors="replace"))
             sleep(0.2)
-        raise ValueError("The emulator produced no replay result within 30 seconds.")
+        raise ValueError(f"The emulator produced no replay result within {timeout} seconds.")
 
     def clean_up(self):
         # ART can write profiles beside the copied APK. Stop the lab before
@@ -107,7 +107,7 @@ class AndroidReplay:
                 raise ValueError(message)
             print(message, file=sys.stderr)
 
-    def replay(self, lab_apk, inputs, *, live=False, bluetooth=False):
+    def replay(self, lab_apk, inputs, *, live=False, bluetooth=False, guided=False):
         self.check_guest()
         self.command("install", "-r", str(lab_apk))
         if bluetooth:
@@ -124,8 +124,10 @@ class AndroidReplay:
                            data=content)
             self.shell(f"am force-stop {PACKAGE}")
             mode = " --ez bluetooth true" if bluetooth else " --ez live true" if live else ""
+            if guided:
+                mode += " --ez guided true"
             self.shell(f"am start -W -n {PACKAGE}/.ReplayActivity --es run {self.run_id}{mode}")
-            return self.wait_result()
+            return self.wait_result(155 if guided else 30)
         finally:
             self.clean_up()
 

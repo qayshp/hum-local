@@ -49,7 +49,7 @@ The desktop coach can collect observer-confirmed motion for an adult calibration
 
 The archived Android HE1 model also runs in the offline lab. It accepts motion packets with a prompted zone and emits successive correctness and quality updates. On an invented stationary stream, the model still awarded prompt credit while reporting underspeed. [Live replay and controls](docs/live-zones.md#replay-the-archived-live-model)
 
-The same Android lab can connect to a marked synthetic brush over Bluetooth and show coaching cues as it receives motion. The coach uses the motor state and fresh motion samples to decide when to display movement feedback. [Android Bluetooth coaching lab](docs/android-bluetooth-coach.md)
+The same Android lab can connect to a marked synthetic brush over Bluetooth and show coaching cues as it receives motion. It supports a short single-area test and a two-minute, 16-area guided session. The timer follows observed motor-on time. Movement feedback also requires fresh motion samples. [Android Bluetooth coaching lab](docs/android-bluetooth-coach.md)
 
 The live evaluator can compare when to report or withhold a zone estimate and count false credit in deliberate wrong-surface trials. For saved Classic recordings there is a separate evaluator. It checks the observer labels against each original file and measures the estimate on whole held-out brushings. [Feedback evaluation](docs/labeled-trials.md#test-when-to-withhold-feedback) · [Stored Classic calibration and evaluation](docs/stored-calibration.md)
 
