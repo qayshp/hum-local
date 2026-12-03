@@ -91,7 +91,7 @@ struct CoachView: View {
 
     private var areaGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            ForEach(MouthArea.allCases) { area in
+            ForEach([MouthArea.upperLeft, .upperRight, .lowerLeft, .lowerRight]) { area in
                 let active = model.timer.area == area
                 Text(area.label)
                     .font(.callout.weight(active ? .bold : .medium))

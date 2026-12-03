@@ -7,6 +7,8 @@ final class CoachUITests: XCTestCase {
         let instruction = app.staticTexts["coach-instruction"]
         XCTAssertTrue(instruction.waitForExistence(timeout: 10))
         XCTAssertEqual(instruction.label, "Two-minute timer")
+        XCTAssertLessThan(app.staticTexts["Upper left"].frame.midX, app.staticTexts["Upper right"].frame.midX)
+        XCTAssertLessThan(app.staticTexts["Lower left"].frame.midX, app.staticTexts["Lower right"].frame.midX)
 
         let demo = app.buttons["try-demo"]
         XCTAssertTrue(demo.exists)
