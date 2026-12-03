@@ -1,0 +1,465 @@
+{
+  "schema_version": 1,
+  "package": "com.colgate.hum",
+  "archive_inventory": "android-archives.json",
+  "signer_sha256": "2c94993d1e6d34efdc90fcfee6b45b7530d1023b15388385682fdd7d7cab0019",
+  "raw_resource_prefixes": [
+    "gru_data_",
+    "kpi_angles_",
+    "kpi_speed_",
+    "zone_validator_"
+  ],
+  "asset_sets": [
+    {
+      "id": 1,
+      "archives": [
+        {
+          "version": "1.16.0",
+          "version_code": 5738,
+          "format": "XAPK",
+          "file": "1.16.0.xapk"
+        },
+        {
+          "version": "1.16.1",
+          "version_code": 5744,
+          "format": "XAPK",
+          "file": "1.16.1.xapk"
+        },
+        {
+          "version": "1.16.2",
+          "version_code": 5746,
+          "format": "XAPK",
+          "file": "1.16.2.xapk"
+        },
+        {
+          "version": "1.18.0",
+          "version_code": 5926,
+          "format": "XAPK",
+          "file": "1.18.0.xapk"
+        },
+        {
+          "version": "1.18.1",
+          "version_code": 5937,
+          "format": "XAPK",
+          "file": "1.18.1.xapk"
+        },
+        {
+          "version": "2.0.0",
+          "version_code": 6078,
+          "format": "XAPK",
+          "file": "2.0.0.xapk"
+        },
+        {
+          "version": "2.1.0",
+          "version_code": 6125,
+          "format": "XAPK",
+          "file": "2.1.0.xapk"
+        },
+        {
+          "version": "2.2.0",
+          "version_code": 6156,
+          "format": "XAPK",
+          "file": "2.2.0.xapk"
+        },
+        {
+          "version": "2.3.0",
+          "version_code": 6199,
+          "format": "APK",
+          "file": "2.3.0-8f52ad33.apk"
+        },
+        {
+          "version": "2.3.0",
+          "version_code": 6199,
+          "format": "XAPK",
+          "file": "2.3.0.xapk"
+        },
+        {
+          "version": "2.3.1",
+          "version_code": 6209,
+          "format": "XAPK",
+          "file": "2.3.1.xapk"
+        },
+        {
+          "version": "2.4.0",
+          "version_code": 6291,
+          "format": "XAPK",
+          "file": "2.4.0.xapk"
+        },
+        {
+          "version": "2.5.0",
+          "version_code": 6333,
+          "format": "XAPK",
+          "file": "2.5.0.xapk"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "archives": [
+        {
+          "version": "2.6.0",
+          "version_code": 6430,
+          "format": "APK",
+          "file": "2.6.0.apk"
+        },
+        {
+          "version": "2.7.0",
+          "version_code": 6473,
+          "format": "APK",
+          "file": "2.7.0.apk"
+        },
+        {
+          "version": "2.8.0",
+          "version_code": 6511,
+          "format": "APK",
+          "file": "2.8.0.apk"
+        },
+        {
+          "version": "2.9.0",
+          "version_code": 6564,
+          "format": "APK",
+          "file": "2.9.0.apk"
+        },
+        {
+          "version": "2.10.0",
+          "version_code": 6606,
+          "format": "APK",
+          "file": "2.10.0.apk"
+        },
+        {
+          "version": "2.11.0",
+          "version_code": 6654,
+          "format": "XAPK",
+          "file": "2.11.0-c9973311.xapk"
+        },
+        {
+          "version": "2.11.0",
+          "version_code": 6654,
+          "format": "APK",
+          "file": "2.11.0.apk"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "archives": [
+        {
+          "version": "2.12.0",
+          "version_code": 6703,
+          "format": "XAPK",
+          "file": "2.12.0.xapk"
+        },
+        {
+          "version": "2.13.0",
+          "version_code": 6715,
+          "format": "APK",
+          "file": "2.13.0-1ca99c1d.apk"
+        },
+        {
+          "version": "2.13.0",
+          "version_code": 6715,
+          "format": "XAPK",
+          "file": "2.13.0.xapk"
+        },
+        {
+          "version": "2.14.0",
+          "version_code": 6719,
+          "format": "APK",
+          "file": "2.14.0-405f9c7a.apk"
+        },
+        {
+          "version": "2.14.0",
+          "version_code": 6719,
+          "format": "XAPK",
+          "file": "2.14.0.xapk"
+        },
+        {
+          "version": "2.15.1",
+          "version_code": 6779,
+          "format": "APK",
+          "file": "2.15.1.apk"
+        },
+        {
+          "version": "2.16.0",
+          "version_code": 6809,
+          "format": "APK",
+          "file": "2.16.0.apk"
+        },
+        {
+          "version": "2.17.0",
+          "version_code": 6825,
+          "format": "XAPK",
+          "file": "2.17.0-55155d90.xapk"
+        },
+        {
+          "version": "2.17.0",
+          "version_code": 6825,
+          "format": "XAPK",
+          "file": "2.17.0.xapk"
+        },
+        {
+          "version": "2.18.0",
+          "version_code": 6829,
+          "format": "XAPK",
+          "file": "2.18.0.xapk"
+        },
+        {
+          "version": "2.19.0",
+          "version_code": 6930,
+          "format": "XAPK",
+          "file": "2.19.0.xapk"
+        },
+        {
+          "version": "2.20.0",
+          "version_code": 6980,
+          "format": "XAPK",
+          "file": "2.20.0.xapk"
+        },
+        {
+          "version": "2.21.0",
+          "version_code": 6984,
+          "format": "XAPK",
+          "file": "2.21.0.xapk"
+        },
+        {
+          "version": "2.22.0",
+          "version_code": 6988,
+          "format": "XAPK",
+          "file": "2.22.0.xapk"
+        },
+        {
+          "version": "2.23.0",
+          "version_code": 6990,
+          "format": "XAPK",
+          "file": "2.23.0.xapk"
+        },
+        {
+          "version": "2.24.1",
+          "version_code": 6995,
+          "format": "XAPK",
+          "file": "2.24.1.xapk"
+        },
+        {
+          "version": "2.25.0",
+          "version_code": 6997,
+          "format": "XAPK",
+          "file": "2.25.0.xapk"
+        },
+        {
+          "version": "2.27.0",
+          "version_code": 7002,
+          "format": "XAPK",
+          "file": "2.27.0.xapk"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "name": "res/raw/gru_data_cb1_3_0_5_bin_enc",
+      "bytes": 328560,
+      "sha256": "2719682f6dc9c9f165606e2384c62e18a500e19b515bdfc5cf186d16247fdd9d",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_cb1_3_0_5_bin_iv",
+      "bytes": 33,
+      "sha256": "5e1d0f882c0358238913122200a3b847c3ad9e330d983dc57c93e97906f2fa2e",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_ce1_cluster_3_0_3_bin_enc",
+      "bytes": 328560,
+      "sha256": "9d6e9ff5afe40da1f0edde589b573ac47ceb1de7f73106bced3401bc6ffe4c3e",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_ce1_cluster_3_0_3_bin_iv",
+      "bytes": 33,
+      "sha256": "bb60205a331cb10dd2c6eaa6d9ace765f828463f49c330bae7ab02add15cd285",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_ce2_3_0_6_bin_enc",
+      "bytes": 328560,
+      "sha256": "0306ade489afbd8fd9003c2fd75105b2363290ab043f7e60def59e8f5fc32822",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_ce2_3_0_6_bin_iv",
+      "bytes": 33,
+      "sha256": "c1e714631579844236ceebf3eb7fc3791f53ddc41ee9498ac2242fb2060b0243",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_glint_cluster_3_0_4_bin_enc",
+      "bytes": 328560,
+      "sha256": "e7b474a771c540d9b17076fa900318de93f6deefe449925b67c82799b39e0dab",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_glint_cluster_3_0_4_bin_iv",
+      "bytes": 33,
+      "sha256": "cc6d386e419890f8dde51bb5e9720f36c21a5c15687d6d5f83759163b0535489",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_m1_cluster_3_0_3_bin_enc",
+      "bytes": 328560,
+      "sha256": "39b86ca74494f23ea86d9889beaf83e8e2ceabbb112b56e2dd3c9137c34dee88",
+      "asset_sets": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "res/raw/gru_data_m1_cluster_3_0_3_bin_iv",
+      "bytes": 33,
+      "sha256": "249735d22ca47fdf93bd37a024d2ebcd75b356bedf4b8fe14e0f9cbb78831d3e",
+      "asset_sets": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "res/raw/kpi_angles_1_2_0_json_enc",
+      "bytes": 3488,
+      "sha256": "72dd67b4910f1e0c750134f6ab957c8f8fb1b9c294e27c16a7212325714aefa4",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/kpi_angles_1_2_0_json_iv",
+      "bytes": 33,
+      "sha256": "31fda50690e3f96d6178cc1b0c009705cd30081bae4fb80c00681e23dc0ff67e",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/kpi_speed_ranges_json_enc",
+      "bytes": 1376,
+      "sha256": "07c18156292288e541aff05a14ef537c0f0013bed502f101693921c1b017c830",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/kpi_speed_ranges_json_iv",
+      "bytes": 33,
+      "sha256": "d93e5243c13965050bb8fa283af31bfaa8a5c6eeb8bf00935104cbdf73976dc0",
+      "asset_sets": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_6_02_12_2020_e2_json_enc",
+      "bytes": 5328,
+      "sha256": "3234edaf35047991290c7e1d59273897459b3fb6509b9247d29b4d2ac799e84c",
+      "asset_sets": [
+        1
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_6_02_12_2020_e2_json_iv",
+      "bytes": 33,
+      "sha256": "d127e6d413e4d8d293dd77429ba75a85335bbf88a228b18db3e135eee134df6e",
+      "asset_sets": [
+        1
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_7_restricted_json_enc",
+      "bytes": 5328,
+      "sha256": "e0896b28d091085eb78d451cfc69c5d430f4e5efef6afc4bcfae8a8351b7f41d",
+      "asset_sets": [
+        1
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_7_restricted_json_iv",
+      "bytes": 33,
+      "sha256": "319f14f958ec60c612df2a37de1354b8581c04018fb702bc15f34c902aae64b5",
+      "asset_sets": [
+        1
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_8_e2_json_enc",
+      "bytes": 5728,
+      "sha256": "02354df32f0b11b9e0af1f4acdb4e94b21707560a487b2e419149922b4a1a276",
+      "asset_sets": [
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_8_e2_json_iv",
+      "bytes": 33,
+      "sha256": "bebd9c1eba434e66d33a0dd0b240e20c255512c5f25e1aa5ac9eff5dc0bed819",
+      "asset_sets": [
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_8_restricted_json_enc",
+      "bytes": 5728,
+      "sha256": "b583d26df34073ee3b2dbc110f2f05c01550c3b778a954711d4dbf74d87a31f1",
+      "asset_sets": [
+        2,
+        3
+      ]
+    },
+    {
+      "name": "res/raw/zone_validator_1_8_restricted_json_iv",
+      "bytes": 33,
+      "sha256": "e9d44112e070c5fec1bc7445b435992c8e7b49b85908b9e2c379dcfbb28f313a",
+      "asset_sets": [
+        2,
+        3
+      ]
+    }
+  ]
+}

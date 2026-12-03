@@ -33,7 +33,7 @@ The family byte and the file-transfer request's brushing-file selector are separ
 
 **Timing.** `sample_span_ms` counts every 500 ms interval. `active_time_ms` counts intervals selected by the first mask. Adopt instead stores a single 16-bit excluded-interval count when the sample count is positive. Its native duration is (sample count − excluded count) × 500 ms. An empty Adopt record has no extension. Original app scores, displayed time rounding and mouth-zone estimates still require verification against an app session.
 
-**Coverage.** For Classic and Glimmer, those eight bytes are features consumed by a separate processing stage. The native builder can compute recurrent-model clusters and produces a processed 16-zone brushing record. Treating one of the feature bytes as a zone number would yield spurious coverage. Retaining the original file and samples allows later classifier work. Adopt's supported summary contains time alone.
+**Coverage.** For Classic and Glimmer, those eight bytes are features consumed by a separate processing stage. The native builder can compute recurrent-model clusters and produces a processed 16-zone brushing record. The replay of the native Classic preprocessing shows that motion in pauses can change the inputs used by the model without changing active time. Retain the complete file, including paused samples, for classifier work. Adopt's supported summary contains time alone. [Native model input comparison](native-replay-coverage.md#reproduce-the-stored-classic-model-inputs)
 
 ## Evidence and verification
 

@@ -32,8 +32,8 @@ def expect(label, actual, expected):
         raise ValueError(f"{label}: expected {expected!r}, got {actual!r}")
 
 
-class NativeCheckup:
-    """Invoke the original serializer and public checkup API in an emulated ARM64 process."""
+class NativeLibrary:
+    """Load the verified Android library into an isolated ARM64 process."""
 
     def __init__(self, library):
         self.cpu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
@@ -63,8 +63,6 @@ class NativeCheckup:
                 self.cpu.mem_write(BASE + relocation["r_offset"], struct.pack("<Q", address))
         self.imports_by_address = {address: name for name, address in imports.items()}
         self.cpu.hook_add(UC_HOOK_CODE, self.libc, begin=CALLS, end=CALLS + 4 * len(imports) - 1)
-        config = self.call(0x1A1B08, 0, 0)  # new CheckupCalculatorConfig()
-        self.calculator = self.call(0x1DBABC, 0, 0, config, 0)
 
     def allocate(self, size):
         address = self.heap
@@ -110,6 +108,15 @@ class NativeCheckup:
         self.cpu.emu_start(BASE + entry, STOP, count=1500000)
         expect(f"return from {entry:#x}", self.cpu.reg_read(arm.UC_ARM64_REG_PC), STOP)
         return self.cpu.reg_read(arm.UC_ARM64_REG_X0)
+
+
+class NativeCheckup(NativeLibrary):
+    """Invoke the original serializer and public checkup API."""
+
+    def __init__(self, library):
+        super().__init__(library)
+        config = self.call(0x1A1B08, 0, 0)  # new CheckupCalculatorConfig()
+        self.calculator = self.call(0x1DBABC, 0, 0, config, 0)
 
     def to_json(self, brushing):
         output = DATA + 0x3000

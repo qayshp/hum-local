@@ -14,3 +14,25 @@ The library's SHA-256 must equal `869e4da994adf90996a766dd61c98581228d002fafe000
 The helper constructs an empty native 16-zone brushing, supplies synthetic passes to the original JSON reader, calls the original serializer, and computes the default checkup. It compares all 16 zone percentages and the whole-mouth result in each case, including the 16 runs where only one zone was brushed. It also checks the supplied session time and duration, two known JSON reader/writer conversions, and the exact bytes of the native two-pass fixture. The cases include no recordings from people or brushes. [Case expectations](../evidence/native-coverage-default.json) · [Native two-pass fixture](../tests/fixtures/native-processed-v1.json) · [What the measured values mean](native-coverage.md)
 
 On Ubuntu 24.04 arm64 under WSL, Python 3.12.3 verified 28 cases and the fixture in 6.2 seconds. A disagreement or library mismatch produces a nonzero exit code and identifies the failed comparison. The Python coverage importer and live BLE transport have separate tests.
+
+## Reproduce the stored Classic model inputs
+
+Run the second verifier against the same original library and Python environment.
+
+```sh
+python tools/verify_native_clusters.py /path/to/libkml_jni.so
+```
+
+Five synthetic Classic recordings pass through the original file parser at `0x46963c` and `computeRNNClusters` at `0x265794`. The verifier checks the parsed activity flags, the output cluster ranges, and yaw values in the model input windows. It compares all 26 floats per model input row for the baseline and trailing-pause control. It uses a fixed test window of 12 rows. The ordinary builder obtains its window size from the loaded model before calling the same routine. The replay runs the parsing, yaw adjustment and clustering code. It ends at the inputs to the model.
+
+Each fixture retains 32 active intervals and 16 seconds of active time. The yaw values below are exact for the synthetic inputs.
+
+| Change from the baseline | Native result |
+| --- | --- |
+| Leave all yaw values constant | Active yaw centers at 0° and the first model window has yaw 0° in all 12 rows. |
+| Change only the 48 internal paused samples | The normalized yaw of the retained active samples becomes −110°. The first model window contains three padding rows followed by nine rows at −110°. |
+| Change one active sample | The changed sample appears as +110° yaw in the second model window. |
+| Prepend five paused samples | The first retained active yaw becomes +98° and appears in the first model window after its padding. |
+| Append six paused samples | The normalized samples and complete model windows match the baseline. |
+
+In the original routine, the yaw computation precedes the stable partition that removes paused samples. An implementation that removes pauses before this processing can discard information that affects the model's inputs. Keep the unmodified file when recovering a session. The five cases establish the input difference on a fixed build. They supply no estimate of what surface the model would select. [Stored-file layout](stored-files.md) · [Packaged model requirements](native-coverage.md#where-the-raw-file-path-still-depends-on-colgate)
