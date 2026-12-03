@@ -9,6 +9,7 @@ from threading import Thread
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from .ios_history_report import write_history_report
 from .ios_recover import _is_encrypted, recover_backup
 
 
@@ -80,6 +81,16 @@ def run_recovery(queue, backup, output, password, selection, upgrade, node, read
         queue.put((result, None))
 
 
+def run_history_report(queue, source, output):
+    try:
+        count = write_history_report(source, output)
+    except (OSError, ValueError, OverflowError, RecursionError) as error:
+        queue.put(f"Could not save the iPhone report. {error}")
+    else:
+        records = "brushing record" if count == 1 else "brushing records"
+        queue.put(f"Saved the iPhone report with {count:,} {records} to {output}.")
+
+
 class IPhoneRecoveryWindow:
     def __init__(self, root, node, reader):
         self.root, self.node, self.reader = root, node, reader
@@ -132,11 +143,14 @@ class IPhoneRecoveryWindow:
         self.recover.pack(side="left")
         self.view = ttk.Button(buttons, text="View recovered brushings", command=self.open_history, state="disabled")
         self.view.pack(side="left", padx=(8, 0))
+        self.report = ttk.Button(buttons, text="Save report for iPhone…", command=self.save_report, state="disabled")
+        self.report.pack(side="left", padx=(8, 0))
         self.refresh()
 
     def refresh(self, _event=None):
         ready = self.backup.get() and self.parent.get() and (not self.choices or self.candidates.current() >= 0)
         self.recover.configure(state="normal" if ready and self.queue is None else "disabled")
+        self.report.configure(state="normal" if self.brushings and self.queue is None else "disabled")
 
     def backup_changed(self, _event=None):
         self.choices = []
@@ -258,11 +272,47 @@ class IPhoneRecoveryWindow:
             window = HistoryWindow(tk.Toplevel(self.root))
             window._load(self.brushings, IPHONE_EXPORT)
 
+    def save_report(self):
+        if self.brushings is None or self.queue is not None:
+            return
+        filename = filedialog.asksaveasfilename(parent=self.root, title="Save recovered history for Hum Coach",
+                                                initialdir=str(self.brushings.parent),
+                                                initialfile="colgate-history-for-iphone.json", defaultextension=".json",
+                                                filetypes=[("Hum Coach report", "*.json")], confirmoverwrite=False)
+        if not filename:
+            return
+        output = Path(filename)
+        try:
+            if output.resolve().is_relative_to(Path(self.backup.get()).resolve()):
+                raise ValueError("Choose a save location outside the original backup folder.")
+        except (OSError, ValueError) as error:
+            self.status.set(str(error))
+            return
+        self.queue = SimpleQueue()
+        self.refresh()
+        self.status.set("Preparing the recovered brushing report for Hum Coach.")
+        self.progress.grid()
+        self.progress.start()
+        Thread(target=run_history_report, args=(self.queue, self.brushings, output)).start()
+        self.root.after(75, self.finish_report)
+
+    def finish_report(self):
+        try:
+            message = self.queue.get_nowait()
+        except Empty:
+            self.root.after(75, self.finish_report)
+            return
+        self.queue = None
+        self.progress.stop()
+        self.progress.grid_remove()
+        self.status.set(message)
+        self.refresh()
+
     def close(self):
         if self.queue is None:
             self.root.destroy()
         else:
-            self.status.set("Recovery is still running. You can close this window when it finishes.")
+            self.status.set("The current task is still running. You can close this window when it finishes.")
 
 
 def main(argv=None):

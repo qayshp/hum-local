@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -106,3 +107,39 @@ class RecoveryWindow(unittest.TestCase):
             self.window.start()
             self.finish()
         self.assertEqual(recover.call_args.kwargs["selection"], (right["domain"], right["app_path"]))
+
+    def test_save_report_uses_recovered_rows_and_keeps_existing_files(self):
+        backup = backup_at(self.parent / "backup")
+        self.window.backup.set(str(backup))
+        self.assertTrue(self.window.report.instate(["disabled"]))
+        source = self.parent / "iphone-brushings.jsonl"
+        recovered = json.dumps({"source": "iOS Realm", "table": "KLBrushing", "row": 1,
+                                "fields": {"durationMs": 92000}}).encode("utf-8") + b"\n"
+        source.write_bytes(recovered)
+        result = {"state": "recovered", "selected": {"row_count": 1}, "candidates": [], "brushings": str(source)}
+        with (
+            patch("hum_local.ios_recovery_window.subprocess.run", return_value=SimpleNamespace(returncode=0)),
+            patch("hum_local.ios_recovery_window.recover_backup", return_value=result),
+        ):
+            self.window.start()
+            self.finish()
+        self.assertFalse(self.window.report.instate(["disabled"]))
+
+        destination = self.parent / "for-iphone.json"
+        with patch("hum_local.ios_recovery_window.filedialog.asksaveasfilename",
+                   side_effect=["", str(backup / "inside.json"), str(destination), str(destination)]):
+            self.window.report.invoke()
+            self.assertIsNone(self.window.queue)
+            self.window.report.invoke()
+            self.assertIn("outside the original backup", self.window.status.get())
+            self.assertFalse((backup / "inside.json").exists())
+            self.window.report.invoke()
+            self.finish()
+            self.assertIn("with 1 brushing record to", self.window.status.get())
+            report = destination.read_bytes()
+            self.assertEqual(json.loads(report)["records"][0]["duration_ms"], 92000)
+            self.window.report.invoke()
+            self.finish()
+            self.assertIn("already exists", self.window.status.get())
+        self.assertEqual(destination.read_bytes(), report)
+        self.assertEqual(source.read_bytes(), recovered)

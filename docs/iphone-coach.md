@@ -4,7 +4,7 @@ Hum Coach provides a two-minute timer with four timed area prompts. It starts co
 
 ## Try the prototype
 
-Open [`ios/HumCoach.xcodeproj`](../ios/HumCoach.xcodeproj) on a Mac with Xcode. Select the **HumCoach** scheme and an iPhone simulator, then run the app. Choose **Try demo** to see the area prompts, a pause and resume, and the two-minute completion screen. The demo takes about 17 seconds and has a separate practice state. History only records completed observations from a brush.
+Open [`ios/HumCoach.xcodeproj`](../ios/HumCoach.xcodeproj) on a Mac with Xcode. Select the **HumCoach** scheme and an iPhone simulator, then run the app. Choose **Try demo** to see the area prompts, a pause and resume, and the two-minute completion screen. The demo takes about 17 seconds and keeps its practice run separate from saved brushings.
 
 The target requires iOS 17 or later. To run on an iPhone, add your Apple account to Xcode, select a team in the app target's **Signing & Capabilities** settings, and choose your connected iPhone as the run destination. [Apple's Xcode instructions](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 
@@ -50,6 +50,22 @@ The capture preserves the original raw motion and motor notification bytes, phon
 3. Open **History** and use **Show brushings** to see all sessions, a person's sessions, or unassigned sessions. Use the **Person** control on a row to assign or correct it.
 
 Multiple brushes can belong to one person. The coach records the person selected when it first sees the motor start. Change the assignment before the next brushing when a handle changes hands. Assign older observations and downloaded recordings individually after checking who used the handle at the time.
+
+## View recovered Colgate history
+
+First recover the brushing rows from a completed computer backup of the iPhone that used Colgate Connect. In the Windows recovery app, select **Save report for iPhone** after recovery succeeds. From a Mac or Windows checkout, generate the same report from the recovered `iphone-brushings.jsonl`. Choose a new output file in a private folder. [Recover the Colgate database](ios-local-history.md#recover-brushing-history-from-one-backup)
+
+```sh
+python -m hum_local.ios_history_report private/iphone-brushings.jsonl private/colgate-for-iphone.json
+```
+
+Add `--roster private/family-roster.json` to include profile assignments you have verified for that export. Without a match, the report keeps the original profile ID and shows the person as **Unassigned**. [Verify profile links](ios-local-history.md#review-profile-links-before-assigning-history) · [Roster format](ios-local-history.md#combine-iphone-rows-with-local-brush-history)
+
+1. Put the JSON report somewhere you can open with Files on the iPhone.
+2. In Hum Coach, open **History → Recovered Colgate history → Import recovery report** and select the report.
+3. Open the saved report, filter by person if assignments are available, and select a brushing to see its saved dates and measurements. Records with a time and explicit offset appear newest first, followed by the other records in source order. The details show the duration converted from `durationMs` when available and label the separate reported value whose unit is unknown. Under **Time by surface**, an explicit zero appears as **0 s** and missing measurements appear as **Missing**.
+
+The report keeps the source export's name and SHA-256, and the source line and Realm row for each session. Both the Windows and iPhone tools work offline. A report can contain up to 25,000 rows and use up to 32 MiB. Re-importing a report from the same original export refreshes its saved copy, including any updated roster assignments. Keep the original `iphone-brushings.jsonl` and the report privately. Use **Export recovery report** to save the exact report through Files, separately from Hum Coach's regular history backup.
 
 ## Back up the iPhone coach's history
 
@@ -107,7 +123,9 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
-Seventy-eight unit tests and four UI tests passed with Xcode 27.2 on isolated iOS 27.2 simulators. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration, motion-capture limits, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. Check-up tests cover mismatched originals, incompatible model codes, repeat imports, and adding a score while preserving the recording's local family assignment. The UI tests exercise Timer, Garden, Surfaces, and family history filters. In the Surfaces practice, the prompt held at the inside of the upper front teeth during the simulated pause. The Garden test checks the paused pot, four completed blooms, and empty history after practice. Speech tests verify cue timing and cancellation without playing audio. Separate tests with simulated Bluetooth callbacks verify interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical iPhone audio playback and Bluetooth validation remain pending.
+Eighty-two unit tests and four UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration, motion-capture limits, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. Check-up tests cover mismatched originals, incompatible model codes, repeat imports, and adding a score while preserving the recording's local family assignment. The UI tests exercise Timer, Garden, Surfaces, and family history filters. In the Surfaces practice, the prompt held at the inside of the upper front teeth during the simulated pause. The Garden test checks the paused pot, four completed blooms, and empty history after practice. Speech tests verify cue timing and cancellation without playing audio. Separate tests with simulated Bluetooth callbacks verify interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical iPhone audio playback and Bluetooth validation remain pending.
+
+Recovered history tests cover original date strings, typed profile IDs, refresh of a report from the same source, and recovery from an unreadable report alongside a valid one. The Swift reader on the Mac imported and reopened a Python-generated report of 25,000 sessions without changing a byte. The converter rejected an additional row before publishing an output file.
 
 Eight queue tests exercise the command sequence and stop conditions with a synthetic transport. These include three distinct recordings, a repeated selection, a changed pending count, a stop during transfer, and failures during receipt saving, file transfer or confirmation. They check that each verified original is saved before the next count request and stays saved when a later read fails. In a separate simulator run with a synthetic Bluetooth connection, the History screen saved all three fixture files and reopened them after relaunch. A second run selected **Stop after current recording**, kept the first file, and finished without selecting the next one.
 

@@ -31,7 +31,7 @@ Use a new output folder outside the backup and create its parent first. The comm
 
 If several different databases contain brushing rows, the command reports the ambiguity and keeps the output path free for a new run. Review the reported domain and app path, then pass them with `--realm DOMAIN APP_PATH`. Recover distinct databases into separate folders to preserve their provenance. Use `--upgrade-copy` when an older Realm format requires an upgrade on a disposable copy. [Review profile links](#review-profile-links-before-assigning-history)
 
-Open `iphone-brushings.jsonl` in **History.cmd → Open phone history → iPhone Realm export**, or include it in the [family timeline](#combine-iphone-rows-with-local-brush-history). Both recovery files can contain family information. Keep them in a private folder.
+Open `iphone-brushings.jsonl` in **History.cmd → Open phone history → iPhone Realm export**, or include it in the [family timeline](#combine-iphone-rows-with-local-brush-history). To view these sessions in Hum Coach, make a recovery report and import it on the iPhone. Both recovery files can contain family information. Keep them in a private folder. [View recovered Colgate history on the iPhone](iphone-coach.md#view-recovered-colgate-history)
 
 On the MacBook, the command recovered both files from unencrypted and encrypted synthetic backups containing native Realm databases. The encrypted run used one hidden password prompt. A synthetic version-23 Realm opened with `--upgrade-copy`. Distinct populated databases triggered an ambiguity report, and an explicit selection exported the chosen database. Every input file and directory entry matched the originals after recovery.
 
@@ -39,11 +39,13 @@ On the MacBook, the command recovered both files from unencrypted and encrypted 
 
 Extract the Windows bundle whose filename ends in `-iphone-recovery.zip`. Open **iPhone Recovery.cmd**, choose a completed Apple Devices or iTunes backup, then choose where to save the recovered records. The list includes backups found in the standard Windows locations. **Choose folder…** opens an archived backup from elsewhere. In Apple Devices, **General → Manage Backups → Show in Explorer** opens the folder to select. [Apple's backup locations](https://support.apple.com/en-us/108809)
 
-Select **Recover brushing records**. Enter the existing backup password if the backup is encrypted. Choose a database if the app finds multiple populated candidates. If an older database cannot be opened, retry with the option to upgrade a temporary copy. The tool creates a new `Colgate iPhone history` folder inside the destination you chose and writes the brushing and profile exports there. Use **View recovered brushings** to open the results in Hum Local.
+Select **Recover brushing records**. Enter the existing backup password if the backup is encrypted. Choose a database if the app finds multiple populated candidates. If an older database cannot be opened, retry with the option to upgrade a temporary copy. The tool creates a new `Colgate iPhone history` folder inside the destination you chose and writes the brushing and profile exports there. Use **View recovered brushings** to open the results on Windows, or **Save report for iPhone** to prepare a file for Hum Coach. [Open the report in Hum Coach](iphone-coach.md#view-recovered-colgate-history)
 
 The bundle includes its own Python, x64 Node.js, Realm reader, and encrypted-backup reader. Recovery runs locally using the existing backup. Keep the two exported files in a local folder you use for private records.
 
 Both portable builds passed the same window-level checks from freshly extracted ZIPs on a Windows ARM64 host. Encrypted and unencrypted synthetic backups produced the expected exports. Cancelling a password prompt or entering an incorrect password left the destination empty. The ARM64 build also recovered an older Realm after a temporary upgrade and recovered the selected database when two different populated candidates were present. Checksums of the synthetic input backups stayed the same.
+
+In a freshly extracted ARM64 build, **Save report for iPhone** produced the same report bytes as the command line for both encrypted and unencrypted synthetic backups. It preserved 15 measured surfaces, including a recorded zero, and left the missing surface unavailable. The original backup files and previously saved report stayed intact during the retry checks.
 
 #### Run from a checkout
 

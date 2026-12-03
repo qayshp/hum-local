@@ -2,7 +2,7 @@
 
 Choose the ZIP matching your computer's system type. Windows lists it in **Settings → System → About**. Use `arm64` for an ARM-based PC and `amd64` for an Intel or AMD x64 PC.
 
-1. Extract the whole ZIP to a folder. Open the extracted top-level folder.
+1. Extract the whole ZIP to a short folder path such as `C:\HumLocal`. Open the extracted top-level folder. The bundled recovery dependencies can exceed the Windows path limit when extracted deep inside other folders.
 2. Double-click **Coach demo.cmd** for the 15-second demonstration.
 3. To use a brush, close Colgate Connect on the paired phone, wake the handle, and double-click **Coach.cmd**. Choose its name, select **Connect**, and wait for **Ready**. Start the brush with its own button.
 4. Open **Garden.cmd** to use the same chooser and timer with a garden activity. Open **Garden demo.cmd** for its demonstration.
@@ -41,7 +41,7 @@ Select a brushing with recorded area data and choose **View surface times**. The
 
 ## Recover a Colgate Connect iPhone history backup
 
-The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Choose a completed local Apple Devices or iTunes backup and a destination folder. If the backup is encrypted, enter the existing password in the hidden prompt. The app exports the available brushing records and evidence for matching profiles to people. Select **View recovered brushings** to open the history. [Recover an iPhone backup on Windows](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#run-recovery-in-windows)
+The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Choose a completed local Apple Devices or iTunes backup and a destination folder. If the backup is encrypted, enter the existing password in the hidden prompt. The app exports the available brushing records and evidence for matching profiles to people. Select **View recovered brushings** to open the history on Windows, or **Save report for iPhone** to prepare a file for Hum Coach. [Recover an iPhone backup on Windows](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#run-recovery-in-windows) · [Open the report in Hum Coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#view-recovered-colgate-history)
 
 ## Save Colgate check-up screenshots
 

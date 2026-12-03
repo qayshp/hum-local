@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, nullcontext
 import csv
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -303,9 +303,9 @@ def _ios_coverage(record):
     return ("decoded", sum(surface.effective_ms is not None for surface in times)), times
 
 
-def _ios_rows(path, people, with_person):
+def _ios_rows(path, people, with_person, *, stream=None):
     resolved = path.resolve()
-    with path.open(encoding="utf-8-sig") as stream:
+    with (path.open(encoding="utf-8-sig") if stream is None else nullcontext(stream)) as stream:
         for line_number, line in enumerate(stream, 1):
             try:
                 record = json.loads(line)

@@ -378,6 +378,14 @@ private struct HistorySheet: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("history-empty")
                 }
+                Section {
+                    NavigationLink {
+                        RecoveredHistoryView()
+                    } label: {
+                        Label("Recovered Colgate history", systemImage: "tray.full")
+                    }
+                    .accessibilityIdentifier("recovered-history-link")
+                }
                 backupSection
                 if !model.historyNotices.isEmpty {
                     Section("Backup notices") {

@@ -34,6 +34,9 @@
 		A0000000000000000000005D /* StoredCheckup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000C /* StoredCheckup.swift */; };
 		A0000000000000000000005E /* MotionCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000D /* MotionCapture.swift */; };
 		A0000000000000000000005F /* MotionCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000E /* MotionCaptureTests.swift */; };
+		A00000000000000000000068 /* RecoveredHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000006 /* RecoveredHistory.swift */; };
+		A00000000000000000000069 /* RecoveredHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000007 /* RecoveredHistoryView.swift */; };
+		A0000000000000000000006A /* RecoveredHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000008 /* RecoveredHistoryTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -85,6 +88,9 @@
 		A0000000000000000000000C /* StoredCheckup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredCheckup.swift; sourceTree = "<group>"; };
 		A0000000000000000000000D /* MotionCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionCapture.swift; sourceTree = "<group>"; };
 		A0000000000000000000000E /* MotionCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionCaptureTests.swift; sourceTree = "<group>"; };
+		A00000000000000000000006 /* RecoveredHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveredHistory.swift; sourceTree = "<group>"; };
+		A00000000000000000000007 /* RecoveredHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveredHistoryView.swift; sourceTree = "<group>"; };
+		A00000000000000000000008 /* RecoveredHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveredHistoryTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -128,6 +134,8 @@
 				A0000000000000000000000A /* CoachSpeech.swift */,
 				A0000000000000000000000C /* StoredCheckup.swift */,
 				A0000000000000000000000D /* MotionCapture.swift */,
+				A00000000000000000000006 /* RecoveredHistory.swift */,
+				A00000000000000000000007 /* RecoveredHistoryView.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -145,6 +153,7 @@
 				A00000000000000000000018 /* HistoryStorageTests.swift */,
 				A0000000000000000000000B /* CoachSpeechTests.swift */,
 				A0000000000000000000000E /* MotionCaptureTests.swift */,
+				A00000000000000000000008 /* RecoveredHistoryTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -255,6 +264,8 @@
 				A0000000000000000000005B /* CoachSpeech.swift in Sources */,
 				A0000000000000000000005D /* StoredCheckup.swift in Sources */,
 				A0000000000000000000005E /* MotionCapture.swift in Sources */,
+				A00000000000000000000068 /* RecoveredHistory.swift in Sources */,
+				A00000000000000000000069 /* RecoveredHistoryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -272,6 +283,7 @@
 				A0000000000000000000004F /* HistoryStorageTests.swift in Sources */,
 				A0000000000000000000005C /* CoachSpeechTests.swift in Sources */,
 				A0000000000000000000005F /* MotionCaptureTests.swift in Sources */,
+				A0000000000000000000006A /* RecoveredHistoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
