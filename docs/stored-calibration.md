@@ -4,6 +4,23 @@ The Classic file preserves one feature sample every half second. Each sample has
 
 For a calibration trial, preserve a newly queued Classic file and the observer marks for **the same original brushing**. Use the [paired hardware trial](hardware-trial.md#capture-live-motion-during-the-same-trial) on an initially empty spare to check whether a handle produces a file under raw streaming. It saves both live channels and tries to retrieve two identical copies of the queued record. A physical paired run is still pending. For anatomical calibration, preserve independent observer marks, and compare the device timestamp, duration, and distinctive transitions. The Classic record uses a one-second device timestamp and implicit half-second intervals. Use independently observed timing to bound where those intervals fit on the host clock. If the plausible origin remains unknown, leave the record unlabeled.
 
+## Compare internal pauses before choosing label offsets
+
+`stored_alignment` compares a trial's raw motor transitions with the activity bits in its CRC-verified Classic file. It considers complete pauses followed by a resume in each recording. It leaves out the leading and trailing edges of the Classic file, and any final motor-off period that leads only to session end. Those edges can reflect where recording stopped. Equal active durations alone cannot establish the alignment.
+
+```sh
+python -m hum_local.stored_alignment private/paired-trial/history/first.brush private/paired-trial/motor.jsonl \
+  --max-host-delay 0.20 --stored-edge-uncertainty 0.50
+```
+
+The example bounds are illustrative. Set `--max-host-delay` to a supported upper bound on the delay between the motor transition and the logged host arrival. The symmetric `--stored-edge-uncertainty` must cover uncertainty in placing the Classic boundary, drift over the recording, and any timestamp rounding. The passive recorder rounds host arrivals to milliseconds. Supply `--origin-window MIN MAX` only if you have independent bounds for the beginning of the first stored half-second interval on the same host elapsed clock.
+
+For a host arrival at `h`, a stored boundary at `s`, a delay limit `d`, and edge uncertainty `u`, the corresponding time shift must lie in `[h − d − s − u, h − s + u]`. The report intersects those ranges and any independent origin window. It lists the input transitions and the SHA-256 of the stored file. A `compatible` range means the pauses can fit under those stated assumptions. `incompatible` means the intervals share no possible offset. `unmatched_pauses` means the two streams disagreed on the pause sequence. `underdetermined` means neither stream supplied an internal pause. The last three results return no offset range.
+
+The relationship between the brush's stored activity flags and its live motor-state flags remains unverified on a physical Hum. A paired fixture already illustrates the distinction. Both sources report 35 active seconds, but the stored frame has continuous activity and the live motor log has an internal pause. The comparison returns `unmatched_pauses`. Use independent observations before treating a compatible range as a bound for anatomical labels.
+
+## Assign observed labels with a reviewed alignment
+
 Use the existing observer CSV with its original host-time basis. Supply the earliest and latest plausible host times for the beginning of the first stored half-second interval. Negative seconds are allowed if the stored session could have started before the host time origin. Use bounds that also cover possible drift over the session. The bounds below are an example.
 
 ```sh

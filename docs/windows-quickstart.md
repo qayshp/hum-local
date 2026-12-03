@@ -96,6 +96,8 @@ To check both live notifications and repeatable storage retrieval, use a spare b
 
 Add `--motion-hand right` or `--motion-hand left` to capture raw motion during the same trial and check whether the brush queues a recording with streaming enabled.
 
+After a completed trial, use `hum_local.stored_alignment` to compare pauses in `motor.jsonl` and `history/first.brush`. The comparison uses stated timing bounds and reports if the recordings support a common shift. [Pause comparison and timing assumptions](https://github.com/qayshp/hum-local/blob/main/docs/stored-calibration.md#compare-internal-pauses-before-choosing-label-offsets)
+
 ## Build from source
 
 Run the following in a Windows checkout on a machine that can run the target executable. Building initially downloads Python and the pinned dependency wheels. The builder supports local copies with `-RuntimeZip` and `-DependencyDirectory`. Use a new build-directory path. The archive and its SHA-256 file appear in the output directory.

@@ -72,6 +72,8 @@ For a repeatability trial, use a handle with exactly one disposable test brushin
 
 To check both live timing and the stored file from the same new brushing, run `python -m hum_local.hardware_trial BRUSH_ID --out-dir private/spare-trial` on an initially empty spare handle. Start the brush only after the ready message. Add `--motion-hand right` or `--motion-hand left` to check whether the handle also sends raw motion during the session and still queues a Classic file. [One-brushing hardware check](docs/hardware-trial.md)
 
+`python -m hum_local.stored_alignment` compares the live motor pauses with the internal pauses in that trial's Classic file under stated timing allowances. Use its report to review whether a common offset is plausible before aligning observer labels. [Compare the two recordings](docs/stored-calibration.md#compare-internal-pauses-before-choosing-label-offsets)
+
 The follow-up `history_probe --check-next` compares two select-and-read operations in a single open session across fresh connections. It uses exactly two disposable records to check whether the handle can expose more than one record without erasing either. [Two-record trial](docs/android-ble.md#checking-whether-selection-can-reach-a-second-record)
 
 Use `python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3` to keep a durable archive of captured files. It saves the selected recording before closing the file transfer and keeps a receipt per read. `inspect --export-to` exports all receipts, and `export` saves one receipt's original bytes. In Windows, use **Open archive** and **Save original recording** for the same single-file export. [Archive usage and disposable erase trial](docs/android-ble.md#keep-a-durable-archive)

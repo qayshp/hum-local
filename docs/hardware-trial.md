@@ -27,4 +27,6 @@ The trial writes `motion.jsonl` with all raw IMU packet bytes and decoded fields
 
 The trial disables the raw stream and closes its subscriptions before it reconnects to check the queue. If no valid motion arrived while the motor was observed on, or if stream cleanup failed, `motion_incomplete` records that outcome even when two repeatable Classic copies were saved. A paired hardware run can establish whether a tested handle still queues a Classic file with streaming enabled. [Stored calibration and alignment](stored-calibration.md)
 
+The offline comparison can check whether the live and stored pauses are consistent with a common timing offset. Keep the original `motor.jsonl` and a verified `.brush` from the same trial. The comparison reports disagreement and insufficient evidence as separate results. [Compare internal pauses](stored-calibration.md#compare-internal-pauses-before-choosing-label-offsets)
+
 The flow passed simulated Bluetooth tests with a pause, cue change, and two identical downloads. The paired test also checked stream shutdown before queue access and kept motion, motor time, and stored timing distinct. The physical trial on a family brush is still pending. [Motor details](motor.md) · [Classic file-service details](android-ble.md#checking-whether-a-read-keeps-the-record)
