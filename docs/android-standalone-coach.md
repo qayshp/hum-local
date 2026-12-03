@@ -23,9 +23,17 @@ After a session ends normally, **History** shows the brush's advertised name, wh
 
 Choose **Export JSON** in History and save the file in Android's file picker to make a portable copy. The export preserves the summary fields without raw motion samples or Bluetooth addresses.
 
+## Read one stored brushing over Bluetooth
+
+1. Wake your Hum Electric HE1 and leave its motor off. In Hum Local, tap **Find brushes**, grant **Nearby devices** access, and select the handle.
+2. Tap **Read stored brushing**. The app checks the firmware response and pending count, reads one Classic file, and saves the original in private app storage after checking its CRC. It then rechecks the pending count and closes the session. This path sends no erase command. [Classic file-transfer protocol](android-ble.md#file-transfer-for-he1-and-hb1) · [Android Bluetooth transfer](https://developer.android.com/develop/connectivity/bluetooth/ble/transfer-ble-data)
+3. Open **Stored recordings** to revisit a saved original. Choose **Export original recording** to copy the exact CRC-bearing `.brush` bytes. With the offline model imported, the app can score the original immediately after a read or from its saved receipt.
+
+Saving and exporting originals work before importing the model. Each request reads one queue entry. Repeat reads can return the same recording, in which case the app keeps one receipt per brush. Full backlog recovery and queue retention on physical brushes require verification. If the post-read queue check or close is unconfirmed, a successfully saved original stays available.
+
 ## Score a saved recording
 
-With **Offline model ready** showing, select **Score saved recording** and choose an original Classic v2 `.brush` file from a known Hum Electric HE1. Use the complete file exported from a Windows brush archive or Hum Coach for iPhone. The app verifies the file size, framing and CRC before scoring it on the phone. The Classic format identifies the recording layout. Confirm the handle model when choosing a file. [Windows originals](windows-quickstart.md#view-brushing-history) · [iPhone originals](iphone-coach.md#save-a-stored-brushing)
+With **Offline model ready** showing, select **Score saved recording** and choose an original Classic v2 `.brush` file from a known Hum Electric HE1. You can also open a local receipt under **Stored recordings** and choose **Score saved brushing**. The app verifies the file size, framing and CRC before scoring it on the phone. The Classic format identifies the recording layout. Confirm the handle model when choosing an imported file. [Windows originals](windows-quickstart.md#view-brushing-history) · [iPhone originals](iphone-coach.md#save-a-stored-brushing)
 
 The check-up displays estimated coverage using the model's default five seconds per surface. It shows the recording date, measured motor-on time, model-processed duration, and model-assigned time and pass count for each of the 16 surfaces.
 
@@ -38,5 +46,7 @@ On an offline ARM64 Android 16 emulator, the app imported the original model thr
 Two more sessions ran consecutively in the same app process. Switching from right-handed to left-handed coaching sent the corresponding stream controls, and the export contained all three sessions with distinct start times. The diagnostic build also still returned 15% default coverage for the synthetic Classic recording and 48 updates for the 1,200-sample live replay.
 
 The stored check-up was tested in airplane mode on the same Android and CPU architecture. An app update retained the previously imported model. The app displayed 15% estimated coverage, 16 seconds of motor-on time, 15.5 seconds of model-processed time, and all 16 surface rows for the invented Classic fixture. It rejected a damaged CRC and scored the valid file again in the same process. Android's save dialog stayed open while the app process was killed and recreated. The exported JSON matched the previous diagnostic result field for field, and the ARM64 Windows viewer opened it after attachment to the same original recording.
+
+The offline Android guest also read a queued recording over its Bluetooth stack from the synthetic Hum Electric. The first read completed before any model was imported. The complete 320-byte original survived an app force-stop and exported byte for byte. After model import, a repeat read displayed the 15% check-up and left one receipt. Across three Android reads, the fixture logged three stream requests, three closes, zero erase requests, and one file still pending. The Android exports of the raw file and its score opened together in the Windows history viewer. Separate runs verified that an empty queue stopped before file selection and that a file with a deliberately damaged CRC never became a saved receipt. [Synthetic brush and fixture](bluetooth-lab.md#stock-android-replay-fixture)
 
 A separate diagnostic test completed the two-minute, 16-area sequence, including two motor pauses. Connection and movement feedback on a physical Hum Electric still require verification. [Bluetooth lab results](android-bluetooth-coach.md#verified-behavior)

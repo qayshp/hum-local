@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -44,7 +45,11 @@ public final class CoachActivity extends Activity {
     private static final int EXPORT_HISTORY = 12;
     private static final int PICK_RECORDING = 13;
     private static final int EXPORT_SCORE = 14;
+    private static final int EXPORT_ORIGINAL = 15;
     private static final String SCORE_STATE = "stored_score";
+    private static final String RECORDING_STATE = "saved_recording";
+    private static final String RECORDING_NAME_STATE = "saved_recording_name";
+    private static final String RECORDING_NOTICE_STATE = "saved_recording_notice";
     private static final int PAPER = 0xfff1f7f5;
     private static final int INK = 0xff173731;
     private static final int MUTED = 0xff46615b;
@@ -60,14 +65,19 @@ public final class CoachActivity extends Activity {
     private boolean busy;
     private JSONObject latest;
     private StoredCheckup storedCheckup;
+    private String recordingId;
+    private String recordingName;
+    private String recordingNotice;
     private TextView setup;
     private TextView scanState;
     private TextView recent;
     private Button choose;
     private Button find;
     private Button start;
+    private Button readStored;
     private Button history;
     private Button scoreRecording;
+    private Button savedRecordings;
     private CheckBox leftHand;
     private LinearLayout brushes;
 
@@ -75,11 +85,19 @@ public final class CoachActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         home();
+        String savedRecording = state == null ? null : state.getString(RECORDING_STATE);
+        recordingId = savedRecording;
+        if (savedRecording != null) {
+            recordingName = state.getString(RECORDING_NAME_STATE);
+            recordingNotice = state.getString(RECORDING_NOTICE_STATE);
+        }
         if (state != null && state.getString(SCORE_STATE) != null) {
             try {
                 showStoredCheckup(StoredCheckup.parse(new JSONObject(state.getString(SCORE_STATE))));
             } catch (JSONException error) {
-                showScoreFailure("Choose the recording again to recreate its score.");
+                if (savedRecording == null) {
+                    showScoreFailure("Choose the recording again to recreate its score.");
+                }
             }
         }
         worker.execute(() -> {
@@ -95,6 +113,9 @@ public final class CoachActivity extends Activity {
                 archiveReady = ready;
                 latest = last;
                 refreshHome();
+                if (savedRecording != null && storedCheckup == null && savedRecording.equals(recordingId)) {
+                    openSavedRecording(savedRecording, recordingNotice);
+                }
             });
         });
     }
@@ -105,10 +126,15 @@ public final class CoachActivity extends Activity {
         if (storedCheckup != null) {
             state.putString(SCORE_STATE, storedCheckup.report.toString());
         }
+        if (recordingId != null) {
+            state.putString(RECORDING_STATE, recordingId);
+            state.putString(RECORDING_NAME_STATE, recordingName);
+            state.putString(RECORDING_NOTICE_STATE, recordingNotice);
+        }
     }
 
     private void home() {
-        storedCheckup = null;
+        clearRecording();
         LinearLayout page = page();
         TextView title = text("Hum Local", 36, INK);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -119,7 +145,7 @@ public final class CoachActivity extends Activity {
         add(page, choose, 16);
         find = button("Find brushes", false, this::requestDiscovery);
         add(page, find, 12);
-        scanState = text("", 16, MUTED);
+        scanState = text(selected == null ? "" : "Selected " + selected.label(), 16, MUTED);
         add(page, scanState, 6);
         brushes = new LinearLayout(this);
         brushes.setOrientation(LinearLayout.VERTICAL);
@@ -133,12 +159,16 @@ public final class CoachActivity extends Activity {
         add(page, leftHand, 8);
         start = button("Start coaching", true, this::startSession);
         add(page, start, 8);
+        readStored = button("Read stored brushing", false, this::readStoredBrushing);
+        add(page, readStored, 8);
         recent = text("", 16, MUTED);
         add(page, recent, 18);
         history = button("History", false, this::showHistory);
         add(page, history, 8);
         scoreRecording = button("Score saved recording", false, () -> pickDocument(PICK_RECORDING));
         add(page, scoreRecording, 8);
+        savedRecordings = button("Stored recordings", false, this::showSavedRecordings);
+        add(page, savedRecordings, 8);
         refreshHome();
     }
 
@@ -146,13 +176,16 @@ public final class CoachActivity extends Activity {
         setup.setText(archiveReady ? "Offline model ready"
                 : "Choose your local Colgate Connect 2.27.0 archive to enable coaching and scoring.");
         choose.setEnabled(!busy);
-        find.setEnabled(archiveReady && !busy);
+        find.setEnabled(!busy);
         start.setEnabled(archiveReady && !busy && selected != null);
         leftHand.setVisibility(selected == null ? CheckBox.GONE : CheckBox.VISIBLE);
         start.setVisibility(selected == null ? Button.GONE : Button.VISIBLE);
+        readStored.setEnabled(!busy && selected != null);
+        readStored.setVisibility(selected == null ? Button.GONE : Button.VISIBLE);
         history.setEnabled(!busy);
         scoreRecording.setEnabled(archiveReady && !busy);
         scoreRecording.setAlpha(scoreRecording.isEnabled() ? 1f : 0.5f);
+        savedRecordings.setEnabled(!busy);
         recent.setVisibility(latest == null ? TextView.GONE : TextView.VISIBLE);
         if (latest != null) {
             recent.setText("Latest session\n" + summary(latest));
@@ -181,6 +214,10 @@ public final class CoachActivity extends Activity {
         }
         if (request == EXPORT_SCORE) {
             exportScore(data.getData());
+            return;
+        }
+        if (request == EXPORT_ORIGINAL) {
+            exportOriginal(data.getData());
             return;
         }
         if (request != PICK_ARCHIVE) {
@@ -286,12 +323,171 @@ public final class CoachActivity extends Activity {
         return cachedEngine;
     }
 
+    private void readStoredBrushing() {
+        if (selected == null || busy) {
+            return;
+        }
+        BrushPicker.Brush brush = selected;
+        boolean scoreAfterRead = archiveReady;
+        Context app = getApplicationContext();
+        stopDiscovery();
+        busy = true;
+        clearRecording();
+        add(page(), text("Reading stored brushing…", 26, INK), 28);
+        worker.execute(() -> {
+            AtomicReference<StoredRecordingStore.Entry> captured = new AtomicReference<>();
+            String notice;
+            String readProblem = null;
+            try {
+                GattStoredRecording.Result result = GattStoredRecording.read(app, brush.device,
+                        (frame, count) -> captured.set(StoredRecordingStore.save(
+                                app, brush.device.getAddress(), brush.name, frame, count)));
+                if (result.pendingBefore == 0) {
+                    post(() -> showReadStatus("No stored brushing", "The brush reported an empty Classic file queue."));
+                    return;
+                }
+                notice = result.pendingAfter < 0 ? "Queue count after reading is unavailable."
+                        : "Pending on brush · " + result.pendingBefore + " before, " + result.pendingAfter + " after";
+                if (result.warning != null) {
+                    notice += "\n" + result.warning;
+                }
+            } catch (Exception error) {
+                notice = "The connection ended before the queue could be checked.";
+                if (error instanceof IOException) {
+                    readProblem = error.getMessage();
+                } else if (error instanceof SecurityException) {
+                    readProblem = "Allow Nearby Devices to read the brush.";
+                }
+            }
+            StoredRecordingStore.Entry original = captured.get();
+            if (original == null) {
+                String detail = readProblem == null ? "Wake the brush, leave its motor off, and try again." : readProblem;
+                post(() -> showReadStatus("Could not read stored brushing",
+                        detail));
+                return;
+            }
+            presentOriginal(original, notice, scoreAfterRead);
+        });
+    }
+
+    private void showReadStatus(String title, String detail) {
+        busy = false;
+        LinearLayout page = page();
+        add(page, text(title, 30, INK), 14);
+        add(page, text(detail, 18, MUTED), 10);
+        add(page, button("Back to coaching", true, this::home), 18);
+        add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
+    }
+
+    private void showSavedRecordings() {
+        stopDiscovery();
+        clearRecording();
+        LinearLayout page = page();
+        add(page, text("Stored recordings", 32, INK), 12);
+        add(page, button("Back to coaching", false, this::home), 16);
+        LinearLayout items = new LinearLayout(this);
+        items.setOrientation(LinearLayout.VERTICAL);
+        add(page, items, 8);
+        worker.execute(() -> {
+            try {
+                List<StoredRecordingStore.Entry> originals = StoredRecordingStore.all(this);
+                post(() -> {
+                    if (originals.isEmpty()) {
+                        add(items, text("No original files saved yet.", 17, MUTED), 12);
+                    }
+                    DateFormat date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
+                    for (StoredRecordingStore.Entry original : originals) {
+                        String label = original.brushName + "\n" + date.format(new Date(original.timestampSeconds * 1000L));
+                        add(items, button(label, false, () -> showSavedRecording(original, null, null)), 10);
+                    }
+                });
+            } catch (IOException error) {
+                post(() -> add(items, text("Could not open the saved recordings.", 17, MUTED), 12));
+            }
+        });
+    }
+
+    private void openSavedRecording(String id, String notice) {
+        busy = true;
+        add(page(), text("Opening saved brushing…", 26, INK), 28);
+        worker.execute(() -> {
+            try {
+                StoredRecordingStore.Entry original = StoredRecordingStore.get(this, id);
+                post(() -> showSavedRecording(original, notice, null));
+            } catch (IOException error) {
+                post(() -> showReadStatus("Could not open the saved brushing", "Open Stored recordings to choose a file."));
+            }
+        });
+    }
+
+    private StoredCheckup calculateCheckup(byte[] frame) throws Exception {
+        return StoredCheckup.parse(StoredScorer.score(engine(getApplicationContext()), frame));
+    }
+
+    private void presentOriginal(StoredRecordingStore.Entry original, String notice, boolean score) {
+        if (score) {
+            try {
+                StoredCheckup checkup = calculateCheckup(original.frame);
+                post(() -> {
+                    useRecording(original, notice);
+                    showStoredCheckup(checkup);
+                });
+            } catch (Exception error) {
+                post(() -> showSavedRecording(original, notice, "Could not calculate a score. The original is saved."));
+            }
+        } else {
+            post(() -> showSavedRecording(original, notice, null));
+        }
+    }
+
+    private void useRecording(StoredRecordingStore.Entry original, String notice) {
+        recordingId = original.id;
+        recordingName = original.brushName;
+        recordingNotice = notice;
+    }
+
+    private void clearRecording() {
+        storedCheckup = null;
+        recordingId = null;
+        recordingName = null;
+        recordingNotice = null;
+    }
+
+    private void showSavedRecording(StoredRecordingStore.Entry original, String notice, String scoringError) {
+        busy = false;
+        storedCheckup = null;
+        useRecording(original, notice);
+        LinearLayout page = page();
+        add(page, text("Saved brushing", 32, INK), 12);
+        add(page, text(original.brushName, 20, INK), 12);
+        DateFormat date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
+        NumberFormat numbers = NumberFormat.getNumberInstance();
+        numbers.setMaximumFractionDigits(3);
+        add(page, text(date.format(new Date(original.timestampSeconds * 1000L))
+                + "\nMotor-on time · " + secondsLabel(numbers, original.motorOnMs), 17, INK), 8);
+        String queue = notice == null ? "Pending when read · " + original.pendingCount : notice;
+        add(page, text(queue, 16, MUTED), 8);
+        if (scoringError != null) {
+            add(page, text(scoringError, 16, MUTED), 8);
+        }
+        if (archiveReady) {
+            add(page, button("Score saved brushing", true, () -> {
+                busy = true;
+                add(page(), text("Scoring recording…", 26, INK), 28);
+                worker.execute(() -> presentOriginal(original, notice, true));
+            }), 16);
+        }
+        add(page, button("Export original recording", !archiveReady, this::chooseOriginalExport), 8);
+        add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
+        add(page, button("Back to coaching", false, this::home), 8);
+    }
+
     private void scoreRecording(Uri source) {
         if (busy) {
             return;
         }
         busy = true;
-        storedCheckup = null;
+        clearRecording();
         add(page(), text("Scoring recording…", 26, INK), 28);
         worker.execute(() -> {
             try {
@@ -302,8 +498,7 @@ public final class CoachActivity extends Activity {
                     }
                     frame = StoredScorer.readFrame(stream);
                 }
-                JSONObject report = StoredScorer.score(engine(getApplicationContext()), frame);
-                StoredCheckup checkup = StoredCheckup.parse(report);
+                StoredCheckup checkup = calculateCheckup(frame);
                 post(() -> showStoredCheckup(checkup));
             } catch (IOException error) {
                 String message = error.getMessage();
@@ -329,9 +524,18 @@ public final class CoachActivity extends Activity {
         add(page, text(date.format(new Date(checkup.timestampSeconds * 1000L)), 17, INK), 12);
         add(page, text("Motor-on time · " + secondsLabel(numbers, checkup.motorOnMs)
                 + "\nModel-processed duration · " + secondsLabel(numbers, checkup.modelDurationMs), 17, INK), 6);
+        if (recordingName != null) {
+            String label = recordingNotice == null ? recordingName : recordingName + "\n" + recordingNotice;
+            add(page, text(label, 16, MUTED), 8);
+        }
         add(page, button("Export score JSON", true,
                 () -> chooseExport(EXPORT_SCORE, "hum-local-brushing-score.json")), 16);
-        add(page, button("Score another recording", false, () -> pickDocument(PICK_RECORDING)), 8);
+        if (recordingId != null) {
+            add(page, button("Export original recording", false, this::chooseOriginalExport), 8);
+            add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
+        } else {
+            add(page, button("Score another recording", false, () -> pickDocument(PICK_RECORDING)), 8);
+        }
         add(page, button("Back to coaching", false, this::home), 8);
         TextView surfaces = text("Model-assigned surface times", 21, INK);
         surfaces.setTypeface(Typeface.DEFAULT_BOLD);
@@ -355,7 +559,7 @@ public final class CoachActivity extends Activity {
 
     private void showScoreFailure(String detail) {
         busy = false;
-        storedCheckup = null;
+        clearRecording();
         LinearLayout page = page();
         add(page, text("Could not score recording", 30, INK), 14);
         add(page, text(detail, 18, MUTED), 10);
@@ -452,8 +656,16 @@ public final class CoachActivity extends Activity {
     }
 
     private void chooseExport(int request, String filename) {
+        chooseExport(request, filename, "application/json");
+    }
+
+    private void chooseOriginalExport() {
+        chooseExport(EXPORT_ORIGINAL, "hum-local-original.brush", "application/octet-stream");
+    }
+
+    private void chooseExport(int request, String filename, String mimeType) {
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                               .setType("application/json")
+                               .setType(mimeType)
                                .putExtra(Intent.EXTRA_TITLE, filename), request);
     }
 
@@ -485,8 +697,28 @@ public final class CoachActivity extends Activity {
         });
     }
 
+    private void exportOriginal(Uri destination) {
+        String id = recordingId;
+        if (id == null) {
+            Toast.makeText(this, "Open Stored recordings to choose an original.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                StoredRecordingStore.Entry original = StoredRecordingStore.get(this, id);
+                writeDocument(destination, original.frame);
+                post(() -> Toast.makeText(this, "Original recording exported", Toast.LENGTH_SHORT).show());
+            } catch (IOException | SecurityException error) {
+                post(() -> Toast.makeText(this, "Could not export the original recording", Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
     private void writeJson(Uri destination, JSONObject report) throws IOException, JSONException {
-        byte[] bytes = report.toString(2).getBytes(StandardCharsets.UTF_8);
+        writeDocument(destination, report.toString(2).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void writeDocument(Uri destination, byte[] bytes) throws IOException {
         try (OutputStream stream = getContentResolver().openOutputStream(destination, "wt")) {
             if (stream == null) {
                 throw new IOException("Could not open export destination.");
