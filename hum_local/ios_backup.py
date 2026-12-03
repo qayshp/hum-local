@@ -10,6 +10,7 @@ import sqlite3
 
 
 DOMAIN = "AppDomain-com.colgate.hum"
+GROUP_DOMAIN = "AppDomainGroup-group.com.colgate.hum"
 DATABASE_SUFFIXES = {".realm", ".sqlite", ".sqlite3", ".db"}
 FILE_ID = re.compile(r"[a-fA-F0-9]{40}")
 
@@ -51,18 +52,21 @@ def inspect_backup(backup: Path):
         if stream.read(16) != b"SQLite format 3\x00":
             raise ValueError("Manifest.db has no readable SQLite header.")
     databases = []
-    file_count = 0
+    file_counts = {DOMAIN: 0, GROUP_DOMAIN: 0}
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as connection:
         connection.execute("PRAGMA trusted_schema = OFF")
-        for file_id, relative_path in connection.execute(
-            "SELECT fileID, relativePath FROM Files WHERE domain = ? AND flags = 1 ORDER BY relativePath",
-            (DOMAIN,),
+        for domain, file_id, relative_path in connection.execute(
+            "SELECT domain, fileID, relativePath FROM Files "
+            "WHERE domain IN (?, ?) AND flags = 1 ORDER BY domain, relativePath",
+            (DOMAIN, GROUP_DOMAIN),
         ):
-            file_count += 1
+            file_counts[domain] += 1
             if PurePosixPath(relative_path).suffix.lower() not in DATABASE_SUFFIXES:
                 continue
-            databases.append(dict(app_path=relative_path, **payload_info(backup, file_id)))
-    return {"domain": DOMAIN, "app_file_count": file_count, "database_candidates": databases}
+            databases.append(dict(domain=domain, app_path=relative_path, **payload_info(backup, file_id)))
+    return {"domain": DOMAIN, "app_file_count": file_counts[DOMAIN],
+            "app_group_domain": GROUP_DOMAIN, "app_group_file_count": file_counts[GROUP_DOMAIN],
+            "database_candidates": databases}
 
 
 def main(argv=None):

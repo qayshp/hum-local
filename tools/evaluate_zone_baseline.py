@@ -170,7 +170,7 @@ def load_public_data(root, brush, features_for_window=window_features):
     }
 
 
-def evaluate(windows):
+def evaluate(windows, *, include_vote_margin=False):
     """Return per-person balanced metrics and held-out window predictions. No model is saved."""
     participants = np.array([w.subject for w in windows])
     labels = np.array([w.actual for w in windows])
@@ -201,11 +201,20 @@ def evaluate(windows):
             "majority_balanced_accuracy": float((majority in actual) / present.sum()),
             "majority_accuracy": float(np.mean(actual == majority)),
         })
-        for point, guess, confidence in zip(np.flatnonzero(test), predicted, probabilities.max(axis=1)):
+        margins = None
+        if include_vote_margin:
+            from zone_feedback import vote_margins
+            margins = vote_margins(probabilities)
+        for index, (point, guess, confidence) in enumerate(
+            zip(np.flatnonzero(test), predicted, probabilities.max(axis=1))
+        ):
             w = windows[point]
-            predictions.append(dict(subject=w.subject, session=w.session, brush=w.brush,
-                                    window_index=w.index, actual=w.actual, predicted=str(guess),
-                                    confidence=float(confidence), baseline=str(majority)))
+            row = dict(subject=w.subject, session=w.session, brush=w.brush,
+                       window_index=w.index, actual=w.actual, predicted=str(guess),
+                       confidence=float(confidence), baseline=str(majority))
+            if margins is not None:
+                row["vote_margin"] = float(margins[index])
+            predictions.append(row)
 
     summary = {
         "subjects": len(results), "sessions": len({(w.subject, w.session) for w in windows}),

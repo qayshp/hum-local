@@ -40,6 +40,18 @@ We trained on the 14 Macquarie electric sessions and tested once on all 107 sess
 
 The exact-zone and jaw predictions were systematically wrong in this transfer. The study cannot identify which combination of mounting orientation, hardware, brushing technique or annotation differences caused the result. The target release supplies consecutive rows at 25 Hz without per-row timestamps. The evaluator keeps a window within one active segment and one region. Packet continuity within that window cannot be checked independently. The two source files sharing numeric IDs for the anatomical region names provide the label crosswalk. The target authors' unit conversions support acceleration in g and angular speed in degrees per second. [Full results and counts](../evidence/zone-transfer.json) · [Source labels](https://github.com/ROBAS-UCLA/Toothbrushing-region-detection/blob/43b2cb1887bb605a527a460cc666b94b5385dbd5/project_constants.py) · [Target labels and frequency](https://github.com/ROBAS-UCLA/Toothbrushing-region-detection/blob/43b2cb1887bb605a527a460cc666b94b5385dbd5/global_constants.py) · [Sensor-unit conversions](https://github.com/ROBAS-UCLA/Toothbrushing-region-detection/blob/43b2cb1887bb605a527a460cc666b94b5385dbd5/ETL.py)
 
+### Does a strong vote survive the change in recording setup?
+
+Applying fixed vote thresholds to the same external test reduced the number of reported estimates. Nearly all of the remaining exact-zone estimates were still wrong. Even at a vote share of at least 0.80 with a 0.20 lead over the next label, all 77 reported surfaces were wrong. These are pooled counts of reported windows, separate from the person-weighted balanced accuracies above. High votes alone supply weak evidence when the sensor frame or setting changes. [Aggregate vote-threshold results and parameters](../evidence/zone-transfer-feedback.json)
+
+| Minimum vote share | Minimum lead | Reported out of 14,298 | Correct among reported |
+| ---: | ---: | ---: | ---: |
+| 0.00 | 0.00 | 14,298 | 59 |
+| 0.50 | 0.10 | 5,389 | 4 |
+| 0.65 | 0.15 | 1,273 | 1 |
+| 0.80 | 0.20 | 77 | 0 |
+| 0.90 | 0.25 | 2 | 0 |
+
 ## Reproduce the results
 
 Use Python 3.12 and Git LFS in a separate working directory. Clone the authors' data beside this checkout and select the exact revision shown here. The anonymous `data/sample` example duplicates data and is excluded. Only aggregate results from these research sessions are included in hum-local. [Checked results](../evidence/independent-zones.json)
@@ -60,3 +72,5 @@ For the cross-study run, clone the [ROBAS repository](https://github.com/ROBAS-U
 ```sh
 python tools/evaluate_zone_transfer.py ../toothbrushing-dataset/data ../Toothbrushing-region-detection --out transfer-results.json
 ```
+
+Append `--feedback` to reproduce the table of vote-threshold results. The run fits only the original electric training set.

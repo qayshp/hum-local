@@ -87,10 +87,25 @@ class ModelReplay(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "at least two"):
             self.tool.fit_calibration(self.manifest)
 
+    def test_replay_uses_motor_events_and_drops_partial_windows_on_pause(self):
+        forest, hand = self.tool.fit_calibration(self.manifest, personal=True)
+        raw, events = self.root / "replay.jsonl", self.root / "events.jsonl"
+        write_capture(raw, ((t / 50, packet(t, 100)) for t in range(215)))
+        states = [(1.3, True), (2.1, False), (3.0, True), (4.2, False)]
+        events.write_text("".join(json.dumps(dict(event="motor", elapsed_s=t, motor_on=on)) + "\n"
+                                  for t, on in states), encoding="utf-8")
+        rows = []
+        result = self.tool.replay(raw, forest, hand, 5, rows.append, motor_path=events, thresholds=(0, 0))
+        self.assertEqual(result["windows"], 1)
+        self.assertEqual(rows[0]["start_s"], 3.0)
+        self.assertEqual(rows[0]["estimated_zone"], "UpIncExt")
+        self.assertGreater(rows[0]["vote_margin"], 0)
+        self.assertEqual(result["abstained_windows"], 0)
+
     def test_live_limit_cancellation_and_disconnect(self):
         forest, hand = self.tool.fit_calibration(self.manifest, personal=True)
 
-        async def run(termination):
+        async def run(termination, motor_only=False):
             params, raw, control = [characteristic(*key) for key in ((4, 2), (1, 1), (1, 4))]
             subscriptions, writes, estimates = {}, [], []
             started = asyncio.Event()
@@ -110,6 +125,10 @@ class ModelReplay(unittest.TestCase):
                 elif char.uuid == control:
                     writes.append(data.hex())
                     if data[0]:
+                        if motor_only:
+                            for t in range(50):
+                                subscriptions[raw](None, packet(t, 300))
+                            subscriptions[params](None, bytes.fromhex("210101"))
                         for t in range(65 if termination == "limit" else 49):
                             subscriptions[raw](None, packet(t, 100))
                         if termination == "disconnect":
@@ -128,7 +147,8 @@ class ModelReplay(unittest.TestCase):
                     released.append(identifier)
 
             with patch.object(self.tool.transport, "connect", connect):
-                trial = asyncio.create_task(self.tool.live("explicit-id", hand, 10, forest, 1, estimates.append))
+                trial = asyncio.create_task(self.tool.live("explicit-id", hand, 10, forest, 1,
+                                                          estimates.append, motor_only=motor_only))
                 if termination == "disconnect":
                     with self.assertRaises(ConnectionError):
                         await asyncio.wait_for(trial, timeout=2)
@@ -150,3 +170,5 @@ class ModelReplay(unittest.TestCase):
         for termination in ("limit", "cancel", "disconnect"):
             with self.subTest(termination=termination):
                 asyncio.run(run(termination))
+        with self.subTest(termination="limit", motor_only=True):
+            asyncio.run(run("limit", motor_only=True))

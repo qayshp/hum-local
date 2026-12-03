@@ -10,6 +10,7 @@ import sys
 
 import numpy as np
 from evaluate_zone_baseline import Window, ZONES, evaluate, window_features
+from zone_feedback import DEFAULT_THRESHOLDS, accepts_vote
 
 
 def read_capture(path, subject, model, personal):
@@ -138,8 +139,45 @@ def read_manifest(manifest, personal=False, require_matching_hand=False):
     return Study(windows, prompts, models.pop(), len(people), len(sessions), discarded, hand)
 
 
-def run_manifest(manifest, personal=False):
-    study = read_manifest(manifest, personal)
+def report_feedback(predictions, prompts, thresholds=DEFAULT_THRESHOLDS):
+    """Apply fixed vote rules to out-of-fold predictions and count refused feedback."""
+    results = []
+    for min_share, min_margin in thresholds:
+        # Keep raw denominators per held-out group so a short session cannot
+        # disappear into the summary of a much longer one.
+        folds = {}
+        for row in predictions:
+            group = row["subject"]
+            counts = folds.setdefault(group, dict(windows=0, feedback=0, correct_feedback=0,
+                                                  followed=0, followed_and_credited=0,
+                                                  deliberately_different=0, different_but_credited=0))
+            counts["windows"] += 1
+            accepts = accepts_vote(row["confidence"], row["vote_margin"], min_share, min_margin)
+            actual, guess = row["actual"], row["predicted"]
+            prompt = prompts[(group, row["session"], row["window_index"])]
+            counts["feedback"] += accepts
+            counts["correct_feedback"] += accepts and guess == actual
+            if prompt is None:
+                continue
+            if prompt == actual:
+                counts["followed"] += 1
+                counts["followed_and_credited"] += accepts and guess == prompt
+            else:
+                counts["deliberately_different"] += 1
+                counts["different_but_credited"] += accepts and guess == prompt
+        total = {key: sum(counts[key] for counts in folds.values()) for key in next(iter(folds.values()))}
+        results.append({
+            "min_vote_share": min_share, "min_vote_margin": min_margin,
+            **total, "abstentions": total["windows"] - total["feedback"],
+            "accuracy_when_feedback_issued": (total["correct_feedback"] / total["feedback"]
+                                               if total["feedback"] else None),
+            "per_held_out_group": [dict(held_out_group=group, **folds[group]) for group in sorted(folds)],
+        })
+    return results
+
+
+def run_manifest(manifest, personal=False, *, feedback=False):
+    study = read_manifest(manifest, personal, require_matching_hand=feedback)
     windows = study.windows
     groups = {w.subject for w in windows}
     if len(groups) < 2:
@@ -148,7 +186,7 @@ def run_manifest(manifest, personal=False):
     for group in groups:
         if {w.actual for w in windows if w.subject == group} != surfaces:
             raise ValueError("Each held-out group must supply all surfaces included in this study")
-    metrics, predictions = evaluate(windows)
+    metrics, predictions = evaluate(windows, include_vote_margin=feedback)
     counts = {"followed": 0, "followed_and_credited": 0, "deliberately_different": 0,
               "different_but_credited": 0}
     for row in predictions:
@@ -161,7 +199,7 @@ def run_manifest(manifest, personal=False):
         else:
             counts["deliberately_different"] += 1
             counts["different_but_credited"] += row["predicted"] == prompt
-    return {
+    result = {
         "model": study.model, "held_out": "session" if personal else "person",
         "participants": study.people, "sessions": study.sessions, "windows": len(windows),
         "surfaces": sorted(surfaces), "discarded_partial_window_samples": study.discarded,
@@ -172,6 +210,10 @@ def run_manifest(manifest, personal=False):
                    "balanced_accuracy": f["balanced_accuracy"]} for f in metrics["folds"]],
         "prompt_windows": counts,
     }
+    if feedback:
+        result["hand"] = study.hand
+        result["feedback_thresholds"] = report_feedback(predictions, study.prompts)
+    return result
 
 
 def main():
@@ -179,9 +221,11 @@ def main():
     parser.add_argument("manifest", type=Path, help="CSV with subject,model,file columns")
     parser.add_argument("--personal", action="store_true",
                         help="test one person's consistency across separate brushing sessions")
+    parser.add_argument("--feedback", action="store_true",
+                        help="also compare fixed feedback thresholds on held-out trials")
     args = parser.parse_args()
     try:
-        print(json.dumps(run_manifest(args.manifest, args.personal), indent=2))
+        print(json.dumps(run_manifest(args.manifest, args.personal, feedback=args.feedback), indent=2))
     except (OSError, ValueError, csv.Error) as error:
         parser.exit(1, f"Could not evaluate Hum trials: {error}\n")
 

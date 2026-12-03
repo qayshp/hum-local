@@ -1,0 +1,15 @@
+# Align a Classic record with a witnessed brushing
+
+The Classic file preserves one feature sample every half second. Each sample has three quantized angles and five acceleration-variability features. The live sensor stream carries 50 raw accelerometer, gyroscope and magnetometer samples per second. The current live classifier expects statistics from that live stream. Training a model for Classic data requires labeled Classic files because the recorded axes, filtering and units are unverified against live observations. Android's native processor uses the stored fields for a location model. An independently fitted model still needs a held-out accuracy test. [Stored features](stored-activity.md) · [Live calibration](labeled-trials.md)
+
+For a calibration trial, preserve a newly queued Classic file and the observer marks for **the same original brushing**. Use only a disposable session with an initially empty queue when checking whether a new brushing produces a file under live capture. That concurrent behavior is still unverified. Preserve the raw motor and IMU events and confirm the device timestamp, duration and distinctive observed transitions. The Classic record uses a one-second device timestamp and implicit half-second intervals. Use independently observed timing to bound where those intervals fit on the host clock. If the plausible origin remains unknown, leave the record unlabeled. [Physical retrieval trial](android-ble.md#checking-whether-a-read-keeps-the-record)
+
+Use the existing observer CSV with its original host-time basis. Supply the earliest and latest plausible host times for the beginning of the first stored half-second interval. Negative seconds are allowed if the stored session could have started before the host time origin. Use bounds that also cover possible drift over the session. The bounds below are an example.
+
+```sh
+python -m hum_local.stored_labels private/test-brushing/first.brush private/calibration/TRIAL/observer.csv --offset-min 2.10 --offset-max 2.40 --guard 0.25 --out private/test-brushing/stored-labeled.jsonl
+```
+
+For sample index `j`, every allowed alignment must fit inside one observer-confirmed interval. The join tests the whole possible span from the minimum offset plus `j × 0.5` seconds to the maximum offset plus `(j + 1) × 0.5` seconds. The optional guard excludes the specified margin from both edges of each observer interval. A paused sample stays paused. An active sample whose possible span crosses an observed boundary or guard is ambiguous. An active sample with no overlap is unobserved. The output preserves all three kinds of unassigned time and the SHA-256 of the original CRC-bearing frame. The requested surface remains separate from the observed one.
+
+For a future Classic-only personal model, hold out whole original brushings and vary surface order. Compare predictions with the observer's actual surface and measure false credit when actual and requested surfaces differ. Keep unassigned or uncertain time visible in the results.

@@ -41,6 +41,8 @@ Add `--with-scales` to save sensitivity-scaled axes or `--with-calibration` to a
 
 The desktop coach can collect observer-confirmed motion for an adult calibration trial. The project can then learn from those recordings and print experimental surface estimates during replay or a live Bluetooth stream. A cross-study test of a model trained on a different brush setup achieved only 0.42% balanced accuracy on exact surfaces. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
 
+The evaluator can compare when to report or withhold a zone estimate and count false credit in deliberate wrong-surface trials. To pursue coverage from a saved Classic recording, align it conservatively with observer marks from the same brushing. [Feedback evaluation](docs/labeled-trials.md#test-when-to-withhold-feedback) · [Stored Classic calibration](docs/stored-calibration.md)
+
 ## Read stored brushings
 
 `count` uses the file service if present, otherwise it reads the older record-count characteristic. On hum electric and hum battery, the file-service count selects the classic brushing file type. Run an initial history trial with a disposable brushing **after saving the account export**. The first-file reader omits the app's separate erase command. A before-and-after trial can check how a particular firmware treats the earlier selection and read.
@@ -99,7 +101,7 @@ Save the emailed archive outside Git, for example in the checkout's ignored `pri
 
 If you already have a copy of the Android app's Room database, `python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl` saves its brushing rows, including any processed coverage. Extract a single row with `--row ID` when you want an input for the surface reader. [Android database recovery](docs/export-fields.md#recover-rows-from-a-saved-android-database)
 
-The iPhone app has a Realm-backed brushing model. If you have an existing unencrypted iPhone backup, the backup inspector can look for database candidates in the Colgate app's files. Recovery of iPhone brushing or surface data from one of these candidates remains unverified. [iPhone backup inspector](docs/ios-local-history.md)
+The iPhone app has a Realm-backed brushing model. If you have an existing unencrypted iPhone backup, the backup inspector can look for database candidates in the app's main and declared shared containers. Recovery of iPhone brushing or surface data from one of these candidates remains unverified. [iPhone backup inspector](docs/ios-local-history.md)
 
 ## Research and verification
 

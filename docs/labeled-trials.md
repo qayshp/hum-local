@@ -86,3 +86,18 @@ python tools/try_hum_zone_model.py private/calibration.csv --personal --identifi
 ```
 
 Each complete 50-sample window produces an experimental zone estimate. The model can choose only among surfaces represented in its calibration. Holding the brush still, moving it between teeth or brushing an untrained surface can produce a plausible-looking label. Interpret guesses only during independently observed brushing. The tool writes to the terminal, discards partial windows at packet gaps, and keeps the timed children's coach independent of these estimates.
+
+## Test when to withhold feedback
+
+Add `--feedback` to compare fixed vote thresholds on the same held-out groups. For each threshold the report counts when the model gave a prediction, when it abstained, and how often it would have credited a deliberately wrong surface. Read the per-group counts as well as the aggregate. An empty result for issued feedback means the filter suppressed every estimate. It provides no measure of accuracy. Vote share is the fraction assigned by the forest and the margin is its difference from the second-highest share. Neither is a calibrated probability that the brushing was correct.
+
+```sh
+python tools/evaluate_hum_zones.py private/study.csv --personal --feedback
+python tools/try_hum_zone_model.py private/calibration.csv --personal \
+  --replay private/new-trial/motion.jsonl --motor-events private/new-trial/events.jsonl \
+  --min-vote-share 0.65 --min-vote-margin 0.15
+```
+
+Use matching motion and events files from the same trial, and an original brushing outside the calibration manifest for replay. The replay and live modes emit a null surface if the vote rule abstains. The replay leaves estimates off until the recorded motor switches on and discards partial windows at each motor stop. Use `--motor-only` in a live terminal trial for the same behavior with brush notifications. The printed thresholds are examples for testing. If you choose one using these results, check it again on fresh sessions before interpreting its accuracy. [Cross-study transfer check](independent-zones.md)
+
+Readings from stored Classic files need a different model because they have half-second orientation and acceleration summaries. The stored-label joiner creates a separate calibration dataset when you can line up the same brushing with the observer timeline. [Classic calibration](stored-calibration.md)

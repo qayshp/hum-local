@@ -13,6 +13,7 @@ import sklearn
 from sklearn.ensemble import ExtraTreesClassifier
 
 from evaluate_zone_baseline import MODEL_OPTIONS, ZONES, load_public_data, window_features
+from zone_feedback import DEFAULT_THRESHOLDS, accepts_vote, vote_margins
 from zone_resolution import summarize
 
 
@@ -89,7 +90,7 @@ def training_majority(train_labels, predictions):
     return metrics
 
 
-def evaluate(source_root, target_root):
+def evaluate(source_root, target_root, *, feedback=False):
     train, extraction = load_public_data(source_root, "electric", source_features)
     train_labels = [w.actual for w in train]
     if set(train_labels) != set(ZONES):
@@ -101,6 +102,7 @@ def evaluate(source_root, target_root):
     subjects = set()
     predictions = []
     totals = Counter()
+    vote_counts = [[0, 0] for _ in DEFAULT_THRESHOLDS]
     with_windows = 0
     for record in records:
         person, name = record["patient_id"].strip(), record["file_name"].strip()
@@ -112,11 +114,21 @@ def evaluate(source_root, target_root):
         if windows:
             with_windows += 1
             actual, features = zip(*windows)
-            guesses = model.predict(np.stack(features))
+            target_features = np.stack(features)
+            if feedback:
+                votes = model.predict_proba(target_features)
+                guesses = model.classes_[votes.argmax(axis=1)]
+                for label, guess, share, margin in zip(actual, guesses, votes.max(axis=1), vote_margins(votes)):
+                    for (min_share, min_margin), counts in zip(DEFAULT_THRESHOLDS, vote_counts):
+                        if accepts_vote(share, margin, min_share, min_margin):
+                            counts[0] += 1
+                            counts[1] += guess == label
+            else:
+                guesses = model.predict(target_features)
             predictions.extend({"subject": person, "actual": label, "predicted": guess}
                                for label, guess in zip(actual, guesses))
     result = summarize(predictions)
-    return {
+    report = {
         "train": {"source": "https://doi.org/10.5281/zenodo.4118900",
                   "sessions": extraction["selected_labeled_sessions"], "windows": len(train),
                   "people": len({w.subject for w in train}), "window_selection": extraction},
@@ -134,6 +146,14 @@ def evaluate(source_root, target_root):
         "target_resolution": result["resolution"], "baselines": training_majority(train_labels, predictions),
         "runtime": {"python": platform.python_version(), "numpy": np.__version__, "sklearn": sklearn.__version__},
     }
+    if feedback:
+        report["feedback_thresholds"] = [
+            {"min_vote_share": share, "min_vote_margin": margin, "target_windows": len(predictions),
+             "feedback": int(issued), "abstentions": len(predictions) - int(issued),
+             "correct_feedback": int(correct), "accuracy_when_feedback_issued": float(correct / issued) if issued else None}
+            for (share, margin), (issued, correct) in zip(DEFAULT_THRESHOLDS, vote_counts)
+        ]
+    return report
 
 
 def main():
@@ -141,8 +161,9 @@ def main():
     parser.add_argument("macquarie", type=Path, help="source data directory with labeled session folders")
     parser.add_argument("robas", type=Path, help="target release with meta_data.csv and data_files/")
     parser.add_argument("--out", type=Path, required=True, help="aggregate-only output JSON")
+    parser.add_argument("--feedback", action="store_true", help="also compare fixed vote thresholds on the external study")
     args = parser.parse_args()
-    result = evaluate(args.macquarie, args.robas)
+    result = evaluate(args.macquarie, args.robas, feedback=args.feedback)
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     for task, scores in result["target_resolution"].items():
         print(f"{task}: {scores['mean_person_macro_recall']:.2%}")

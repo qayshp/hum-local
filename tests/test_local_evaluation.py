@@ -16,10 +16,11 @@ class LocalEvaluation(unittest.TestCase):
     def setUpClass(cls):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
         try:
-            from evaluate_hum_zones import run_manifest
+            from evaluate_hum_zones import run_manifest, report_feedback
         finally:
             sys.path.pop(0)
         cls.run_study = staticmethod(run_manifest)
+        cls.report_feedback = staticmethod(report_feedback)
 
     def make_trials(self, root, subjects):
         manifest = root / "study.csv"
@@ -71,6 +72,33 @@ class LocalEvaluation(unittest.TestCase):
                 stream.write("three,HE1,labeled0.jsonl\n")
             with self.assertRaisesRegex(ValueError, "same labeled file"):
                 self.run_study(manifest)
+
+    def test_feedback_abstentions_preserve_denominators_and_wrong_surface_credit(self):
+        votes = [
+            dict(subject="a", session="one", window_index=0, actual="UpIncExt",
+                 predicted="UpIncExt", confidence=0.85, vote_margin=0.7),
+            dict(subject="b", session="two", window_index=0, actual="LoIncExt",
+                 predicted="UpIncExt", confidence=0.6, vote_margin=0.2),
+            dict(subject="b", session="two", window_index=1, actual="UpIncExt",
+                 predicted="UpIncExt", confidence=0.5, vote_margin=0.0),
+        ]
+        prompts = {("a", "one", 0): "UpIncExt", ("b", "two", 0): "UpIncExt", ("b", "two", 1): None}
+        loose, strict, empty = self.report_feedback(votes, prompts, [(0, 0), (0.8, 0.15), (1, 1)])
+        self.assertEqual((loose["feedback"], loose["abstentions"], loose["different_but_credited"]), (2, 1, 1))
+        self.assertEqual((strict["windows"], strict["correct_feedback"], strict["abstentions"]), (3, 1, 2))
+        self.assertEqual((strict["deliberately_different"], strict["different_but_credited"]), (1, 0))
+        self.assertEqual(strict["per_held_out_group"][1]["feedback"], 0)
+        self.assertIsNone(empty["accuracy_when_feedback_issued"])
+
+    def test_end_to_end_feedback_includes_one_row_per_fixed_threshold(self):
+        with TemporaryDirectory() as folder:
+            manifest = self.make_trials(Path(folder), ["adult", "adult"])
+            result = self.run_study(manifest, personal=True, feedback=True)
+            rows = result["feedback_thresholds"]
+            self.assertEqual(result["hand"], "right")
+            self.assertEqual(len(rows), 5)
+            self.assertTrue(all(row["windows"] == 14 and row["deliberately_different"] == 8 for row in rows))
+            self.assertTrue(all(row["different_but_credited"] == 0 for row in rows))
 
     def test_reannotated_motion_cannot_supply_a_second_participant(self):
         with TemporaryDirectory() as folder:
