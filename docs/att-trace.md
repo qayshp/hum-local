@@ -12,9 +12,19 @@ python -m hum_local.att_trace private/btsnoop_hci.log --tshark /path/to/tshark
 ## Read the report
 
 - `frame` is the original capture frame number and `elapsed_s` is relative to the capture's first packet. `connection_handle` identifies a local HCI link and `connection_frame`, when available, separates connections that reused the same handle.
-- `motor` shows the session-active and motor-on flags separately. `stream_control` shows captured writes. `sensor_counts` gives the number of raw notifications and how many match the 20-byte motion packet layout. Individual motion readings stay in the capture.
+- `motor` shows the session-active and motor-on flags separately. `stream_control` shows captured writes. `sensor_counts` gives the number of raw notifications and how many match the 20-byte motion packet layout. The default report shows counts. Use `--live-evidence` to preserve the original readings in a private report.
 - `file_command` names the request that appeared in the trace. A `file_reply` paired with a preceding request carries its `request_frame`. An ATT Write Response supplies no Hum status byte. A `pending_count` comes from a successful paired file-count status. A complete `file_transfer` reports CRC-checked length and a SHA-256 digest. Compare that digest with any saved `.brush` file. Truncation, CRC failure, and incomplete transfers are reported separately.
 - The reader identifies clock-setting writes, clock echoes, and calibration requests by characteristic and known payload layout. It omits the clock value, calibration coefficients, Bluetooth addresses, and raw packet payloads from the report. A decoded operation records what the trace shows on the wire. Its effect on the handle requires separate evidence.
+
+## Save live motor and motion evidence from an existing capture
+
+```sh
+python -m hum_local.att_trace private/test-brushing.pklg --live-evidence > private/live-evidence.json
+```
+
+The report includes the source file's SHA-256, original motor notification and stream-control bytes, every mapped raw motion notification, and captured scale and magnetometer calibration replies that match the known packet layouts. Each of those records carries its ATT value handle, characteristic UUID and opcode along with the frame, connection and capture-relative time. The report records the HCI direction when the trace supplies it. A motion packet with the expected layout includes its original 16-bit `tick`. A shorter or longer packet keeps its bytes with a null tick. This option works alongside `--export-to` to preserve both the live packets and any complete stored brushing in one pass.
+
+Keep the report private. A new capture that starts before the brush connects gives the clearest connection boundaries. Use the connection frame as well as the HCI handle when comparing events. The end of a capture can cut off an active session. Confirm a stop from the motor status before interpreting it as a complete brushing. The live evidence has capture-relative timestamps and sensor counts. Calibration and surface labels require their own evidence. [Packet layouts and calibration](clock-calibration.md) · [Live coaching inputs](live-zones.md)
 
 ## Recover complete brushings from an existing capture
 
@@ -54,3 +64,5 @@ python -m hum_local.timeline private/synthetic-history
 ```
 
 The two synthetic captures each exercise characteristic discovery, starts and stops of the motor, raw samples, and two Classic files transferred in fragments. Their scripted sync requests erasure for each file, with count replies of two and zero. TShark 4.6.10 processed both containers on the MacBook. Each report linked the completed file at frame 61 to the request and reply at 62 and 64, and the completed file at frame 72 to the request and reply at 73 and 75. Each exported file matched the reported SHA-256. A physical trace of a family brush and phone remains a separate test.
+
+With `--live-evidence`, the TShark runs returned the same four motor notification values and the same two original 20-byte motion values in both container formats. The motion ticks were 10 and 11. Each report bound those packet records to its own source fingerprint and original connection frame.

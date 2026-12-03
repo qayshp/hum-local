@@ -43,7 +43,7 @@ Bumble 0.0.236's local relay used the most recent random scan address as the sou
 
 The separate `HumLabR1` fixture connects only to a loopback Android Netsim endpoint. It advertises a lab name, normal Device service, and manufacturer model code 6 for hum electric. It uses an invented Bluetooth address and serial. The file-sync channels have the notification properties observed on HE1 handles. The fixture accepts the traced bootloader version request, idle status request, clock sync, and selected profile and owner settings. It operates on one synthetic Classic file in memory. The test never uses a physical Bluetooth adapter. [Device commands](device-communication.md) · [Android BLE emulator transport](https://google.github.io/bumble/platforms/android.html)
 
-The 320-byte file contains 37 half-second samples, 16 seconds of active time, and two internal pauses. The default synthetic start is December 2, 2026 at 17:43:26 UTC. Its SHA-256 is `03c6b9d51dd8cd90dfadfbe3229fe6cf61b50fd5d4af361a3f8bf2861c7f4b9b`. The independent decoder and archived 2.27.0 native parser agreed on the timestamp, active timing, and every motion feature. The invented motion provides no anatomical labels. [Fixture generator](../tools/bluetooth-lab/stock_classic_fixture.py)
+The 320-byte file contains 37 half-second samples, 16 seconds of active time, and two internal pauses. The default synthetic start is December 2, 2026 at 17:43:26 UTC. Its SHA-256 is `03c6b9d51dd8cd90dfadfbe3229fe6cf61b50fd5d4af361a3f8bf2861c7f4b9b`. The independent decoder and archived 2.27.0 native parser agreed on the timestamp, active timing, and every motion feature. The archived scorer also generated checkups from this file using invented model inputs. [Fixture generator](../tools/bluetooth-lab/stock_classic_fixture.py) · [Native scorer replay](native-replay-coverage.md#run-the-complete-native-scorer-on-an-invented-recording)
 
 ### Verify the link and file transfer without Android
 
@@ -72,6 +72,19 @@ Use a disposable emulator and a normally authorized test profile. Enable its vir
 PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --port 8877 --after-setup
 ```
 
-For a test installation that already paired with the fixture, omit `--after-setup` to start with a pending file. The optional `--timestamp` takes Unix seconds for a synthetic date within the chosen test period. Stop the fixture after the trial to print the supported command counts, completed transfers, erase requests accepted, and any unsupported writes. Verify a newly displayed check-up or a saved brushing row for the fixture's date to establish that the stock app processed the transfer. The Windows Netsim test used two non-Android synthetic Bluetooth clients. Running the signed app through this fixture and validating its check-up output remain pending.
+For a test installation that already paired with the fixture, omit `--after-setup` to start with a pending file. The optional `--timestamp` takes Unix seconds for a synthetic date within the chosen test period. Stop the fixture after the trial to print the supported command counts, completed transfers, erase requests accepted, and any unsupported writes. Verify a newly displayed check-up or a saved brushing row for the fixture's date to establish that the stock app processed the transfer.
+
+### Android guest Bluetooth on the MacBook
+
+The Android 16 ARM64 guest in Emulator 36.1.9 shared its Netsim 0.3.64 radio with the synthetic brush. Android's Bluetooth Settings discovered `HumLabR1` and completed a persistent Bluetooth LE pairing with link encryption. This tested discovery, connection and pairing from a real Android guest. In a separate test against the same simulator, two synthetic clients transferred the original 320 bytes in 16 notifications per read. Both reads matched the fixture digest. The recorded queue count was one after the first read and zero after the simulated erase.
+
+In this run, modern Bumble registered virtual controllers over the old simulator's PacketStreamer port but timed out when resetting them. The simulator also reported an **Hci socket server** on a loopback TCP port. Use that port with `--hci-tcp` in both commands below. The port is specific to the emulator instance. Run the two commands separately so only one copy of the virtual brush is active.
+
+```sh
+PYTHONPATH=. python tools/bluetooth-lab/verify_stock_netsim.py --hci-tcp --port 6497 --after-setup
+PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --hci-tcp --port 6497 --after-setup
+```
+
+The signed 2.16.0 app in that network-disabled guest opened the account path before brush setup. The Bluetooth pairing and file transfer results establish separate prerequisites for replay. A checkup generated through the stock app remains unverified. [Fresh-install observations](android-retirement-test.md#observed-launches)
 
 The same fixture compiled on the MacBook. Core Bluetooth reported that Bluetooth permission had yet to be decided, so the app was stopped before it confirmed an advertisement. Physical radio timing, the firmware's effect on the queue after a read, live surface coverage, and iPhone Bluetooth are separate measurements still to be verified. [Bluetooth stack lab source](../tools/bluetooth-lab)

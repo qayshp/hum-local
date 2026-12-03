@@ -21,7 +21,7 @@ from bumble.transport import open_transport
 from hum_local.protocol import DEVICE_SERVICE, characteristic
 from hum_local.stored_file import decode_stored_file
 from stock_classic_fixture import stock_classic_frame
-from stock_virtual_brush import NAME, StockReplayBrush
+from stock_virtual_brush import NAME, StockReplayBrush, loopback_transport
 
 
 LOOPBACK = "127.0.0.1"
@@ -203,8 +203,8 @@ async def exercise(central, device, *, local_controller=None, after_setup=False)
 
 
 @asynccontextmanager
-async def netsim_device(port, name, address):
-    async with await open_transport(f"android-netsim:{LOOPBACK}:{port},name={name}") as transport:
+async def netsim_device(port, name, address, *, hci_tcp=False):
+    async with await open_transport(loopback_transport(port, name, hci_tcp=hci_tcp)) as transport:
         yield Device.with_hci(name, Address(address), transport.source, transport.sink)
 
 
@@ -225,24 +225,30 @@ async def verify_bumble_loopback(after_setup):
             await server.grpc_server.stop(None)
 
 
-async def bounded_verify(port, after_setup):
+async def bounded_verify(port, after_setup, *, hci_tcp=False):
     async with asyncio.timeout(25):
         if port is None:
             return await verify_bumble_loopback(after_setup)
-        async with (netsim_device(port, NAME, BRUSH_ADDRESS) as brush,
-                    netsim_device(port, "HumLabCentral", CENTRAL_ADDRESS) as central):
-            return await exercise(central, brush, after_setup=after_setup)
+        async with (netsim_device(port, NAME, BRUSH_ADDRESS, hci_tcp=hci_tcp) as brush,
+                    netsim_device(port, "HumLabCentral", CENTRAL_ADDRESS, hci_tcp=hci_tcp) as central):
+            result = await exercise(central, brush, after_setup=after_setup)
+            if hci_tcp:
+                result["transport"] = "external Netsim HCI TCP loopback"
+            return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, help="use an already-running isolated Netsim server on 127.0.0.1")
+    parser.add_argument("--hci-tcp", action="store_true", help="use the emulator's loopback HCI TCP listener")
     parser.add_argument("--after-setup", action="store_true", help="check that a new setup starts with an empty queue")
     args = parser.parse_args()
     if args.port is not None and not 1 <= args.port <= 65535:
         parser.error("Choose a port from 1 to 65535.")
+    if args.hci_tcp and args.port is None:
+        parser.error("Supply the loopback HCI TCP listener with --port.")
     if args.port is not None:
-        result = asyncio.run(bounded_verify(args.port, args.after_setup))
+        result = asyncio.run(bounded_verify(args.port, args.after_setup, hci_tcp=args.hci_tcp))
     else:
         if sys.platform != "linux":
             parser.error("Run the in-process controller on Linux so its discovery file stays private.")

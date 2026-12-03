@@ -218,8 +218,14 @@ class StockReplayBrush:
             await self.device.notify_subscriber(connection, self.command, reply)
 
 
-async def run(port, timestamp_seconds, *, after_setup=False):
-    transport_name = f"android-netsim:127.0.0.1:{port},name={NAME}"
+def loopback_transport(port, name, *, hci_tcp=False):
+    if hci_tcp:
+        return f"tcp-client:127.0.0.1:{port}"
+    return f"android-netsim:127.0.0.1:{port},name={name}"
+
+
+async def run(port, timestamp_seconds, *, after_setup=False, hci_tcp=False):
+    transport_name = loopback_transport(port, NAME, hci_tcp=hci_tcp)
     async with await open_transport(transport_name) as transport:
         device = Device.with_hci(NAME, Address(ADDRESS), transport.source, transport.sink)
         brush = StockReplayBrush(device, stock_classic_frame(timestamp_seconds), after_setup=after_setup)
@@ -235,7 +241,8 @@ async def run(port, timestamp_seconds, *, after_setup=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", required=True, type=int, help="explicit port for a loopback Netsim gRPC server")
+    parser.add_argument("--port", required=True, type=int, help="explicit port for the loopback Netsim listener")
+    parser.add_argument("--hci-tcp", action="store_true", help="use the emulator's loopback HCI TCP listener")
     parser.add_argument("--timestamp", type=int, default=STOCK_TIMESTAMP, help="synthetic brushing time in Unix seconds")
     parser.add_argument("--after-setup", action="store_true",
                         help="start empty and queue the recording once the stock setup commands arrive")
@@ -245,7 +252,7 @@ def main():
     if not 0 <= args.timestamp <= 0xFFFFFFFF:
         parser.error("Choose a synthetic timestamp from 0 to 4294967295.")
     try:
-        asyncio.run(run(args.port, args.timestamp, after_setup=args.after_setup))
+        asyncio.run(run(args.port, args.timestamp, after_setup=args.after_setup, hci_tcp=args.hci_tcp))
     except KeyboardInterrupt:
         pass
 

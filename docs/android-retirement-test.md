@@ -12,8 +12,11 @@ Airplane mode was enabled with Wi-Fi and mobile data disabled. Android reported 
 | 2.27.0 | December 11, 16:05 America/Los_Angeles | The app again opened `OnboardingActivity`. |
 | 2.27.0 | December 12, 00:05 UTC | At the same UTC instant as the Los Angeles test, the launcher instead reached `DecommissionedActivity`. The screen displayed **App Retirement**, standalone-brush information, and Colgate's FAQ link. |
 | 2.25.0 | December 12, 00:05 UTC | After installing 2.25.0 (6997) fresh in the disposable emulator, the app opened the welcome and account screen. This test had no cached account and leaves sign-in and access to historical data after the server shutdown unverified. |
+| 2.16.0 | December 3 | A separate fresh Android 16 ARM64 emulator reached `OnboardingActivity` offline. The welcome screen offered email and Google. The email screen asked for name and email and offered existing-account login. Back returned to welcome, then to Android Home. Relaunch returned to welcome. Brush setup remained inaccessible through the anonymous screens exercised. |
 
 After backing out of **App Retirement** in 2.27.0, the launcher became active. Android's system log recorded `clear data`, `clearApplicationUserData`, and then `android.intent.action.PACKAGE_DATA_CLEARED` for `com.colgate.hum`, within about a tenth of a second. Android defines that operation as clearing the application's private data, including databases stored there. The application remains installed. [Android app-data API](https://developer.android.com/reference/android/app/ActivityManager#clearApplicationUserData())
+
+The English string pools in all 38 signature-verified Android forms, covering 33 app versions from 1.16.0 to 2.27.0, say that access to brushing stats requires an email address. The comparison read the compiled base resource table and any separate English resource table in the fingerprinted archive. Generic skip and later labels also appear in the same archives. The 2.16.0 runtime check establishes what the normal welcome and email screens offer on one fresh guest. A paired profile's ability to reach sync and calculate a checkup offline is a separate test. [Signed archive inventory](android-archive-inventory.md)
 
 ## Signed code path
 

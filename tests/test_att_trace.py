@@ -241,6 +241,54 @@ class AttTraceTests(TestCase):
         self.assertNotIn(sensor.hex(), output)
         self.assertNotIn(sensor.hex(":"), output)
 
+    def test_live_evidence_preserves_original_bytes_and_link_provenance(self):
+        sensor = struct.pack("<H9h", 65535, *range(-4, 5))
+        scales = b"\x43" + struct.pack("<3f", 0.5, 61.0, 0.4)
+        offsets = b"\x42\x03" + struct.pack("<3f", 0.0, 1.0, 2.0)
+        rows = [
+            att(10, 0x1B, "21:01:01:09", DEVICE_PARAMETERS, direction=1),
+            att(11, 0x52, "01:00:32:01", STREAM_CONTROL, direction=0),
+            att(12, 0x1D, sensor, RAW_SENSOR, direction=1, channel=0x28),
+            att(13, 0x1B, scales, DEVICE_PARAMETERS),
+            att(14, 0x1B, offsets, DEVICE_PARAMETERS),
+            att(15, 0x1B, b"\x22\x00", DEVICE_PARAMETERS, direction=1),
+            att(21, 0x1B, "ff", RAW_SENSOR, direction=1, connection_frame=20),
+            att(22, 0x1B, sensor, RAW_SENSOR, direction=0, connection_frame=20),
+        ]
+        report = analyze(rows, include_live=True)
+        self.assertEqual([event["event"] for event in report["events"]], [
+            "motor", "stream_control", "raw_motion", "sensor_scales_reply",
+            "magnetometer_calibration_reply", "raw_motion",
+        ])
+        self.assertEqual([event["raw_hex"] for event in report["events"]],
+                         ["21010109", "01003201", sensor.hex(), scales.hex(), offsets.hex(), "ff"])
+        first, second = events(report, "raw_motion")
+        self.assertEqual(first, {
+            "event": "raw_motion", "frame": 12, "elapsed_s": 0.012, "connection_handle": ACL_HANDLE,
+            "connection_frame": CONNECTION_FRAME, "tick": 65535, "raw_hex": sensor.hex(),
+            "characteristic_uuid": RAW_SENSOR, "attribute_handle": 0x28,
+            "att_opcode": 0x1D, "hci_direction": 1,
+        })
+        self.assertEqual((second["connection_frame"], second["tick"]), (20, None))
+        self.assertEqual(events(report, "magnetometer_calibration_reply")[0]["component"], 3)
+        self.assertIsNone(events(report, "sensor_scales_reply")[0]["hci_direction"])
+        self.assertEqual(report["ambiguous_packets"], 1)
+        self.assertEqual(report["sensor_counts"], analyze(rows)["sensor_counts"])
+
+    def test_cli_live_evidence_binds_packets_to_input_fingerprint(self):
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "capture.tsv"
+            with capture.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, FIELDS, delimiter="\t")
+                writer.writeheader()
+                writer.writerow(att(10, 0x1B, "21:01:01", DEVICE_PARAMETERS, direction=1))
+            output = StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(main([str(capture), "--tsv", "--live-evidence"]), 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["capture_sha256"], sha256(capture.read_bytes()).hexdigest())
+            self.assertEqual(events(report, "motor")[0]["raw_hex"], "210101")
+
 
 class AttTraceExportTests(TestCase):
     def assert_artifact(self, destination, event, original, suffix):

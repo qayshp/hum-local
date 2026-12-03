@@ -17,6 +17,7 @@ from zlib import crc32
 from .history_probe import save_frame
 from .motor import decode_motor_status
 from .protocol import characteristic
+from .sensors import decode_raw
 from .stored_file import decode_stored_file
 
 
@@ -25,10 +26,11 @@ FIELDS = (
     "hci_h4.direction", "hci_h1.direction", "packetlogger.type", "btatt.opcode", "btatt.handle",
     "btatt.uuid128", "btatt.characteristic_uuid128", "btatt.uuid16", "btatt.value",
 )
-CHANNELS = {characteristic(*position): channel for position, channel in {
+CHANNEL_UUIDS = {channel: characteristic(*position) for position, channel in {
     (1, 1): "sensors", (1, 4): "stream_control", (4, 2): "parameters",
     (6, 1): "file_command", (6, 2): "file_data",
 }.items()}
+CHANNELS = {uuid: channel for channel, uuid in CHANNEL_UUIDS.items()}
 WRITES = (0x12, 0x52)
 NOTIFICATIONS = (0x1B, 0x1D)
 FILE_REQUESTS = {b"\x00\x00": "open", b"\x00\x01": "close", b"\x03": "stream", b"\x04": "erase"}
@@ -73,6 +75,8 @@ class Packet:
     opcode: int
     channel: str
     value: bytes
+    attribute_handle: int
+    hci_direction: int | None
 
     @property
     def writing(self):
@@ -85,6 +89,11 @@ class Packet:
     def event(self, name, **fields):
         return dict(event=name, frame=self.frame, elapsed_s=self.time,
                     connection_handle=self.connection, connection_frame=self.connection_frame, **fields)
+
+    def live_fields(self):
+        return dict(raw_hex=self.value.hex(), characteristic_uuid=CHANNEL_UUIDS[self.channel],
+                    attribute_handle=self.attribute_handle, att_opcode=self.opcode,
+                    hci_direction=self.hci_direction)
 
 
 @dataclass
@@ -225,7 +234,7 @@ def _resolve_channel(row, manual, discoveries):
     return CHANNELS.get(uuids.pop()) if uuids else None
 
 
-def _parameter(packet, events):
+def _parameter(packet, events, include_live):
     value = packet.value
     if not value:
         return
@@ -236,9 +245,16 @@ def _parameter(packet, events):
         elif len(value) == 2 and value[0] == 0x42 and value[1] in range(4):
             events.append(packet.event("magnetometer_calibration_query", component=value[1]))
     elif (status := decode_motor_status(value)) is not None:
-        events.append(packet.event("motor", session_active=status.session_active, motor_on=status.motor_on))
+        fields = packet.live_fields() if include_live else {}
+        events.append(packet.event("motor", session_active=status.session_active, motor_on=status.motor_on,
+                                   **fields))
     elif value[0] == 0x33:
         events.append(packet.event("clock_echo"))
+    elif include_live and value[0] == 0x43 and len(value) == 13:
+        events.append(packet.event("sensor_scales_reply", **packet.live_fields()))
+    elif include_live and value[0] == 0x42 and len(value) == 14 and value[1] in range(4):
+        events.append(packet.event("magnetometer_calibration_reply", component=value[1],
+                                   **packet.live_fields()))
 
 
 def _erase_evidence(events):
@@ -292,7 +308,7 @@ def _erase_evidence(events):
 
 
 def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_frame=None, export_to=None,
-            capture_sha256=None):
+            capture_sha256=None, include_live=False):
     """Analyze one row per ATT packet, scoped by HCI handle and connection frame when available."""
     if handle_map and connection is None:
         raise ValueError("An explicit connection is required with a value-handle map.")
@@ -353,19 +369,24 @@ def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_fr
                 counts["unmapped_value_packets"] += 1
             continue
         counts["mapped_packets"] += 1
-        packet = Packet(frame, time, handle, epoch, opcode, channel, value)
+        packet = Packet(frame, time, handle, epoch, opcode, channel, value, attr_handle,
+                        expected if direction else None)
         if channel in ("file_command", "file_data"):
             files.setdefault(packet.key, FileState()).receive(packet, events, export_to, capture_sha256)
         elif channel == "parameters":
-            _parameter(packet, events)
+            _parameter(packet, events, include_live)
         elif channel == "stream_control" and packet.writing and len(value) == 4:
             if value[0] in (0, 1) and value[1] == 0 and value[3] in (0, 1):
+                fields = packet.live_fields() if include_live else {}
                 events.append(packet.event("stream_control", enabled=bool(value[0]), rate_selector=value[2],
-                                           right_handed=bool(value[3])))
+                                           right_handed=bool(value[3]), **fields))
         elif channel == "sensors" and not packet.writing:
             totals = sensors.setdefault(packet.key, [0, 0])
             totals[0] += 1
             totals[1] += len(value) == 20
+            if include_live:
+                tick = decode_raw(value).tick if len(value) == 20 else None
+                events.append(packet.event("raw_motion", tick=tick, **packet.live_fields()))
 
     for state in files.values():
         if state.transfer is not None:
@@ -427,11 +448,14 @@ def main(argv=None):
     parser.add_argument("--to-frame", type=int, help="last frame to include")
     parser.add_argument("--map", action="append", default=[], help="explicit ATT value handle, such as 0x12=06/01")
     parser.add_argument("--export-to", type=Path, help="save CRC-complete file transfers in this private directory")
+    parser.add_argument("--live-evidence", action="store_true",
+                        help="include original motor, motion, stream and calibration values in the private JSON report")
     args = parser.parse_args(argv)
     try:
         kwargs = dict(connection=args.connection, handle_map=_manual_mapping(args.map),
-                      first_frame=args.from_frame, last_frame=args.to_frame, export_to=args.export_to)
-        if args.export_to is not None:
+                      first_frame=args.from_frame, last_frame=args.to_frame, export_to=args.export_to,
+                      include_live=args.live_evidence)
+        if args.export_to is not None or args.live_evidence:
             with args.path.open("rb") as original:
                 kwargs["capture_sha256"] = file_digest(original, "sha256").hexdigest()
         if args.tsv:
