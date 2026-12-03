@@ -56,3 +56,24 @@ python tools/verify_native_pass_timing.py /path/to/libkml_jni.so
 The verifier supplies sample ranges with made-up zone assignments to `computeProcessedBrushing` at `0x244248`, with empty test angle and speed settings. It reads the result's separate session time and duration and runs the native version-1 JSON writer. The test covers no assigned range, a single sample, a gap and repeat visit, and externally supplied durations.
 
 The repeated-visit fixture has ten half-second samples. Its assigned ranges are `[1, 3)` and `[6, 7)` for the lower-left chewing surface, plus `[3, 5)` for the upper-left chewing surface. The native writer produced pairs of `pass_datetime` and `effective_time` in tenths of a second. The two lower-left pairs were `(5, 10)` and `(30, 5)`. The upper-left pair was `(15, 10)`. The default session duration was 3.5 seconds, reaching the end of the last assigned range. A supplied duration replaced that session field and the saved passes stayed the same. [Export individual passes](native-coverage.md#input-identity-and-time-units)
+
+## Run the complete native scorer on an invented recording
+
+Use the original `lib/arm64-v8a/libkml_jni.so` from the 2.16.0 universal APK or the 2.27.0 ARM64 split. Supply both to compare the results. The tool checks the full SHA-256 of each binary before loading it. It runs locally with the same Python, Unicorn and pyelftools requirements as the checkup comparison above.
+
+```sh
+python tools/verify_native_stored_replay.py /path/to/2.16/libkml_jni.so /path/to/2.27/libkml_jni.so
+```
+
+The default input is the same 320-byte Classic file used in the [Netsim transfer test](bluetooth-lab.md#stock-android-replay-fixture). You can also pass a copy of that fixed file with `--frame`. The tool checks that it matches the synthetic fixture and validates the transport CRC before giving the original parser the header and payload. The original processor reads the generated GRU and configuration inputs locally, predicts scores for four 12-sample windows, assigns zones, serializes the passes, and calculates the checkup. Hum Local independently recomputes all 16 zone percentages and the whole-mouth result from the emitted passes.
+
+The recording has 37 half-second samples, 16 seconds with the motor active, and two pauses. The processed brushing in both versions preserves the timestamp, reports a duration of 15.5 seconds, and credits 14 seconds across four passes. The processed duration and credited time are separate measurements from the motor-active time.
+
+| Invented winning model index | First two passes | Last two passes | Whole-mouth coverage |
+| --- | --- | --- | --- |
+| 3 | Lower-right molar chewing surface | Upper-front inside surface | 13% |
+| 15 | Upper-front inside surface | Upper-front outside surface | 13% |
+
+The test model has zero recurrent and input weights, zero offsets, unit normalization divisors, and one output bias of 8. Changing the biased index changes the native softmax winner with a probability of about 0.995. It also changes the recorded zones. The movement and the configuration are invented. The results exercise the original classification and scoring code, and leave anatomical accuracy and the behavior of Colgate's trained model unverified.
+
+Both archived ARM64 libraries produced matching pass JSON and checkup values in these tests. The 2.16.0 library hashes to `0e3bcb052798346c2db9a4380b043711fb7f6182b2b6dedef69432a74b26f13f`. Comparing instructions in the two builds found that 10,884 changed words in `.text` and 3,353 in `.plt` were AArch64 page references that moved by the same `0x5000` delta as the writable segment. The remaining changed instruction returns the library patch version. The read-only data section matched byte for byte. The comparison covers the ARM64 native binaries. The Android user interface, provider selection, and x86-64 build require their own checks. [Signed package inventory](android-archive-inventory.md) · [Model resources](native-coverage.md#model-resources-in-the-android-archives)

@@ -1,6 +1,6 @@
 # Coverage from a processed brushing
 
-Android Colgate Connect 2.27.0 can turn a compatible stored brushing into a 16-zone checkup inside its app. The computation has two distinct inputs at different stages. Predicting the zone for each interval requires a model and motion features. Calculating coverage from already assigned zone passes requires only the processed brushing and checkup settings. The second stage was exercised with the shipped ARM64 library.
+Android Colgate Connect 2.27.0 can turn a compatible stored brushing into a 16-zone checkup inside its app. Predicting the zone for each interval requires a model and motion features. Calculating coverage from already assigned zone passes requires the processed brushing and checkup settings. The shipped 2.16.0 and 2.27.0 ARM64 libraries have processed the same invented motion recording offline with an invented model and configurations. The real Colgate model remains outside that test. [Complete synthetic replay](native-replay-coverage.md#run-the-complete-native-scorer-on-an-invented-recording)
 
 ## What the coverage percentage means
 

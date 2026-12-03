@@ -100,12 +100,12 @@ class NativeLibrary:
         cpu.reg_write(arm.UC_ARM64_REG_X0, result)
         cpu.reg_write(arm.UC_ARM64_REG_PC, cpu.reg_read(arm.UC_ARM64_REG_LR))
 
-    def call(self, entry, *arguments, result=0):
+    def call(self, entry, *arguments, result=0, instruction_limit=1_500_000):
         for index, value in enumerate(arguments):
             self.cpu.reg_write(getattr(arm, f"UC_ARM64_REG_X{index}"), value)
         self.cpu.reg_write(arm.UC_ARM64_REG_X8, result)
         self.cpu.reg_write(arm.UC_ARM64_REG_LR, STOP)
-        self.cpu.emu_start(BASE + entry, STOP, count=1500000)
+        self.cpu.emu_start(BASE + entry, STOP, count=instruction_limit)
         expect(f"return from {entry:#x}", self.cpu.reg_read(arm.UC_ARM64_REG_PC), STOP)
         return self.cpu.reg_read(arm.UC_ARM64_REG_X0)
 
@@ -146,10 +146,10 @@ class NativeCheckup(NativeLibrary):
         percentage = self.call(getter, 0, 0, owner, 0)
         return self.call(0x19E8A0, 0, 0, percentage, 0)  # Percentage.value
 
-    def checkup(self, brushing):
+    def checkup(self, brushing, *, start=SESSION_START, duration_ms=SESSION_DURATION_MS):
         result = self.call(0x1DC00C, 0, 0, self.calculator, 0, brushing, 0)
-        expect("session start", self.call(0x1A7278, 0, 0, result, 0), SESSION_START)
-        expect("session duration", self.call(0x1A7280, 0, 0, result, 0), SESSION_DURATION_MS)
+        expect("session start", self.call(0x1A7278, 0, 0, result, 0), start)
+        expect("session duration", self.call(0x1A7280, 0, 0, result, 0), duration_ms)
         vector = self.call(0x1A7760, 0, 0, result, 0)  # getCheckupByZoneVector
         expect("zone count", self.call(0x200110, 0, 0, vector, 0), len(ZONE_NAMES))
         percentages = {}
