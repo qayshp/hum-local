@@ -25,6 +25,8 @@ In Android 2.27.0, the raw stream setter `tt0.n2.W` (`0x3f9e38`) and encoder `E1
 
 Build the [Android lab APK](android-offline-scorer.md#run-in-a-disposable-android-emulator) from the current source. In the same offline ARM64 emulator, run the live replay with your local original 2.27.0 XAPK. The default fixture is an invented stream of 1,200 packets at 50 Hz. The replay feeds samples in order and records the feedback the original engine emits as it processes each window. The JSON report is written after the replay completes.
 
+To exercise the input path through Android's Bluetooth stack and see cues during the test session, use the [Android Bluetooth coaching lab](android-bluetooth-coach.md).
+
 ```sh
 python tools/android-model-lab/live.py /path/to/2.27.0.xapk \
   --lab-apk private/hum-score-lab.apk --serial emulator-5554 --output private/live-replay.json

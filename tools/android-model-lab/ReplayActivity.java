@@ -3,12 +3,15 @@ package org.humlocal.scorelab;
 import android.app.Activity;
 import static org.humlocal.scorelab.ArchivedEngine.KML;
 
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.content.res.loader.ResourcesLoader;
 import android.content.res.loader.ResourcesProvider;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
@@ -36,8 +39,14 @@ public final class ReplayActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         TextView view = new TextView(this);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(48, 48, 48, 48);
+        view.setTextSize(26);
+        view.setTextColor(0xff172c39);
+        view.setBackgroundColor(0xfff1f6f7);
         view.setText("Hum Local brushing replay");
-        setContentView(view);
+        setContentView(view, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         String run = getIntent().getStringExtra("run");
         if (run == null || !run.matches("run_[a-f0-9]{32}")) {
             view.setText("Use the Hum Local replay command to open a stored brushing.");
@@ -45,6 +54,7 @@ public final class ReplayActivity extends Activity {
         }
         File input = new File(getFilesDir(), run);
         boolean live = getIntent().getBooleanExtra("live", false);
+        boolean bluetooth = getIntent().getBooleanExtra("bluetooth", false);
         try {
             File archive = pinned(input, "archive.apk", APK_SHA);
             Resources resources = loadResources(archive);
@@ -54,13 +64,22 @@ public final class ReplayActivity extends Activity {
                     pinned(input, "libkml_jni.so", LIB_SHA);
                     checkpoint("load SDK code");
                     ArchivedEngine engine = new ArchivedEngine(this, input, archive, resources);
-                    checkpoint(live ? "process live motion" : "process brushing");
-                    JSONObject result = live ? LiveReplay.run(engine, getAssets(), input) : score(input, engine);
+                    JSONObject result;
+                    if (bluetooth) {
+                        checkpoint("coach over Bluetooth");
+                        result = GattCoach.run(this, engine, message -> runOnUiThread(() -> view.setText(message)));
+                    } else if (live) {
+                        checkpoint("process live motion");
+                        result = LiveReplay.run(engine, getAssets(), input);
+                    } else {
+                        checkpoint("process brushing");
+                        result = score(input, engine);
+                    }
                     result.put("engine", "Colgate Connect Android 2.27.0 ARM64");
                     result.put("brush_model", "HE1");
                     writeResult(input, "result.json", result.toString());
                     checkpoint("success");
-                    runOnUiThread(() -> view.setText("Brushing replay complete"));
+                    runOnUiThread(() -> view.setText(bluetooth ? "Coaching session complete" : "Brushing replay complete"));
                 } catch (Throwable error) {
                     report(error, view, input);
                 }
@@ -97,7 +116,9 @@ public final class ReplayActivity extends Activity {
 
     private Resources loadResources(File archive) throws IOException {
         checkpoint("read resources");
-        Resources resources = getResources();
+        // Keep vendor resources in a managed resource context separate from the UI.
+        Configuration configuration = new Configuration(getResources().getConfiguration());
+        Resources resources = createConfigurationContext(configuration).getResources();
         ResourcesLoader loader = new ResourcesLoader();
         try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(archive, ParcelFileDescriptor.MODE_READ_ONLY)) {
             loader.addProvider(ResourcesProvider.loadFromApk(descriptor));

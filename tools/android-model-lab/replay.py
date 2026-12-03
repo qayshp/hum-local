@@ -107,18 +107,23 @@ class AndroidReplay:
                 raise ValueError(message)
             print(message, file=sys.stderr)
 
-    def replay(self, lab_apk, inputs, *, live=False):
+    def replay(self, lab_apk, inputs, *, live=False, bluetooth=False):
         self.check_guest()
         self.command("install", "-r", str(lab_apk))
+        if bluetooth:
+            for permission in ("BLUETOOTH_SCAN", "BLUETOOTH_CONNECT"):
+                self.shell(f"pm grant {PACKAGE} android.permission.{permission}")
         self.shell(f"run-as {PACKAGE} mkdir -p {self.directory}")
         try:
-            names = ("archive.apk", "libkml_jni.so", "motion.json" if live else "recording.brush")
+            names = ("archive.apk", "libkml_jni.so")
+            if not bluetooth:
+                names += ("motion.json" if live else "recording.brush",)
             for name, content in zip(names, inputs, strict=True):
                 path = f"{self.directory}/{name}"
                 self.shell(f"run-as {PACKAGE} sh -c 'exec 3>{path} && chmod 444 {path} && cat >&3'",
                            data=content)
             self.shell(f"am force-stop {PACKAGE}")
-            mode = " --ez live true" if live else ""
+            mode = " --ez bluetooth true" if bluetooth else " --ez live true" if live else ""
             self.shell(f"am start -W -n {PACKAGE}/.ReplayActivity --es run {self.run_id}{mode}")
             return self.wait_result()
         finally:
