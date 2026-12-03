@@ -87,7 +87,7 @@ async def file_session(client):
 
 @asynccontextmanager
 async def selected_classic_file(client, command):
-    """Select and stream the Classic queue head within an open file session."""
+    """Select and stream a Classic file within an open file session."""
     data_channel = client.services.get_characteristic(characteristic(6, 2))
     if data_channel is None or not {"notify", "indicate"}.intersection(data_channel.properties):
         raise ValueError("No file-data notification channel on the selected brush.")

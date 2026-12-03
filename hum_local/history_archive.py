@@ -144,6 +144,58 @@ async def capture(path, identifier, *, erase_test_digest=None, connect=transport
         return result
 
 
+async def capture_queue(path, identifier, *, limit=None, connect=transport.connect):
+    """Save successive Classic selections without sending the erase request."""
+    if not identifier.strip():
+        raise ValueError("Supply a brush identifier.")
+    if limit is not None and (type(limit) is not int or limit < 1):
+        raise ValueError("The read limit must be a positive integer.")
+    result = {"state": "interrupted", "pending_before": None, "pending_after": None,
+              "pending_after_reconnect": None, "receipts": [], "unique_files": 0}
+    saved = result["receipts"]
+    seen = set()
+    with open_for_capture(path, identifier) as connection:
+        try:
+            async with connect(identifier) as client, file_session(client) as command:
+                count = result["pending_before"] = await file_count(command)
+                if count == 0:
+                    result["state"] = "empty"
+                    return result
+                target = count if limit is None else min(count, limit)
+                for _ in range(target):
+                    async with selected_classic_file(client, command) as frame:
+                        number, digest = record_frame(connection, frame, count)
+                        row = receipt(connection, number)
+                        saved.append(row)
+                        repeated = digest in seen
+                        seen.add(digest)
+                        result["unique_files"] = len(seen)
+                        record = decode_stored_file(frame)
+                        if record.family != "Classic" or record.header_status:
+                            raise ValueError(f"Saved receipt {number}, then stopped because it does not decode "
+                                             "as a successful Classic brushing.")
+                        row["timestamp_seconds"] = record.timestamp_seconds
+                        if repeated:
+                            result["repeated_receipt"] = number
+                            break
+                result["pending_after"] = await file_count(command)
+            async with connect(identifier) as client, file_session(client) as command:
+                result["pending_after_reconnect"] = await file_count(command)
+        except (BleakError, OSError, ValueError, sqlite3.Error) as error:
+            result["state"] = "interrupted"
+            result["error"] = str(error) or type(error).__name__
+            return result
+    if count != result["pending_after"] or count != result["pending_after_reconnect"]:
+        result["state"] = "count_changed"
+    elif "repeated_receipt" in result:
+        result["state"] = "repeated_file"
+    elif target < count:
+        result["state"] = "read_limit"
+    else:
+        result["state"] = "distinct_files_match_count"
+    return result
+
+
 @contextmanager
 def open_archive(path: Path):
     uri = path.resolve().as_uri() + "?mode=ro"
@@ -199,6 +251,10 @@ def main(argv=None):
     grab.add_argument("archive", type=Path)
     grab.add_argument("--erase-test", metavar="SAVED_SHA256",
                       help="erase one previously saved disposable brushing after saving a second copy")
+    queue = sub.add_parser("capture-queue", help="save successive Classic selections without requesting erasure")
+    queue.add_argument("identifier")
+    queue.add_argument("archive", type=Path)
+    queue.add_argument("--limit", type=int, help="stop after saving this many receipts")
     report = sub.add_parser("inspect", help="show archived receipts, with an optional export")
     report.add_argument("archive", type=Path)
     report.add_argument("--export-to", type=Path, help="create this folder and write the raw .brush files there")
@@ -206,11 +262,15 @@ def main(argv=None):
     try:
         if args.operation == "capture":
             result = asyncio.run(capture(args.archive, args.identifier, erase_test_digest=args.erase_test))
+        elif args.operation == "capture-queue":
+            result = asyncio.run(capture_queue(args.archive, args.identifier, limit=args.limit))
         else:
             result = read_archive(args.archive, args.export_to)
     except (BleakError, OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Could not operate on the brushing archive. {error or type(error).__name__}\n")
     print(json.dumps(result, indent=2))
+    if args.operation == "capture-queue":
+        return int(result["state"] not in ("empty", "read_limit", "distinct_files_match_count"))
     return int(isinstance(result, dict) and "error" in result)
 
 

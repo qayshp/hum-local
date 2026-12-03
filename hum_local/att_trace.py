@@ -241,6 +241,56 @@ def _parameter(packet, events):
         events.append(packet.event("clock_echo"))
 
 
+def _erase_evidence(events):
+    replies = {event["request_frame"]: event for event in events
+               if event["event"] == "file_reply" and "request_frame" in event}
+    transfers = {event["request_frame"]: event for event in events if event["event"] == "file_transfer"}
+    commands = {}
+    evidence = []
+    for event in events:
+        if event["event"] != "file_command":
+            continue
+        link = event["connection_handle"], event["connection_frame"]
+        selection, stream = commands.get(link, (None, None))
+        commands[link] = stream, event
+        if event["operation"] != "erase":
+            continue
+
+        erase_frame = event["frame"]
+        reply = replies.get(erase_frame, {})
+        item = {"connection_handle": link[0], "connection_frame": link[1],
+                "erase_request_frame": erase_frame, "erase_reply_frame": reply.get("frame"),
+                "erase_status": reply.get("status"), "select_request_frame": None,
+                "stream_request_frame": None, "transfer_frame": None,
+                "file_result": "missing_selection"}
+        evidence.append(item)
+        if (link[1] is None or selection is None or stream is None or selection["operation"] != "select"
+                or selection.get("file_type") != "Classic" or stream["operation"] != "stream"):
+            continue
+
+        select_frame, stream_frame = selection["frame"], stream["frame"]
+        transfer = transfers.get(stream_frame)
+        if transfer is not None and transfer["bytes"] == 0:
+            transfer = None  # An attempted stream with no captured file-data bytes.
+        item.update(select_request_frame=select_frame, stream_request_frame=stream_frame,
+                    transfer_frame=transfer["frame"] if transfer else None)
+        select_reply, stream_reply = replies.get(select_frame, {}), replies.get(stream_frame, {})
+        if (select_reply.get("status") != 0 or not select_frame < select_reply["frame"] < stream_frame
+                or stream_reply.get("status") != 0 or not stream_frame < stream_reply["frame"] < erase_frame):
+            item["file_result"] = "unpaired_status"
+        elif transfer is None:
+            item["file_result"] = "missing_transfer"
+        elif transfer["result"] != "complete":
+            item["file_result"] = transfer["result"]
+        elif stream_frame < transfer["frame"] < erase_frame:
+            item.update(file_result="crc_verified", file_sha256=transfer["file_sha256"])
+            if "exported_file" in transfer:
+                item["exported_file"] = transfer["exported_file"]
+        else:
+            item["file_result"] = "missing_transfer"
+    return evidence
+
+
 def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_frame=None, export_to=None,
             capture_sha256=None):
     """Analyze one row per ATT packet, scoped by HCI handle and connection frame when available."""
@@ -321,7 +371,7 @@ def analyze(rows, *, connection=None, handle_map=None, first_frame=None, last_fr
         if state.transfer is not None:
             events.append(state.transfer.result("incomplete"))
     events.sort(key=lambda event: event["frame"])
-    report = dict(events=events, mapped_packets=counts["mapped_packets"],
+    report = dict(events=events, erase_evidence=_erase_evidence(events), mapped_packets=counts["mapped_packets"],
                   unmapped_value_packets=counts["unmapped_value_packets"], ambiguous_packets=counts["ambiguous_packets"],
                   sensor_counts=[dict(connection_handle=key[0], connection_frame=key[1],
                                       raw_sensor_notifications=values[0], valid_raw_sensor_notifications=values[1])

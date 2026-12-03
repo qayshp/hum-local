@@ -62,6 +62,8 @@ A `repeatable` report means the count was one at all three checkpoints, and both
 
 The `classes3.dex` in each of seven signed Android versions contains six direct calls to its Classic file-command writer. Those calls open and close the session, count by file type, select by type, stream, and erase. The SDK calls the two-byte selector `selectNextFile` in 1.16.x, 2.17.0 and 2.18.0. The 2.17.0, 2.18.0 and 2.27.0 selection replies contribute only byte 1 as status. The app passes no cursor or file identifier to the next call. The 2.27.0 loop at `yt0.t.t` (`0x479d44`) selects and then uses the get-and-erase path at `yt0.t.m` (`0x479bf8`). This traces the app workflow. Firmware behavior when the client selects twice without erasure remains open.
 
+A review of the 407 verified base and split APK entries found no identifiable brush firmware image by filename or by ZIP and Intel HEX signatures in `assets/` or `res/raw/`. The 2.27.0 OTA client `uy0.g.b` requests update metadata by model and hardware revision, normally adding serial and installed firmware version. The response supplies a separate download link and checksums. The APK contains the downloader and its cache path `cache/kolibree_cached_files/`. It does not supply an HE1 image or the firmware-side selection handler. [Android archive manifest](android-archive-inventory.md)
+
 | Release | File-command writer | Two-byte selection encoder (`classes3.dex` code-item offset) |
 | --- | --- | --- |
 | 1.16.0 | `zd0.x.z0` | `be0.v0.b` (`0x18128c`) |
@@ -88,6 +90,21 @@ python -m hum_local.history_archive inspect private/brush.sqlite3 --export-to pr
 ```
 
 The normal capture saves the queue head with its full transport CRC in a private SQLite file bound to the selected handle. The database commits the complete bytes before closing the file session. Each read gets a numbered receipt with a SHA-256 and the count observed before selection. Repeated reads can have matching hashes. Inspect works offline and can export all receipts as `.brush` files to a new folder. The downstream family timeline may collapse byte-identical files.
+
+### Save successive selections without sending erase
+
+The same archive can save successive Classic selections in one file session. The selection command has no record index. Start with disposable recordings to establish what the handle returns. Use `--limit` if you want to attempt fewer reads than the initial count reports.
+
+```sh
+python -m hum_local.history_archive capture-queue BRUSH_ID private/brush.sqlite3 --limit 3
+python -m hum_local.timeline --archive private/brush.sqlite3
+```
+
+The command checks the queue once before selection, commits each CRC-verified file before the next selection, and checks the count again at the end of the session and on a fresh connection. It sends no erase request. A repeated file is saved as a second receipt and ends the selection loop. An unexpected file layout, a CRC error or a connection error ends the attempt, with earlier committed receipts still available. A captured file that passes the CRC but fails the Classic decoder is saved for inspection.
+
+`distinct_files_match_count` means the number of distinct, successfully decoded files matched the initial count and all three count readings agreed. `repeated_file`, `count_changed`, `read_limit` and `interrupted` describe partial or inconclusive results. These checks passed against a simulated peripheral. Which files a family handle will select and whether it retains them still require the physical trial. If you already have a Bluetooth capture from the stock app, the trace reader can recover and match files even if the app requested erasure. [Two-record hardware trial](#checking-whether-selection-can-reach-a-second-record) · [Recover files from a saved trace](att-trace.md#recover-complete-brushings-from-an-existing-capture)
+
+### Disposable erase trial
 
 The **disposable erase trial** is a separate explicit operation. It is intended for a handle that had an empty queue and where you deliberately created one test brushing. Run the ordinary capture first and use its reported SHA-256 with the same archive. This operation sends the app's erase request for the selected test brushing.
 
