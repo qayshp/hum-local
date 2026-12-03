@@ -1,0 +1,189 @@
+"""Preserve Classic file-service records and inspect a disposable erase trial."""
+
+import argparse
+import asyncio
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import sqlite3
+
+from bleak.exc import BleakError
+
+from . import transport
+from .history import file_count, file_session, selected_classic_file
+from .history_probe import save_frame
+from .stored_file import decode_stored_file
+
+
+APPLICATION_ID = int.from_bytes(b"HUML", "big")
+RECEIPT_FIELDS = "id, saved_utc, sha256, length(frame) AS bytes, pending_before, pending_after, state"
+
+
+def check_schema(connection):
+    if (connection.execute("PRAGMA application_id").fetchone()[0] != APPLICATION_ID
+            or connection.execute("PRAGMA user_version").fetchone()[0] != 1):
+        raise ValueError("The supplied file is not a version-1 Hum archive.")
+
+
+@contextmanager
+def open_for_capture(path, identifier):
+    with closing(sqlite3.connect(path)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA synchronous = FULL")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            app_id = connection.execute("PRAGMA application_id").fetchone()[0]
+            tables = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+            if app_id == 0 and not tables:
+                connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+                connection.execute("PRAGMA user_version = 1")
+                connection.execute("CREATE TABLE handle (id TEXT NOT NULL)")
+                connection.execute("INSERT INTO handle VALUES (?)", (identifier.casefold(),))
+                connection.execute(
+                    "CREATE TABLE recording (id INTEGER PRIMARY KEY, saved_utc TEXT NOT NULL, "
+                    "sha256 TEXT NOT NULL, frame BLOB NOT NULL, pending_before INTEGER NOT NULL, "
+                    "pending_after INTEGER, state TEXT NOT NULL)"
+                )
+            check_schema(connection)
+            bound = connection.execute("SELECT id FROM handle").fetchone()[0]
+            if bound != identifier.casefold():
+                raise ValueError("This archive belongs to another brush.")
+        yield connection
+
+
+def record_frame(connection, frame, count):
+    digest = sha256(frame).hexdigest()
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with connection:
+        inserted = connection.execute(
+            "INSERT INTO recording (saved_utc, sha256, frame, pending_before, state) VALUES (?, ?, ?, ?, 'saved')",
+            (stamp, digest, frame, count),
+        )
+    return inserted.lastrowid, digest
+
+
+def ensure_erase_available(connection):
+    row = connection.execute(
+        "SELECT id FROM recording WHERE state IN ('erase_requested', 'ack_received') ORDER BY id LIMIT 1"
+    ).fetchone()
+    if row:
+        raise ValueError(f"Receipt {row['id']} has an unresolved erase. Inspect it before another trial.")
+
+
+def prepare_erase(connection, number, frame):
+    with connection:
+        connection.execute("BEGIN IMMEDIATE")
+        ensure_erase_available(connection)
+        persisted = connection.execute("SELECT frame FROM recording WHERE id = ?", (number,)).fetchone()
+        if persisted is None or persisted[0] != frame:
+            raise OSError("Readback of the committed brushing differs from the received bytes.")
+        connection.execute("UPDATE recording SET state = 'erase_requested' WHERE id = ?", (number,))
+
+
+def receipt(connection, number):
+    row = connection.execute(f"SELECT {RECEIPT_FIELDS} FROM recording WHERE id = ?", (number,)).fetchone()
+    return dict(row)
+
+
+async def capture(path, identifier, *, erase_test_digest=None, connect=transport.connect):
+    """Save the head. An opt-in test can erase exactly one previously saved disposable record."""
+    if not identifier.strip():
+        raise ValueError("Supply a brush identifier.")
+    if erase_test_digest is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", erase_test_digest):
+        raise ValueError("Supply the full SHA-256 from a previous one-record capture.")
+    with open_for_capture(path, identifier) as connection:
+        if erase_test_digest is not None:
+            erase_test_digest = erase_test_digest.lower()
+            ensure_erase_available(connection)
+            prior = connection.execute(
+                "SELECT 1 FROM recording WHERE sha256 = ? AND pending_before = 1", (erase_test_digest,)
+            ).fetchone()
+            if prior is None:
+                raise ValueError("First save a queue with one disposable brushing to this archive.")
+        number = None
+        outcome = None
+        try:
+            async with connect(identifier) as client, file_session(client) as command:
+                count = await file_count(command)
+                if erase_test_digest is not None and count != 1:
+                    raise ValueError(f"An erase trial requires one pending brushing. The brush reports {count}.")
+                if count == 0:
+                    return {"state": "empty", "pending_before": 0}
+                async with selected_classic_file(client, command) as frame:
+                    number, digest = record_frame(connection, frame, count)
+                    if erase_test_digest is not None:
+                        if digest != erase_test_digest:
+                            raise ValueError("The selected brushing differs from the saved trial bytes.")
+                        decoded = decode_stored_file(frame)
+                        if decoded.family != "Classic" or decoded.header_status:
+                            raise ValueError("The disposable record must decode as a successful Classic brushing.")
+                        prepare_erase(connection, number, frame)
+                        await command(b"\x04")
+                        with connection:
+                            connection.execute("UPDATE recording SET state = 'ack_received' WHERE id = ?", (number,))
+            if erase_test_digest is not None:
+                async with connect(identifier) as client, file_session(client) as command:
+                    after = await file_count(command)
+                with connection:
+                    connection.execute(
+                        "UPDATE recording SET state = ?, pending_after = ? WHERE id = ?",
+                        ("count_zero" if after == 0 else "ack_received", after, number),
+                    )
+                if after != 0:
+                    outcome = "The brush acknowledged the erase but still reports pending brushings."
+        except (BleakError, OSError, ValueError, sqlite3.Error) as error:
+            if number is None:
+                raise
+            outcome = str(error) or type(error).__name__
+        result = receipt(connection, number)
+        if outcome:
+            result["error"] = outcome
+        return result
+
+
+def read_archive(path: Path, output=None):
+    uri = path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        check_schema(connection)
+        rows = [dict(row) for row in
+                connection.execute(f"SELECT {RECEIPT_FIELDS} FROM recording ORDER BY id")]
+        if output is not None:
+            output.mkdir(mode=0o700, exist_ok=False)
+            for row in rows:
+                frame = connection.execute("SELECT frame FROM recording WHERE id = ?", (row["id"],)).fetchone()[0]
+                if sha256(frame).hexdigest() != row["sha256"]:
+                    raise ValueError(f"Archive receipt {row['id']} failed the SHA-256 check.")
+                filename = f"record-{row['id']:06d}.brush"
+                row["exported"] = save_frame(output / filename, frame)["path"]
+    return rows
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="operation", required=True)
+    grab = sub.add_parser("capture", help="save and verify the first queued Classic file")
+    grab.add_argument("identifier")
+    grab.add_argument("archive", type=Path)
+    grab.add_argument("--erase-test", metavar="SAVED_SHA256",
+                      help="erase one previously saved disposable brushing after saving a second copy")
+    report = sub.add_parser("inspect", help="show archived receipts, with an optional export")
+    report.add_argument("archive", type=Path)
+    report.add_argument("--export-to", type=Path, help="create this folder and write the raw .brush files there")
+    args = parser.parse_args(argv)
+    try:
+        if args.operation == "capture":
+            result = asyncio.run(capture(args.archive, args.identifier, erase_test_digest=args.erase_test))
+        else:
+            result = read_archive(args.archive, args.export_to)
+    except (BleakError, OSError, ValueError, sqlite3.Error) as error:
+        parser.exit(1, f"Could not operate on the brushing archive. {error or type(error).__name__}\n")
+    print(json.dumps(result, indent=2))
+    return int(isinstance(result, dict) and "error" in result)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,4 +1,5 @@
 import csv
+import json
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,50 @@ class AppleHealthExportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Wrote 0 of 2", result.stderr)
         self.assertEqual(self.read_csv(), [])
+
+    def test_opt_in_metadata_preserves_matching_brushing_values_only(self):
+        metadata = self.folder / "brush-metadata.jsonl"
+        first = record().replace(
+            '<MetadataEntry key="example" value="1"/>',
+            '<MetadataEntry key="example" value="&quot;A&amp;B&quot;"/>'
+            '<MetadataEntry key="example" value="2"/>'
+            '<Other><MetadataEntry key="nested" value="unrelated"/></Other>',
+        )
+        no_metadata = record().replace('<MetadataEntry key="example" value="1"/>', "")
+        unrelated = record(event="HKQuantityTypeIdentifierStepCount")
+        self.input.write_text("<HealthData>" + first + no_metadata
+                              + record(source="Other Brush") + unrelated + "</HealthData>", encoding="utf-8")
+        baseline = self.run_cli(self.input, self.output, "--source", "colgate")
+        self.assertEqual(baseline.returncode, 0, baseline.stderr)
+        original_csv = self.output.read_bytes()
+        result = self.run_cli(self.input, self.output, "--source", "colgate", "--metadata-jsonl", metadata)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_bytes(), original_csv)
+        rows = [json.loads(line) for line in metadata.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0], {
+            **self.read_csv()[0],
+            "metadata_entries": [{"key": "example", "value": '"A&B"'}, {"key": "example", "value": "2"}],
+        })
+        self.assertEqual(rows[1]["metadata_entries"], [])
+
+    def test_metadata_stages_until_parse_succeeds_and_requires_new_destination(self):
+        metadata = self.folder / "brush-metadata.jsonl"
+        self.output.write_text("retain", encoding="utf-8")
+        self.input.write_text(self.xml[:-5], encoding="utf-8")
+        result = self.run_cli(self.input, self.output, "--metadata-jsonl", metadata)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(metadata.exists())
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "retain")
+        self.input.write_text(self.xml, encoding="utf-8")
+        metadata.write_text("preserve sidecar", encoding="utf-8")
+        result = self.run_cli(self.input, self.output, "--metadata-jsonl", metadata)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(metadata.read_text(encoding="utf-8"), "preserve sidecar")
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "retain")
+        result = self.run_cli(self.input, self.output, "--metadata-jsonl", self.input)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.input.read_text(encoding="utf-8"), self.xml)
 
     def test_malformed_xml_or_date_preserves_existing_destination(self):
         self.output.write_text("retain", encoding="utf-8")

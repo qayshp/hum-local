@@ -33,6 +33,8 @@ All commands below go to service 06 / CC01. The app awaits a characteristic noti
 
 Subscribe to CC02 before starting the stream and allow data to arrive before the command callback finishes. `yt0.z$e` iterates from index zero to the end of each notification, concatenating every byte. The first six bytes form a generic header with a 32-bit little-endian payload length at offset 2. A maximum of 10,240 payload bytes is enforced by `yt0.r0$c`. The following four bytes after the payload are a little-endian CRC32 over the entire header and payload (`yt0.j0`, `yt0.l0$a`, `ts0.d.a`, `yt0.m0`). These checks allow transport code to detect truncation or corrupt data before storing a record.
 
+The local client sends no further file command after an uncertain write, timeout, or truncated acknowledgment. The file reply handler cannot reliably distinguish a late notification from the response to a new command. Normal sessions still send the close command. A new GATT connection is the recovery boundary.
+
 All three archived Android releases select a brushing by file **type**. The request contains no record number. Their ordinary extraction path receives and validates the file, stages its bytes in a temporary file, then sends the one-byte `04` command and waits for success before native processing. In 2.27.0 the staging directory is named `kml_corrupted`. It stores the header and payload after transport CRC validation. Normal completion or disposal requests deletion of the temporary file. Durable history storage before `04` remains unverified.
 
 | Android release | Staging and sequencing in `classes3.dex` | Final command |
@@ -55,6 +57,25 @@ python -m hum_local.stored_file private/test-brushing/first.brush
 The first connection checks for exactly one pending file and saves the selected bytes after CRC verification. The next connection checks the count and repeats the read into a second file. A third connection checks the final count. The selector also rechecks the count within each transfer session. The probe omits command `04`. It stops after an unexpected count or transfer warning and keeps any verified bytes it has saved.
 
 A `repeatable` report means the count was one at all three checkpoints, and both saved files had matching SHA-256 digests. This validates the combined read, close and reconnect sequence for the tested record and firmware. It gives no evidence about the effect of `04` or whether the firmware can expose the next queued record. The three-connection probe passed with a simulated GATT peripheral. A December 2, 2026 count on the spare HE1 (firmware 2.0.18) returned zero on Windows. The disposable brushing trial is pending.
+
+### Keep a durable archive
+
+```sh
+python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3
+python -m hum_local.history_archive inspect private/brush.sqlite3 --export-to private/archived-files
+```
+
+The normal capture saves the queue head with its full transport CRC in a private SQLite file bound to the selected handle. The database commits the complete bytes before closing the file session. Each read gets a numbered receipt with a SHA-256 and the count observed before selection. Repeated reads can have matching hashes. Inspect works offline and can export all receipts as `.brush` files to a new folder. The downstream family timeline may collapse byte-identical files.
+
+The **disposable erase trial** is a separate explicit operation. It is intended for a handle that had an empty queue and where you deliberately created one test brushing. Run the ordinary capture first and use its reported SHA-256 with the same archive. This operation sends the app's erase request for the selected test brushing.
+
+```sh
+python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3 --erase-test SAVED_SHA256
+```
+
+The trial requires a pending count of exactly one and an exact match to the previously saved bytes on the same archive. It rereads and commits the frame, checks the copy, and commits the erase intent before sending `04` once. An acknowledged request is followed by a count on a fresh connection. The receipt records an unresolved state if the acknowledgment or subsequent count is missing, or if the queue still reports pending records. The archive retains the bytes and prevents another erase through that archive while a receipt is unresolved. Ordinary reads remain available.
+
+The host workflow passed simulated trials for normal completion, a lost erase reply, an unchanged queue, an unexpected record and a simulated local write failure. Firmware behavior after `04` has yet to be checked on a physical handle. The CLI limits the erase trial to one disposable file. Full backlog recovery still depends on the firmware's selection and removal behavior across multiple entries.
 
 ## Legacy record service
 

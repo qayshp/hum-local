@@ -43,22 +43,32 @@ async def file_session(client):
         raise ValueError("The file command characteristic is not writable.")
     pending = None
     lock = asyncio.Lock()
+    command_failed = False
 
     def receive(_, data):
         if pending is not None and not pending.done():
             pending.set_result(bytes(data))
 
     async def command(value, *, check_status=True):
-        nonlocal pending
+        nonlocal pending, command_failed
         async with lock:
+            if command_failed:
+                raise ConnectionError("Reconnect after an uncertain file command.")
             pending = asyncio.get_running_loop().create_future()
             try:
                 async with asyncio.timeout(5):
                     await client.write_gatt_char(channel, value, response="write" in channel.properties)
                     reply = await pending
+            except (Exception, asyncio.CancelledError):
+                # A late reply cannot be reliably matched to another file command.
+                command_failed = True
+                raise
             finally:
                 pending = None
-            if check_status and (len(reply) < 2 or reply[1] != 0):
+            if check_status and len(reply) < 2:
+                command_failed = True
+                raise ValueError(f"Truncated reply to file command {value.hex()}.")
+            if check_status and reply[1] != 0:
                 raise ValueError(f"File command {value.hex()} failed with reply {reply.hex()}.")
             return reply
 
@@ -68,15 +78,16 @@ async def file_session(client):
         try:
             yield command
         finally:
-            if client.is_connected:
+            if client.is_connected and not command_failed:
                 await command(b"\x00\x01", check_status=False)
     finally:
         if client.is_connected:
             await client.stop_notify(channel)
 
 
-async def first_file(client, *, expected_count=None) -> bytes:
-    """Read one classic brushing file, omitting the application's advance command."""
+@asynccontextmanager
+async def selected_classic_file(client, command):
+    """Select and stream the Classic queue head within an open file session."""
     data_channel = client.services.get_characteristic(characteristic(6, 2))
     if data_channel is None or not {"notify", "indicate"}.intersection(data_channel.properties):
         raise ValueError("No file-data notification channel on the selected brush.")
@@ -96,6 +107,21 @@ async def first_file(client, *, expected_count=None) -> bytes:
             crc = int.from_bytes(frame[-4:], "little")
             result.set_result("" if zlib.crc32(frame[:-4]) == crc else "File CRC mismatch.")
 
+    await command(b"\x02\x01")
+    await client.start_notify(data_channel, receive)
+    try:
+        await command(b"\x03")
+        error = await asyncio.wait_for(result, timeout=30)
+        if error:
+            raise ValueError(error)
+        yield bytes(frame)
+    finally:
+        if client.is_connected:
+            await client.stop_notify(data_channel)
+
+
+async def first_file(client, *, expected_count=None) -> bytes:
+    """Read one Classic brushing file, omitting the application's erase request."""
     verified = None
     try:
         async with file_session(client) as command:
@@ -104,17 +130,8 @@ async def first_file(client, *, expected_count=None) -> bytes:
                 raise ValueError(f"Expected {expected_count} pending classic files, received {count}; no file selected.")
             if count == 0:
                 raise ValueError("No classic brushing files are pending.")
-            await command(b"\x02\x01")
-            await client.start_notify(data_channel, receive)
-            try:
-                await command(b"\x03")
-                error = await asyncio.wait_for(result, timeout=30)
-                if error:
-                    raise ValueError(error)
-                verified = bytes(frame)
-            finally:
-                if client.is_connected:
-                    await client.stop_notify(data_channel)
+            async with selected_classic_file(client, command) as frame:
+                verified = frame
     except Exception as error:
         if verified is None:
             raise

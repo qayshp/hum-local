@@ -54,6 +54,8 @@ python -m hum_local count BRUSH_ID
 
 For a repeatability trial, use a handle with exactly one disposable test brushing and run `python -m hum_local.history_probe BRUSH_ID --out-dir private/test-brushing`. The command takes three connections, checks the count before each selection and again after the second read, and saves each CRC-verified file before reconnecting. Its report includes the three counts and both SHA-256 values. A full backlog import needs a verified way to move to the next record after a successful local save. [History trial and limitations](docs/android-ble.md#checking-whether-a-read-keeps-the-record)
 
+Use `python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3` to keep a durable archive of captured files. It saves the selected recording before closing the file transfer and keeps a receipt per read. `inspect` can list the receipts or export the original files for the decoder. [Archive usage and disposable erase trial](docs/android-ble.md#keep-a-durable-archive)
+
 If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. All three tested hum electric handles exposed the Classic file service on 06.
 
 ## Keep a family timeline

@@ -16,6 +16,14 @@ The coach's default capture location is `%LOCALAPPDATA%\HumLocal\captures`. Ente
 .\runtime\python.exe -I -m hum_local.timeline "$env:LOCALAPPDATA\HumLocal\captures"
 ```
 
+The offline archive can save the first queued file to a SQLite database. A normal capture saves a local copy and omits the erase command.
+
+```powershell
+New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
+.\runtime\python.exe -I -m hum_local.history_archive capture BRUSH_ID "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
+.\runtime\python.exe -I -m hum_local.history_archive inspect "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
+```
+
 To record an observer-confirmed motion trial, replace the hand, alias and model if needed. This requires an adult who can mark the actual surface independently. The package contains the collection and labeling tools. The optional classifier uses a separate research environment.
 
 ```powershell
