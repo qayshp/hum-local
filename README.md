@@ -80,6 +80,8 @@ The follow-up `history_probe --check-next` compares two select-and-read operatio
 
 Use `python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3` to keep a durable archive of captured files. It saves the selected recording before closing the file transfer and keeps a receipt per read. `inspect --export-to` exports all receipts, and `export` saves one receipt's original bytes. In Windows, use **Open archive** and **Save original recording** for the same single-file export. [Archive usage and disposable erase trial](docs/android-ble.md#keep-a-durable-archive)
 
+For development, the virtual Bluetooth lab runs the timed coach and two Classic file downloads through a real Linux BlueZ connection to a synthetic brush. [Reproduce the lab](docs/bluetooth-lab.md)
+
 The `capture-queue` command can try successive selections in the same session, stop at repeated bytes, and save each CRC-verified file before moving on. It sends no erase request. Simulated tests passed, and a disposable hardware trial is still needed to see whether a family handle advances through its queue this way. [Successive selections and count checks](docs/android-ble.md#save-successive-selections-without-sending-erase)
 
 If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. All three tested hum electric handles exposed the Classic file service on 06.
