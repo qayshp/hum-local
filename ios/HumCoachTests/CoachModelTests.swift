@@ -99,6 +99,121 @@ final class CoachModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: destination), original)
     }
 
+    @MainActor
+    func testBrushHandoffKeepsThePersonRecordedAtTheStart() async throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appending(path: "brushings.json")
+        let original = DiscoveredBrush(id: UUID(), name: "Hum", rssi: -40)
+        let replacement = DiscoveredBrush(id: UUID(), name: "Hum", rssi: -48)
+        var monotonic: TimeInterval = 10
+        let model = CoachModel(historyURL: destination, clock: { monotonic })
+        XCTAssertTrue(model.addFamilyPerson("Alex"))
+        let alex = try XCTUnwrap(model.family.people.last?.id)
+        XCTAssertTrue(model.addFamilyPerson("Morgan"))
+        let morgan = try XCTUnwrap(model.family.people.last?.id)
+        model.assignBrush(original.id, to: alex)
+        model.assignBrush(replacement.id, to: alex)
+
+        model.receive(running, from: original)
+        model.assignBrush(original.id, to: morgan)
+        monotonic = 45
+        model.receive(ended, from: original)
+        monotonic = 50
+        model.receive(running, from: original)
+        monotonic = 75
+        model.receive(ended, from: original)
+        monotonic = 80
+        model.receive(running, from: replacement)
+        monotonic = 110
+        model.receive(ended, from: replacement)
+        XCTAssertTrue(model.renameFamilyPerson(alex, to: "A"))
+
+        let reopened = CoachModel(historyURL: destination)
+        XCTAssertEqual(reopened.family.brushAssignments, [original.id: morgan, replacement.id: alex])
+        XCTAssertEqual(reopened.family.displayName(for: alex), "A")
+        XCTAssertEqual(reopened.history.map(\.personID), [alex, morgan, alex])
+        XCTAssertEqual(reopened.history.map(\.motorSeconds), [30, 25, 35])
+    }
+
+    @MainActor
+    func testExistingObservationCanBeAssignedAndUnassigned() async throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appending(path: "brushings.json")
+        let id = UUID()
+        let brushID = UUID()
+        let json = """
+            [{"id":"\(id)","brushID":"\(brushID)","brushName":"Hum","observedStart":100,"motorSeconds":35}]
+            """
+        try Data(json.utf8).write(to: destination)
+        let model = CoachModel(historyURL: destination)
+        XCTAssertNil(try XCTUnwrap(model.history.first).personID)
+        XCTAssertTrue(model.addFamilyPerson("Alex"))
+        let alex = try XCTUnwrap(model.family.people.last?.id)
+        model.assignObserved(id, to: alex)
+
+        let reopened = CoachModel(historyURL: destination)
+        let entry = try XCTUnwrap(reopened.history.first)
+        XCTAssertEqual(entry.personID, alex)
+        XCTAssertEqual(entry.brushID, brushID)
+        XCTAssertEqual(entry.motorSeconds, 35)
+        XCTAssertEqual(entry.observedStart, Date(timeIntervalSinceReferenceDate: 100))
+        reopened.assignObserved(id, to: nil)
+        let unassigned = CoachModel(historyURL: destination)
+        XCTAssertNil(try XCTUnwrap(unassigned.history.first).personID)
+    }
+
+    @MainActor
+    func testSavedRecordingRequiresItsOwnAssignment() async throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appending(path: "brushings.json")
+        let archive = StoredBrushingArchive(directory: directory.appending(path: "stored-brushings"))
+        let brush = DiscoveredBrush(id: UUID(), name: "Hum", rssi: -40)
+        let frame = Data([0xfe, 0x01, 0, 0, 0, 0, 0x7a, 0xf0, 0x3a, 0xa3])
+        let saved = try archive.save(frame, brush: brush, pendingCount: 1, at: Date())
+        let model = CoachModel(historyURL: destination)
+        XCTAssertTrue(model.addFamilyPerson("Alex"))
+        let alex = try XCTUnwrap(model.family.people.last?.id)
+        XCTAssertTrue(model.addFamilyPerson("Morgan"))
+        let morgan = try XCTUnwrap(model.family.people.last?.id)
+        model.assignBrush(brush.id, to: alex)
+        XCTAssertNil(model.family.storedAssignments[saved.record.id])
+
+        model.assignStored(saved.record.id, to: alex)
+        model.assignBrush(brush.id, to: morgan)
+
+        let reopened = CoachModel(historyURL: destination)
+        XCTAssertEqual(reopened.family.storedAssignments[saved.record.id], alex)
+        XCTAssertEqual(reopened.family.brushAssignments[brush.id], morgan)
+        XCTAssertEqual(reopened.storedHistory.first?.frame, frame)
+    }
+
+    @MainActor
+    func testDamagedFamilySettingsArePreservedWhileObservationsContinue() async throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let familyFile = directory.appending(path: "family.json")
+        let existing = Data("old unreadable family data".utf8)
+        try existing.write(to: familyFile)
+        let destination = directory.appending(path: "brushings.json")
+        let brush = DiscoveredBrush(id: UUID(), name: "Hum", rssi: -40)
+        var monotonic: TimeInterval = 10
+        let model = CoachModel(historyURL: destination, clock: { monotonic })
+        XCTAssertFalse(model.addFamilyPerson("Alex"))
+        XCTAssertNotNil(model.familyError)
+        model.receive(running, from: brush)
+        monotonic = 40
+        model.receive(ended, from: brush)
+
+        let reopened = CoachModel(historyURL: destination)
+        let entry = try XCTUnwrap(reopened.history.first)
+        XCTAssertNil(entry.personID)
+        XCTAssertEqual(entry.motorSeconds, 30)
+        XCTAssertEqual(try Data(contentsOf: familyFile), existing)
+    }
+
     private func testDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

@@ -18,6 +18,9 @@
 		A00000000000000000000039 /* StoredBrushingArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002C /* StoredBrushingArchive.swift */; };
 		A0000000000000000000003A /* StoredFileReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002D /* StoredFileReaderTests.swift */; };
 		A0000000000000000000003B /* StoredBrushingArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002E /* StoredBrushingArchiveTests.swift */; };
+		A0000000000000000000003C /* FamilyProfiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001A /* FamilyProfiles.swift */; };
+		A0000000000000000000003D /* FamilyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001B /* FamilyView.swift */; };
+		A0000000000000000000003E /* FamilyProfileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001C /* FamilyProfileStoreTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -53,6 +56,9 @@
 		A0000000000000000000002C /* StoredBrushingArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredBrushingArchive.swift; sourceTree = "<group>"; };
 		A0000000000000000000002D /* StoredFileReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredFileReaderTests.swift; sourceTree = "<group>"; };
 		A0000000000000000000002E /* StoredBrushingArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredBrushingArchiveTests.swift; sourceTree = "<group>"; };
+		A0000000000000000000001A /* FamilyProfiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfiles.swift; sourceTree = "<group>"; };
+		A0000000000000000000001B /* FamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyView.swift; sourceTree = "<group>"; };
+		A0000000000000000000001C /* FamilyProfileStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyProfileStoreTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -86,6 +92,8 @@
 				A00000000000000000000024 /* CoachTimer.swift */,
 				A0000000000000000000002B /* StoredFileReader.swift */,
 				A0000000000000000000002C /* StoredBrushingArchive.swift */,
+				A0000000000000000000001A /* FamilyProfiles.swift */,
+				A0000000000000000000001B /* FamilyView.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -97,6 +105,7 @@
 				A0000000000000000000002A /* CoachModelTests.swift */,
 				A0000000000000000000002D /* StoredFileReaderTests.swift */,
 				A0000000000000000000002E /* StoredBrushingArchiveTests.swift */,
+				A0000000000000000000001C /* FamilyProfileStoreTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -197,6 +206,8 @@
 				A00000000000000000000034 /* CoachTimer.swift in Sources */,
 				A00000000000000000000038 /* StoredFileReader.swift in Sources */,
 				A00000000000000000000039 /* StoredBrushingArchive.swift in Sources */,
+				A0000000000000000000003C /* FamilyProfiles.swift in Sources */,
+				A0000000000000000000003D /* FamilyView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +219,7 @@
 				A00000000000000000000037 /* CoachModelTests.swift in Sources */,
 				A0000000000000000000003A /* StoredFileReaderTests.swift in Sources */,
 				A0000000000000000000003B /* StoredBrushingArchiveTests.swift in Sources */,
+				A0000000000000000000003E /* FamilyProfileStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

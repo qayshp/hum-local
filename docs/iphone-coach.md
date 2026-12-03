@@ -15,6 +15,14 @@ The target requires iOS 17 or later. To run on an iPhone, add your Apple account
 
 Moving the app to the background or losing Bluetooth ends the observation as interrupted. Timing covers only the part the phone saw while connected. The highlights are timed instructions. Tooth-surface coverage still needs separate validation. [Live motion evidence](live-zones.md)
 
+## Organize a family's history
+
+1. Open **Family** from the coach or from **History** and add each person by name or nickname.
+2. Connect one brush and check its name and short suffix. In **Family**, select a person under **Connected brush** while the motor is stopped.
+3. Open **History** and use **Show brushings** to see all sessions, a person's sessions, or unassigned sessions. Use the **Person** control on a row to assign or correct it.
+
+Multiple brushes can belong to one person. The coach records the person selected when it first sees the motor start. Change the assignment before the next brushing when a handle changes hands. Assign older observations and downloaded recordings individually after checking who used the handle at the time.
+
 ## Save a stored brushing
 
 With a connected brush and its motor stopped, open **History → Save a stored brushing**. The app checks the Classic queue and attempts one file selection. It saves the exact received bytes after checking the file length and CRC32, then closes the file session and disconnects. The command sequence is limited to open, count, select, download, and close. Whether selection advances through the queue on a specific handle still requires a physical trial. [Classic file transfer](android-ble.md#file-transfer-for-he1-and-hb1)
@@ -27,7 +35,7 @@ Use **Export original file** to save a copy for the desktop tools. The app sugge
 
 The app scans for the normal device service `04000000-a1d0-4989-b640-cfb64e5c34e0` and switches to ready after Core Bluetooth confirms the motor-status subscription on `02000004-55d0-4989-b640-cfb64e5c34e0`. The Bluetooth manager starts when you ask to find a brush. The separately selected stored-brushing transfer uses the Files service, `06000000-a1d0-4989-b640-cfb64e5c34e0`. [Motor notification format](motor.md) · [Apple's Core Bluetooth documentation](https://developer.apple.com/documentation/corebluetooth)
 
-Completed observations go to `brushings.json` in the app's Application Support directory. The file contains the local brush identifier, its displayed name, the host date when motor-on was first observed, and elapsed motor time. Demo runs and interrupted observations do not enter the completed history. Downloaded files have separate receipts in `stored-brushings`, including a SHA-256, the queue count at selection time, and the complete CRC-bearing frame.
+Completed observations go to `brushings.json` in the app's Application Support directory. Each entry contains the local brush identifier, its displayed name, the host date when motor-on was first observed, elapsed motor time, and the optional family profile ID. Demo runs and interrupted observations do not enter the completed history. Downloaded files have separate receipts in `stored-brushings`, including a SHA-256, the queue count at selection time, and the complete CRC-bearing frame. The family names, current brush assignments, and assignments for saved recordings live in `family.json` on that iPhone.
 
 ## Run tests
 
@@ -39,4 +47,4 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
-Nineteen unit tests and one UI test passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The unit tests cover live timing and local history, file data arriving before the download acknowledgment, checksum checks, and saving the original bytes before closing the transfer. The UI test exercised the demo and history screens. An unsigned Release build also succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, and file retrieval remain unverified.
+Twenty-seven unit tests and two UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, brush handoffs, assignments in existing history, and family settings that survive a restart. It also checks file data arriving before the download acknowledgment, checksums, and saving the original bytes before closing the transfer. The UI tests exercise the demo and the family filters in History. An unsigned Release build succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, and file retrieval remain unverified.

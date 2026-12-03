@@ -27,6 +27,14 @@ struct CoachView: View {
             .navigationTitle("Hum Local")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        FamilyView(model: model)
+                    } label: {
+                        Label("Family", systemImage: "person.2")
+                    }
+                    .accessibilityIdentifier("family-button")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("History", systemImage: "clock.arrow.circlepath") { showsHistory = true }
                         .accessibilityIdentifier("history-button")
@@ -174,11 +182,24 @@ private struct HistorySheet: View {
     @State private var exporting = false
     @State private var exported: StoredBrushingReceipt?
     @State private var exportError: String?
+    @State private var filter = HistoryPersonFilter.all
     let model: CoachModel
 
     var body: some View {
+        let observed = model.history.filter { filter.includes(knownPerson($0.personID)) }
+        let stored = model.storedHistory.filter { filter.includes(knownPerson(model.family.storedAssignments[$0.id])) }
         NavigationStack {
             List {
+                Picker("Show brushings", selection: $filter) {
+                    Text("All").tag(HistoryPersonFilter.all)
+                    Text("Unassigned").tag(HistoryPersonFilter.unassigned)
+                    ForEach(model.family.people) { person in
+                        Text(model.family.displayName(for: person.id) ?? person.name)
+                            .tag(HistoryPersonFilter.person(person.id))
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("history-person-filter")
                 if model.isReadingStored || model.connection.state == .ready || model.storedMessage != nil {
                     Section("On the brush") {
                         if model.isReadingStored {
@@ -192,38 +213,50 @@ private struct HistorySheet: View {
                         if let message = model.storedMessage { Text(message).foregroundStyle(.secondary) }
                     }
                 }
-                if model.history.isEmpty && model.storedHistory.isEmpty {
-                    Text("No completed brushings yet")
+                if observed.isEmpty && stored.isEmpty {
+                    Text(emptyMessage)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("history-empty")
                 }
-                if !model.history.isEmpty {
+                if !observed.isEmpty {
                     Section("Observed on this iPhone") {
-                        ForEach(model.history) { record in
+                        ForEach(observed) { record in
                             VStack(alignment: .leading, spacing: 4) {
                                 LabeledContent("\(record.brushName) · \(record.brushID.uuidString.suffix(4))",
                                                value: clockText(record.motorSeconds))
                                 Text(record.observedStart.formatted(date: .abbreviated, time: .shortened))
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
+                                PersonAssignmentPicker(family: model.family, selection: Binding(
+                                    get: { knownPerson(record.personID) },
+                                    set: { model.assignObserved(record.id, to: $0) }))
                             }
                         }
                     }
                 }
-                if !model.storedHistory.isEmpty {
+                if !stored.isEmpty {
                     Section("Saved from a brush") {
-                        ForEach(model.storedHistory) { receipt in
+                        ForEach(stored) { receipt in
                             storedRow(receipt)
                         }
                     }
                 }
                 if let error = model.historyError { Text(error).foregroundStyle(.secondary) }
                 if let error = model.storedArchiveError { Text(error).foregroundStyle(.secondary) }
+                if let error = model.familyError { Text(error).foregroundStyle(.secondary) }
                 if let error = exportError { Text(error).foregroundStyle(.secondary) }
             }
             .navigationTitle("History")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        FamilyView(model: model)
+                    } label: {
+                        Label("Family", systemImage: "person.2")
+                    }
+                    .accessibilityIdentifier("history-family-button")
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
@@ -232,6 +265,19 @@ private struct HistorySheet: View {
             if case .failure(let error) = result, (error as? CocoaError)?.code != .userCancelled {
                 exportError = "The recording could not be exported."
             }
+        }
+    }
+
+    private func knownPerson(_ id: UUID?) -> UUID? {
+        guard let id, model.family.people.contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
+    private var emptyMessage: String {
+        switch filter {
+        case .all: return "No completed brushings yet"
+        case .unassigned: return "No unassigned brushings"
+        case .person(let id): return "No brushings for \(model.family.displayName(for: id) ?? "this person")"
         }
     }
 
@@ -249,12 +295,29 @@ private struct HistorySheet: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            PersonAssignmentPicker(family: model.family, selection: Binding(
+                get: { knownPerson(model.family.storedAssignments[receipt.id]) },
+                set: { model.assignStored(receipt.id, to: $0) }))
             Button("Export original file", systemImage: "square.and.arrow.up") {
                 exportError = nil
                 exported = receipt
                 exporting = true
             }
             .buttonStyle(.borderless)
+        }
+    }
+}
+
+private enum HistoryPersonFilter: Hashable {
+    case all
+    case unassigned
+    case person(UUID)
+
+    func includes(_ id: UUID?) -> Bool {
+        switch self {
+        case .all: return true
+        case .unassigned: return id == nil
+        case .person(let selected): return id == selected
         }
     }
 }

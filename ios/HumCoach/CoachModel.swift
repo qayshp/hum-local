@@ -7,6 +7,7 @@ struct BrushingRecord: Codable, Equatable, Identifiable {
     let brushName: String
     let observedStart: Date
     let motorSeconds: TimeInterval
+    var personID: UUID?
 }
 
 @MainActor
@@ -18,6 +19,8 @@ final class CoachModel {
     private(set) var historyError: String?
     private(set) var storedHistory: [StoredBrushingReceipt] = []
     private(set) var storedArchiveError: String?
+    private(set) var family = FamilyProfiles()
+    private(set) var familyError: String?
     private(set) var storedMessage: String?
     private(set) var isReadingStored = false
     private(set) var isPractice = false
@@ -25,11 +28,14 @@ final class CoachModel {
 
     private let historyURL: URL
     private let storedArchive: StoredBrushingArchive
+    private let familyStore: FamilyProfileStore
     private let clock: () -> TimeInterval
     private let wallTime: () -> Date
     private var start: Date?
     private var brushAtStart: DiscoveredBrush?
+    private var personAtStart: UUID?
     private var canSaveHistory = true
+    private var canSaveFamily = true
     private var motorInterruptedFileRead = false
     private var demoOrigin: TimeInterval = 0
     private var nextDemoChange = 0
@@ -48,12 +54,15 @@ final class CoachModel {
         self.connection = BrushConnection()
         let location = historyURL ?? URL.applicationSupportDirectory.appending(path: "brushings.json")
         self.historyURL = location
-        self.storedArchive = StoredBrushingArchive(directory: location.deletingLastPathComponent()
+        let folder = location.deletingLastPathComponent()
+        self.storedArchive = StoredBrushingArchive(directory: folder
             .appending(path: "stored-brushings", directoryHint: .isDirectory))
+        self.familyStore = FamilyProfileStore(url: folder.appending(path: "family.json"))
         self.clock = clock
         self.wallTime = wallTime
         loadHistory()
         loadStoredArchive()
+        loadFamily()
         connection.onPacket = { [weak self] data in
             guard let self, self.connection.state == .ready, let brush = self.connection.connectedBrush else { return }
             self.receive(data, from: brush)
@@ -94,16 +103,19 @@ final class CoachModel {
         if timer.phase == .running && (previous == .idle || previous == .ended || previous == .interrupted) {
             start = wallTime()
             brushAtStart = brush
+            personAtStart = family.brushAssignments[brush.id]
         }
         if timer.phase == .ended && previous != .ended {
             if let start, let brushAtStart, brushAtStart.id == brush.id, timer.elapsed > 0 {
                 let record = BrushingRecord(id: UUID(), brushID: brush.id, brushName: brush.name,
-                                            observedStart: start, motorSeconds: timer.elapsed)
+                                            observedStart: start, motorSeconds: timer.elapsed,
+                                            personID: personAtStart)
                 history.insert(record, at: 0)
-                saveHistory()
+                _ = saveHistory(history)
             }
             start = nil
             brushAtStart = nil
+            personAtStart = nil
         }
     }
 
@@ -179,12 +191,71 @@ final class CoachModel {
         }
     }
 
+    func addFamilyPerson(_ name: String) -> Bool {
+        changeFamily { _ = try $0.addPerson(named: name) }
+    }
+
+    func renameFamilyPerson(_ id: UUID, to name: String) -> Bool {
+        changeFamily { try $0.renamePerson(id, to: name) }
+    }
+
+    func assignBrush(_ brushID: UUID, to person: UUID?) {
+        _ = changeFamily { try $0.assignBrush(brushID, to: person) }
+    }
+
+    func assignStored(_ receiptID: String, to person: UUID?) {
+        guard storedHistory.contains(where: { $0.id == receiptID }) else { return }
+        _ = changeFamily { try $0.assignStored(receiptID, to: person) }
+    }
+
+    func assignObserved(_ recordID: UUID, to person: UUID?) {
+        guard canSaveFamily, let index = history.firstIndex(where: { $0.id == recordID }) else { return }
+        if let person, !family.people.contains(where: { $0.id == person }) {
+            familyError = "This person is no longer in the family list."
+            return
+        }
+        guard history[index].personID != person else { return }
+        var updated = history
+        updated[index].personID = person
+        if saveHistory(updated) {
+            history = updated
+            familyError = nil
+        }
+    }
+
+    private func changeFamily(_ change: (inout FamilyProfiles) throws -> Void) -> Bool {
+        guard canSaveFamily else { return false }
+        var updated = family
+        do {
+            try change(&updated)
+            if updated != family {
+                try familyStore.save(updated)
+                family = updated
+            }
+            familyError = nil
+            return true
+        } catch {
+            familyError = error.localizedDescription
+            return false
+        }
+    }
+
+    private func loadFamily() {
+        do {
+            family = try familyStore.load()
+        } catch {
+            canSaveFamily = false
+            familyError = "Family settings couldn't be opened on this phone."
+        }
+    }
+
     private func resetTiming() {
         isDemoRunning = false
         isPractice = false
         timer = CoachTimer()
         start = nil
         brushAtStart = nil
+        personAtStart = nil
     }
 
     private func loadStoredArchive() {
@@ -204,6 +275,7 @@ final class CoachModel {
         timer.disconnect(at: clock())
         start = nil
         brushAtStart = nil
+        personAtStart = nil
     }
 
     private func loadHistory() {
@@ -218,15 +290,17 @@ final class CoachModel {
         }
     }
 
-    private func saveHistory() {
-        guard canSaveHistory else { return }
+    private func saveHistory(_ records: [BrushingRecord]) -> Bool {
+        guard canSaveHistory else { return false }
         do {
             let folder = historyURL.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try JSONEncoder().encode(history).write(to: historyURL, options: .atomic)
+            try JSONEncoder().encode(records).write(to: historyURL, options: .atomic)
             historyError = nil
+            return true
         } catch {
             historyError = "This brushing couldn't be saved on this phone."
+            return false
         }
     }
 }

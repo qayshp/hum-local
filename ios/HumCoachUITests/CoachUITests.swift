@@ -1,6 +1,38 @@
 import XCTest
 
 final class CoachUITests: XCTestCase {
+    func testAddTwoPeopleAndFilterHistoryWithoutConnecting() {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["family-button"].waitForExistence(timeout: 10))
+        app.buttons["history-button"].tap()
+        app.buttons["history-family-button"].tap()
+
+        let suffix = UUID().uuidString.prefix(6)
+        let names = ["Rowan \(suffix)", "Avery \(suffix)"]
+        let nameField = app.textFields["family-add-name"]
+        for name in names {
+            nameField.tap()
+            nameField.typeText(name + "\n")
+            XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 5))
+        }
+
+        app.navigationBars["Family"].buttons.element(boundBy: 0).tap()
+        let filter = app.buttons["history-person-filter"]
+        let empty = app.staticTexts["history-empty"]
+        for option in names + ["Unassigned", "All"] {
+            filter.tap()
+            app.buttons[option].tap()
+            let expected: String
+            switch option {
+            case "Unassigned": expected = "No unassigned brushings"
+            case "All": expected = "No completed brushings yet"
+            default: expected = "No brushings for \(option)"
+            }
+            assertLabel(expected, on: empty, timeout: 5)
+        }
+    }
+
     func testDemoAdvancesThroughPauseAndKeepsHistoryEmpty() {
         let app = XCUIApplication()
         app.launch()
