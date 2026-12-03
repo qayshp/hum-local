@@ -70,7 +70,7 @@ python -m hum_local count BRUSH_ID
 
 For a repeatability trial, use a handle with exactly one disposable test brushing and run `python -m hum_local.history_probe BRUSH_ID --out-dir private/test-brushing`. The command takes three connections, checks the count before each selection and again after the second read, and saves each CRC-verified file before reconnecting. Its report includes the three counts and both SHA-256 values. A full backlog import needs a verified way to move to the next record after a successful local save. [History trial and limitations](docs/android-ble.md#checking-whether-a-read-keeps-the-record)
 
-To check both live timing and the stored file from the same new brushing, run `python -m hum_local.hardware_trial BRUSH_ID --out-dir private/spare-trial` on an initially empty spare handle. Start the brush only after the ready message. [One-brushing hardware check](docs/hardware-trial.md)
+To check both live timing and the stored file from the same new brushing, run `python -m hum_local.hardware_trial BRUSH_ID --out-dir private/spare-trial` on an initially empty spare handle. Start the brush only after the ready message. Add `--motion-hand right` or `--motion-hand left` to check whether the handle also sends raw motion during the session and still queues a Classic file. [One-brushing hardware check](docs/hardware-trial.md)
 
 The follow-up `history_probe --check-next` compares two select-and-read operations in a single open session across fresh connections. It uses exactly two disposable records to check whether the handle can expose more than one record without erasing either. [Two-record trial](docs/android-ble.md#checking-whether-selection-can-reach-a-second-record)
 

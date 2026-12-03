@@ -43,7 +43,7 @@ def stamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-async def observe(client, args, on_event=None, *, stop_event=None):
+async def observe(client, args, on_event=None, *, stop_event=None, on_motor=None):
     ids = [characteristic(4, 2), characteristic(1, 1), characteristic(1, 2),
            characteristic(1, 3)]
     channels = [c for uuid in ids if (c := client.services.get_characteristic(uuid))
@@ -79,6 +79,8 @@ async def observe(client, args, on_event=None, *, stop_event=None):
             if sender.uuid == characteristic(4, 2):
                 status = decode_motor_status(data)
                 if status is not None:
+                    if on_motor is not None:
+                        on_motor(status)
                     report(coach.update(status, monotonic()))
 
         def report(events):

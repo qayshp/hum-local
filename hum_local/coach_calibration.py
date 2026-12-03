@@ -5,7 +5,6 @@ import asyncio
 from contextlib import ExitStack, contextmanager
 import csv
 from dataclasses import asdict
-from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -14,6 +13,7 @@ from time import monotonic
 
 from .labels import annotate, emit
 from .legacy_history import ZONES
+from .live_capture import host_clock_anchor
 
 
 SURFACES = {
@@ -51,7 +51,7 @@ class MotionTrial:
             self.discard()
 
     def recent_motion(self, elapsed):
-        return (self.ready and self.motor_on is not False and self.last_sample is not None
+        return (self.ready and self.motor_on is True and self.last_sample is not None
                 and 0 <= elapsed - self.last_sample <= 0.5)
 
     def start(self, elapsed, actual, prompt):
@@ -82,12 +82,14 @@ class MotionTrial:
 
 
 @contextmanager
-def recording(root, profile, person, model, hand, scales, *, clock=monotonic):
-    session = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + token_hex(4)
+def recording(root, profile, person, model, hand, scales, *, clock=monotonic, utc_now=None):
+    origin, utc, half_width = host_clock_anchor(clock, utc_now)
+    session = utc.strftime("%Y%m%dT%H%M%SZ-") + token_hex(4)
     directory = root / session
     directory.mkdir(parents=True)
     metadata = {"session": session, "subject": person, "model": model,
-                "profile": profile, "hand": hand}
+                "profile": profile, "hand": hand,
+                "clock_origin_utc": utc.isoformat(), "clock_anchor_half_width_s": half_width}
     (directory / "trial.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     motion, labels = directory / "motion.jsonl", directory / "observer.csv"
     trial = None
@@ -99,7 +101,7 @@ def recording(root, profile, person, model, hand, scales, *, clock=monotonic):
             intervals = csv.writer(observations)
             intervals.writerow(("start_s", "end_s", "actual_zone", "prompted_zone"))
             emit(packets, event="sensor_scales", hand=hand, profile=profile, factors=asdict(scales))
-            trial = MotionTrial(directory, packets, events, intervals, profile, clock())
+            trial = MotionTrial(directory, packets, events, intervals, profile, origin)
             yield trial
     finally:
         # Preserve confirmed intervals if the window closes or the connection drops.

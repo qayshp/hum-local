@@ -2,12 +2,27 @@
 
 import asyncio
 from contextlib import AsyncExitStack
+from datetime import datetime, timezone
 from math import isfinite, isnan
 from time import monotonic
 
 from .motor import decode_motor_status
 from .protocol import characteristic
 from .sensors import decode_raw, raw_stream_command
+
+
+def host_clock_anchor(clock=monotonic, utc_now=None) -> tuple[float, datetime, float]:
+    """Bracket one host UTC reading and return its monotonic midpoint and half-width in seconds."""
+    before = clock()
+    stamp = datetime.now(timezone.utc) if utc_now is None else utc_now()
+    after = clock()
+    width = after - before
+    if not isfinite(before) or not isfinite(width) or width < 0:
+        raise ValueError("The monotonic readings must be finite and ordered.")
+    if stamp.tzinfo is None or stamp.utcoffset() is None:
+        raise ValueError("The wall-clock reading must be timezone-aware.")
+    half_width = width / 2
+    return before + half_width, stamp.astimezone(timezone.utc), half_width
 
 
 async def capture_live(client, *, seconds, right_handed, on_motor, on_imu, on_status,

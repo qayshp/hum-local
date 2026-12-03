@@ -13,6 +13,7 @@ from bleak.exc import BleakError
 from . import transport
 from .cli import observe, seconds
 from .device_info import read_versions
+from .hardware_motion import observe_with_motion
 from .history import records_count
 from .history_probe import probe
 from .protocol import characteristic
@@ -30,6 +31,11 @@ class TrialSession:
         self.pauses = 0
         self.problem = None
 
+    def check_motor_state(self, status):
+        if self.start is None and status.session_active and not status.motor_on:
+            self.problem = "The brush reported an active, paused session before a fresh start was observed."
+            self.stop.set()
+
     def __call__(self, row):
         if row["event"] == "begin":
             if self.problem is None:
@@ -40,8 +46,8 @@ class TrialSession:
             return
         kind = row["kind"]
         if kind == "started":
-            if not self.ready or self.start is not None:
-                self.problem = "The trial saw a start before readiness or more than one session start."
+            if self.problem is not None or not self.ready or self.start is not None:
+                self.problem = self.problem or "The trial saw a start before readiness or more than one session start."
                 self.stop.set()
             else:
                 self.start = row["utc"]
@@ -56,7 +62,7 @@ class TrialSession:
             self.end = row
             self.stop.set()
         elif kind == "interrupted" and self.start is not None:
-            self.problem = "Motor start was observed, but the session did not send a completion event."
+            self.problem = self.problem or "Motor start was observed, but the session did not send a completion event."
 
     def result(self):
         return {
@@ -103,10 +109,12 @@ def stored_timing(path, motor):
 
 
 async def run_trial(identifier, directory, *, observe_seconds=180, queue_wait=30,
-                    emit=print, connect=None, queue_interval=1.0):
+                    emit=print, connect=None, queue_interval=1.0, motion_hand=None):
     """Check the live stream and retained queue head on one initially empty handle."""
     if not identifier.strip():
         raise ValueError("Supply the identifier of one disposable test handle.")
+    if motion_hand is not None and motion_hand not in {"left", "right"}:
+        raise ValueError("Specify left or right for a paired motion capture.")
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     connect = transport.connect if connect is None else connect
     report = {"state": "incomplete", "stage": "preflight", "post_session_counts": []}
@@ -125,8 +133,14 @@ async def run_trial(identifier, directory, *, observe_seconds=180, queue_wait=30
                 report["error"] = "The trial needs an empty queue before starting the disposable brushing."
                 return report
             report["stage"] = "observe"
-            args = SimpleNamespace(out=directory / "motor.jsonl", seconds=observe_seconds, profile="trial")
-            await observe(client, args, on_event=session, stop_event=session.stop)
+            if motion_hand is None:
+                args = SimpleNamespace(out=directory / "motor.jsonl", seconds=observe_seconds, profile="trial")
+                await observe(client, args, on_event=session, stop_event=session.stop,
+                              on_motor=session.check_motor_state)
+            else:
+                report["motion"] = dict(hand=motion_hand, valid_samples=0, motor_on_samples=0, unknown_packets=0,
+                                        motor_on_discontinuities=0, cleanup_errors=[])
+                await observe_with_motion(client, directory, motion_hand, observe_seconds, session, report["motion"])
         report["motor"] = session.result()
         if session.end is None or session.problem is not None:
             report["error"] = session.problem or "No complete brushing followed the ready message."
@@ -134,9 +148,13 @@ async def run_trial(identifier, directory, *, observe_seconds=180, queue_wait=30
         emit("Motor session finished. Checking for exactly one newly stored recording.")
         report["stage"] = "wait_for_file"
         count = await pending_after_session(identifier, connect, queue_wait, report, interval=queue_interval)
+        if count is None:
+            report["error"] = ("All completed queue reads returned zero before the wait ended."
+                               if report["post_session_counts"] else
+                               "No queue count could be read before the wait ended.")
+            return report
         if count != 1:
-            report["error"] = ("A new recording did not appear before the queue wait ended." if count is None
-                               else f"The brush reports {count} pending files. No file was selected.")
+            report["error"] = f"The brush reports {count} pending files. No file was selected."
             return report
         report["stage"] = "repeat_file"
         result = await probe(identifier, directory / "history", connect=connect)
@@ -144,7 +162,13 @@ async def run_trial(identifier, directory, *, observe_seconds=180, queue_wait=30
         if result["copies"]:
             report["stored"] = stored_timing(Path(result["copies"][0]["path"]), report["motor"])
         if result["status"] == "repeatable":
-            report.update(state="observed_and_repeatable", stage="complete")
+            motion = report.get("motion")
+            if motion is not None and (not motion["motor_on_samples"] or motion["cleanup_errors"]):
+                error = ("The motion stream cleanup could not be confirmed." if motion["cleanup_errors"] else
+                         "No valid raw IMU sample arrived during an observed motor-on interval.")
+                report.update(state="motion_incomplete", stage="complete", error=error)
+            else:
+                report.update(state="observed_and_repeatable", stage="complete")
         else:
             report["error"] = result.get("error", f"History check returned {result['status']}.")
     except (BleakError, OSError, ValueError) as error:
@@ -167,10 +191,13 @@ def main(argv=None):
     parser.add_argument("--out-dir", type=Path, required=True, help="new private trial directory")
     parser.add_argument("--observe-seconds", type=seconds, default=180)
     parser.add_argument("--queue-wait", type=seconds, default=30)
+    parser.add_argument("--motion-hand", choices=("left", "right"),
+                        help="also capture live raw IMU with the specified handedness setting")
     args = parser.parse_args(argv)
     try:
         result = asyncio.run(run_trial(args.identifier, args.out_dir, observe_seconds=args.observe_seconds,
-                                       queue_wait=args.queue_wait, emit=lambda line: print(line, file=sys.stderr, flush=True)))
+                                       queue_wait=args.queue_wait, motion_hand=args.motion_hand,
+                                       emit=lambda line: print(line, file=sys.stderr, flush=True)))
     except (OSError, ValueError) as error:
         parser.exit(1, f"Could not start the hardware trial. {error}\n")
     except KeyboardInterrupt:

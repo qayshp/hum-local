@@ -120,3 +120,23 @@ class TrialTests(IsolatedAsyncioTestCase):
         report = await self.trial()
         self.assertEqual(report["post_session_counts"], [2])
         self.assertTrue(all("0201" not in client.sends for client in self.sessions))
+
+    async def test_queue_wait_distinguishes_zero_from_an_unreadable_count(self):
+        for observed_counts, error in (
+            ([], "No queue count could be read"),
+            ([0, 0], "All completed queue reads returned zero"),
+        ):
+            with self.subTest(observed_counts=observed_counts):
+                self.output = self.output.with_name(f"counts-{len(observed_counts)}")
+                self.sessions.clear()
+                self.time = 100
+
+                async def wait(_identifier, _connect, _wait, report, *, interval):
+                    report["post_session_counts"].extend(observed_counts)
+                    return None
+
+                with patch("hum_local.hardware_trial.pending_after_session", side_effect=wait):
+                    report = await self.trial()
+                self.assertIn(error, report["error"])
+                self.assertEqual(report["post_session_counts"], observed_counts)
+                self.assertTrue(all("0201" not in client.sends for client in self.sessions))
