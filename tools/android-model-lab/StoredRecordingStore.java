@@ -121,10 +121,20 @@ final class StoredRecordingStore {
     }
 
     static synchronized List<Entry> all(Context context) throws IOException {
-        File directory = directory(context);
         List<Entry> entries = new ArrayList<>();
+        for (String id : ids(context)) {
+            entries.add(get(context, id));
+        }
+        entries.sort(Comparator.comparingLong((Entry entry) -> entry.timestampSeconds).reversed()
+                .thenComparing(entry -> entry.id));
+        return entries;
+    }
+
+    static synchronized List<String> ids(Context context) throws IOException {
+        File directory = directory(context);
+        List<String> ordered = new ArrayList<>();
         if (!directory.exists()) {
-            return entries;
+            return ordered;
         }
         String[] names = directory.list();
         if (names == null) {
@@ -139,12 +149,11 @@ final class StoredRecordingStore {
             }
             String id = base.substring(0, base.length() - SUFFIX.length());
             if (RECEIPT_ID.matcher(id).matches() && ids.add(id)) {
-                entries.add(get(context, id));
+                ordered.add(id);
             }
         }
-        entries.sort(Comparator.comparingLong((Entry entry) -> entry.timestampSeconds).reversed()
-                .thenComparing(entry -> entry.id));
-        return entries;
+        ordered.sort(Comparator.naturalOrder());
+        return ordered;
     }
 
     private static File directory(Context context) throws IOException {
