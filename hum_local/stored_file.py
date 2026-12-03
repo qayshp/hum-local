@@ -3,7 +3,9 @@
 from dataclasses import asdict, dataclass
 import argparse
 from datetime import datetime, timezone
+from itertools import groupby
 import json
+from operator import attrgetter
 from pathlib import Path
 import struct
 from zlib import crc32
@@ -11,6 +13,11 @@ from zlib import crc32
 
 class StoredFileError(ValueError):
     """Invalid, incomplete or unsupported stored-brushing file."""
+
+
+ANGLE_FIELDS = ("roll", "pitch", "yaw")
+ACCELERATION_FIELDS = ("std_acc_x", "std_acc_y", "std_acc_z",
+                       "std_acc_x_plus_acc_y", "std_acc_y_plus_acc_z")
 
 
 @dataclass(frozen=True)
@@ -32,6 +39,48 @@ class StoredFile:
     sample_span_ms: int | None
     active_time_ms: int | None
     samples: tuple[FeatureSample, ...]
+
+
+@dataclass(frozen=True)
+class ActivityInterval:
+    """Half-open interval in milliseconds from the first stored sample."""
+
+    active: bool
+    start_ms: int
+    end_ms: int
+
+    @property
+    def duration_ms(self) -> int:
+        return self.end_ms - self.start_ms
+
+
+@dataclass(frozen=True)
+class ActivitySummary:
+    active_bout_count: int
+    longest_active_bout_ms: int
+    inactive_time_ms: int
+    internal_pause_count: int
+    internal_pause_time_ms: int
+    intervals: tuple[ActivityInterval, ...]
+
+
+def summarize_activity(record: StoredFile) -> ActivitySummary | None:
+    """Summarize native active/pause flags. Adopt and nonzero statuses lack this sequence."""
+    if record.header_status != 0 or record.family not in ("Classic", "Glimmer"):
+        return None
+
+    intervals = []
+    start_ms = 0
+    for active, samples in groupby(record.samples, key=attrgetter("active")):
+        end_ms = start_ms + sum(1 for _ in samples) * record.sample_period_ms
+        intervals.append(ActivityInterval(active, start_ms, end_ms))
+        start_ms = end_ms
+    active_spans = [interval.duration_ms for interval in intervals if interval.active]
+    inactive_time = sum(interval.duration_ms for interval in intervals if not interval.active)
+    # Edge inactivity is real recorded time. An interruption needs activity on both sides.
+    pauses = [interval.duration_ms for interval in intervals[1:-1] if not interval.active]
+    return ActivitySummary(len(active_spans), max(active_spans, default=0), inactive_time,
+                           len(pauses), sum(pauses), tuple(intervals))
 
 
 def _features(body: bytes, count: int, mask_bytes: int) -> tuple[FeatureSample, ...]:
@@ -117,6 +166,13 @@ def main():
     result = asdict(value)
     if not args.samples:
         del result["samples"]
+    summary = summarize_activity(value)
+    result["activity"] = asdict(summary) if summary is not None else None
+    if summary is not None:
+        if args.samples:
+            result["sample_fields"] = {"angles_degrees": ANGLE_FIELDS, "scaled_channels": ACCELERATION_FIELDS}
+        else:
+            del result["activity"]["intervals"]
     result["timestamp_utc"] = datetime.fromtimestamp(value.timestamp_seconds, timezone.utc).isoformat()
     print(json.dumps(result, indent=2))
 
