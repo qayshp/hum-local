@@ -3,6 +3,7 @@ package org.humlocal.scorelab;
 import android.content.Context;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -11,13 +12,14 @@ import java.util.function.BooleanSupplier;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /** Encode saved Android recordings in the shared version 1 history format. */
 final class PortableRecordingBackup {
-    private static final String FORMAT = "hum-local-iphone-history";
-    private static final int VERSION = 1;
-    private static final int MAX_BACKUP_BYTES = 128 * 1024 * 1024;
-    private static final int MAX_SCORE_BYTES = 1_048_576;
+    static final String FORMAT = "hum-local-iphone-history";
+    static final int VERSION = 1;
+    static final int MAX_BACKUP_BYTES = 128 * 1024 * 1024;
+    static final int MAX_SCORE_BYTES = 1_048_576;
     private static final String SCORE_ENGINE = "Colgate Connect Android 2.27.0 ARM64";
     private static final String MISSING_SAVE_TIME =
             "This original had no recorded save time. The backup uses its export time for that field.";
@@ -170,20 +172,36 @@ final class PortableRecordingBackup {
 
     private static JSONObject encodeCheckup(StoredRecordingStore.Entry recording, StoredCheckup checkup)
             throws IOException, JSONException {
+        return new JSONObject().put("report", encodeReport(recording.sha256, recording.timestampSeconds,
+                recording.motorOnMs, checkup));
+    }
+
+    static String encodeReport(String digest, long timestamp, int motorOnMs, StoredCheckup checkup)
+            throws IOException, JSONException {
         if (checkup == null) {
             throw new IOException("The check-up is unavailable.");
         }
-        String reportText = checkup.report.toString(0);
-        byte[] reportBytes = reportText.getBytes(StandardCharsets.UTF_8);
+        byte[] reportBytes = checkup.report.toString(0).getBytes(StandardCharsets.UTF_8);
+        verifyReport(digest, timestamp, motorOnMs, reportBytes);
+        return Base64.getEncoder().encodeToString(reportBytes);
+    }
+
+    static void verifyReport(String digest, long timestamp, int motorOnMs, byte[] reportBytes)
+            throws IOException, JSONException {
         if (reportBytes.length > MAX_SCORE_BYTES) {
             throw new IOException("The check-up report exceeds 1 MiB.");
         }
-        JSONObject report = new JSONObject(reportText);
+        String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(reportBytes)).toString();
+        JSONTokener parser = new JSONTokener(text);
+        Object value = parser.nextValue();
+        if (!(value instanceof JSONObject) || parser.nextClean() != 0 || text.indexOf(0) >= 0) {
+            throw new IOException("The check-up report is invalid.");
+        }
+        JSONObject report = (JSONObject) value;
         StoredCheckup validated = StoredCheckup.parse(report);
-        if (!SCORE_ENGINE.equals(report.opt("engine")) || !recording.sha256.equals(report.opt("frame_sha256"))
-                || validated.timestampSeconds != recording.timestampSeconds || validated.motorOnMs != recording.motorOnMs) {
+        if (!SCORE_ENGINE.equals(report.opt("engine")) || !digest.equals(report.opt("frame_sha256"))
+                || validated.timestampSeconds != timestamp || validated.motorOnMs != motorOnMs) {
             throw new IOException("The check-up does not match the original recording.");
         }
-        return new JSONObject().put("report", Base64.getEncoder().encodeToString(reportBytes));
     }
 }

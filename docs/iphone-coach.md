@@ -71,6 +71,8 @@ Use **Export original file** to save a copy for the desktop tools. The app sugge
 
 Score the original Hum Electric HE1 recording using Hum Local on Android or the offline Android lab. Export the score as JSON and copy it into Files on the iPhone. In **History → Saved from a brush**, find the matching original and choose **Import check-up JSON**. The app checks the original recording's fingerprint, timestamp and motor-on time against the report and recalculates the default coverage before attaching it. [Android scoring](android-standalone-coach.md#score-a-saved-recording) · [iPhone document picker](https://developer.apple.com/documentation/swiftui/view/fileimporter(ispresented:allowedcontenttypes:oncompletion:))
 
+For several HE1 recordings, send a Hum Coach history backup to **Score Hum Electric phone backup** in Hum Local for Android. Restore the scored copy on the iPhone to add the new check-ups in one step. [Score a phone history backup](android-standalone-coach.md#score-a-phone-history-backup)
+
 Choose **View check-up** to see the estimated percentage, both measured motor time and model-processed duration, and time and pass counts for all 16 surfaces. The report uses the original Android 2.27.0 model's default five-second goal per surface. The iPhone uses the imported result. The score follows the original recording in backups and inherits that recording's family assignment.
 
 ## Bluetooth and local data

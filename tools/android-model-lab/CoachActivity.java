@@ -39,6 +39,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -52,14 +53,16 @@ public final class CoachActivity extends Activity {
     private static final int EXPORT_SCORE = 14;
     private static final int EXPORT_ORIGINAL = 15;
     private static final int EXPORT_RECORDING_BACKUP = 16;
-    private static final int EXPORT_LIBRARY_BACKUP = 17;
+    private static final int EXPORT_BACKUP = 17;
+    private static final int PICK_PHONE_BACKUP = 18;
     private static final String SCORE_STATE = "stored_score";
     private static final String RECORDING_STATE = "saved_recording";
     private static final String RECORDING_NAME_STATE = "saved_recording_name";
     private static final String RECORDING_NOTICE_STATE = "saved_recording_notice";
-    private static final String LIBRARY_FILE_STATE = "library_backup_file";
-    private static final String LIBRARY_SUMMARY_STATE = "library_backup_summary";
-    private static final String LIBRARY_FILE_PREFIX = "hum-recordings-";
+    private static final String BACKUP_FILE_STATE = "library_backup_file";
+    private static final String BACKUP_SUMMARY_STATE = "library_backup_summary";
+    private static final String BACKUP_PHONE_STATE = "backup_from_phone";
+    private static final String BACKUP_FILE_PREFIX = "hum-recordings-";
     private static final int PAPER = 0xfff1f7f5;
     private static final int INK = 0xff173731;
     private static final int MUTED = 0xff46615b;
@@ -78,8 +81,9 @@ public final class CoachActivity extends Activity {
     private String recordingId;
     private String recordingName;
     private String recordingNotice;
-    private File pendingLibraryBackup;
-    private String pendingLibrarySummary;
+    private File pendingBackupFile;
+    private String pendingBackupSummary;
+    private boolean pendingBackupFromPhone;
     private TextView setup;
     private TextView scanState;
     private TextView recent;
@@ -90,6 +94,7 @@ public final class CoachActivity extends Activity {
     private Button readQueue;
     private Button history;
     private Button scoreRecording;
+    private Button scorePhoneBackup;
     private Button savedRecordings;
     private CheckBox leftHand;
     private LinearLayout brushes;
@@ -99,10 +104,11 @@ public final class CoachActivity extends Activity {
         super.onCreate(state);
         home();
         if (state != null) {
-            String file = state.getString(LIBRARY_FILE_STATE);
-            if (file != null && file.matches(LIBRARY_FILE_PREFIX + "[0-9]+\\.json")) {
-                pendingLibraryBackup = new File(getCacheDir(), file);
-                pendingLibrarySummary = state.getString(LIBRARY_SUMMARY_STATE);
+            String file = state.getString(BACKUP_FILE_STATE);
+            if (file != null && file.matches(BACKUP_FILE_PREFIX + "[0-9]+\\.json")) {
+                pendingBackupFile = new File(getCacheDir(), file);
+                pendingBackupSummary = state.getString(BACKUP_SUMMARY_STATE);
+                pendingBackupFromPhone = state.getBoolean(BACKUP_PHONE_STATE);
             }
         }
         String savedRecording = state == null ? null : state.getString(RECORDING_STATE);
@@ -151,9 +157,10 @@ public final class CoachActivity extends Activity {
             state.putString(RECORDING_NAME_STATE, recordingName);
             state.putString(RECORDING_NOTICE_STATE, recordingNotice);
         }
-        if (pendingLibraryBackup != null) {
-            state.putString(LIBRARY_FILE_STATE, pendingLibraryBackup.getName());
-            state.putString(LIBRARY_SUMMARY_STATE, pendingLibrarySummary);
+        if (pendingBackupFile != null) {
+            state.putString(BACKUP_FILE_STATE, pendingBackupFile.getName());
+            state.putString(BACKUP_SUMMARY_STATE, pendingBackupSummary);
+            state.putBoolean(BACKUP_PHONE_STATE, pendingBackupFromPhone);
         }
     }
 
@@ -193,6 +200,8 @@ public final class CoachActivity extends Activity {
         add(page, history, 8);
         scoreRecording = button("Score saved recording", false, () -> pickDocument(PICK_RECORDING));
         add(page, scoreRecording, 8);
+        scorePhoneBackup = button("Score Hum Electric phone backup", false, () -> pickDocument(PICK_PHONE_BACKUP));
+        add(page, scorePhoneBackup, 8);
         savedRecordings = button("Stored recordings", false, this::showSavedRecordings);
         add(page, savedRecordings, 8);
         refreshHome();
@@ -213,6 +222,8 @@ public final class CoachActivity extends Activity {
         history.setEnabled(!busy);
         scoreRecording.setEnabled(archiveReady && !busy);
         scoreRecording.setAlpha(scoreRecording.isEnabled() ? 1f : 0.5f);
+        scorePhoneBackup.setEnabled(archiveReady && !busy);
+        scorePhoneBackup.setAlpha(scorePhoneBackup.isEnabled() ? 1f : 0.5f);
         savedRecordings.setEnabled(!busy);
         recent.setVisibility(latest == null ? TextView.GONE : TextView.VISIBLE);
         if (latest != null) {
@@ -229,8 +240,8 @@ public final class CoachActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == EXPORT_LIBRARY_BACKUP) {
-            finishLibraryExport(result == RESULT_OK && data != null ? data.getData() : null);
+        if (request == EXPORT_BACKUP) {
+            finishBackupExport(result == RESULT_OK && data != null ? data.getData() : null);
             return;
         }
         if (result != RESULT_OK || data == null || data.getData() == null) {
@@ -242,6 +253,10 @@ public final class CoachActivity extends Activity {
         }
         if (request == PICK_RECORDING) {
             scoreRecording(data.getData());
+            return;
+        }
+        if (request == PICK_PHONE_BACKUP) {
+            prepareBackup(data.getData());
             return;
         }
         if (request == EXPORT_SCORE) {
@@ -488,12 +503,20 @@ public final class CoachActivity extends Activity {
     }
 
     private void showReadStatus(String title, String detail) {
+        showBackupStatus(title, detail, false);
+    }
+
+    private void showBackupStatus(String title, String detail, boolean fromPhone) {
         busy = false;
         LinearLayout page = page();
         add(page, text(title, 30, INK), 14);
         add(page, text(detail, 18, MUTED), 10);
         add(page, button("Back to coaching", true, this::home), 18);
-        add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
+        if (fromPhone) {
+            add(page, button("Score another Hum Electric backup", false, () -> pickDocument(PICK_PHONE_BACKUP)), 8);
+        } else {
+            add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
+        }
     }
 
     private void showSavedRecordings() {
@@ -512,7 +535,7 @@ public final class CoachActivity extends Activity {
                     if (originals.isEmpty()) {
                         add(items, text("No original files saved yet.", 17, MUTED), 12);
                     } else {
-                        add(items, button("Export stored recordings backup", true, this::prepareLibraryBackup), 12);
+                        add(items, button("Export stored recordings backup", true, () -> prepareBackup(null)), 12);
                     }
                     DateFormat date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
                     for (StoredRecordingStore.Entry original : originals) {
@@ -526,40 +549,36 @@ public final class CoachActivity extends Activity {
         });
     }
 
-    private void prepareLibraryBackup() {
+    private void prepareBackup(Uri phoneBackup) {
         stopDiscovery();
         clearRecording();
+        boolean fromPhone = phoneBackup != null;
         LinearLayout page = page();
-        add(page, text("Preparing recording backup…", 30, INK), 14);
-        TextView progress = text("Checking saved recordings…", 17, MUTED);
+        add(page, text(fromPhone ? "Scoring phone backup…" : "Preparing recording backup…", 30, INK), 14);
+        TextView progress = text(fromPhone ? "Checking the selected backup…" : "Checking saved recordings…", 17, MUTED);
         add(page, progress, 10);
         AtomicBoolean stopped = new AtomicBoolean();
+        Consumer<String> update = message -> post(() -> progress.setText(message));
         Button cancel = button("Cancel backup", false, () -> {
             stopped.set(true);
-            showSavedRecordings();
+            returnFromBackup(fromPhone);
         });
         add(page, cancel, 16);
         worker.execute(() -> {
             File staged = null;
             try {
-                boolean modelReady = CoachArchive.isReady(this);
-                staged = File.createTempFile(LIBRARY_FILE_PREFIX, ".json", getCacheDir());
-                PortableRecordingBackup.Result result;
+                staged = File.createTempFile(BACKUP_FILE_PREFIX, ".json", getCacheDir());
+                String summary;
                 try (OutputStream stream = new FileOutputStream(staged)) {
-                    result = PortableRecordingBackup.writeLibrary(this, stream,
-                            modelReady ? this::calculateCheckup : null, stopped::get,
-                            (completed, total) -> {
-                                if (completed == total || completed % 25 == 0) {
-                                    post(() -> progress.setText("Prepared " + completed + " of " + total));
-                                }
-                            });
+                    summary = fromPhone ? writeScoredPhoneBackup(phoneBackup, stream, stopped, update)
+                            : writeStoredLibraryBackup(stream, stopped, update);
                 }
                 File complete = staged;
                 runOnUiThread(() -> {
                     if (stopped.get() || isFinishing() || isDestroyed()) {
-                        discardLibraryFile(complete);
+                        discardBackupFile(complete);
                     } else {
-                        chooseLibraryExport(complete, result, modelReady);
+                        chooseBackupExport(complete, summary, fromPhone);
                     }
                 });
                 staged = null;
@@ -567,55 +586,99 @@ public final class CoachActivity extends Activity {
                 Thread.currentThread().interrupt();
                 post(() -> {
                     if (!stopped.get()) {
-                        showReadStatus("Preparing the backup was interrupted", "Open Stored recordings to try again.");
+                        showBackupStatus("Preparing the backup was interrupted", "Try preparing the backup again.",
+                                fromPhone);
                     }
                 });
             } catch (IOException | JSONException | SecurityException error) {
                 post(() -> {
                     if (!stopped.get()) {
-                        showReadStatus("Could not prepare the recording backup", error.getMessage() == null
-                                ? "Open Stored recordings to try again." : error.getMessage());
+                        showBackupStatus("Could not prepare the recording backup", error.getMessage() == null
+                                ? "Try preparing the backup again." : error.getMessage(), fromPhone);
                     }
                 });
             } finally {
-                discardLibraryFile(staged);
+                discardBackupFile(staged);
             }
         });
     }
 
-    private void chooseLibraryExport(File staged, PortableRecordingBackup.Result result, boolean modelReady) {
-        pendingLibraryBackup = staged;
-        pendingLibrarySummary = "Originals · " + result.recordings + "\nCheck-ups · " + result.scores;
+    private String writeStoredLibraryBackup(OutputStream stream, AtomicBoolean stopped, Consumer<String> update)
+            throws IOException, JSONException, InterruptedException {
+        boolean modelReady = CoachArchive.isReady(this);
+        PortableRecordingBackup.Result result = PortableRecordingBackup.writeLibrary(this, stream,
+                modelReady ? this::calculateCheckup : null, stopped::get, (completed, total) -> {
+                    if (completed == total || completed % 25 == 0) {
+                        update.accept("Prepared " + completed + " of " + total);
+                    }
+                });
+        String summary = "Originals · " + result.recordings + "\nCheck-ups · " + result.scores;
         if (result.failedScores > 0) {
-            pendingLibrarySummary += "\nCould not score " + result.failedScores
+            summary += "\nCould not score " + result.failedScores
                     + (result.failedScores == 1 ? " original. It is included." : " originals. They are included.");
         } else if (!modelReady) {
-            pendingLibrarySummary += "\nImport the offline model to include check-ups.";
+            summary += "\nImport the offline model to include check-ups.";
         }
         if (result.missingSavedTimes > 0) {
-            pendingLibrarySummary += "\nThe backup uses the export time for originals without a saved time.";
+            summary += "\nThe backup uses the export time for originals without a saved time.";
         }
-        showReadStatus("Recording backup ready", pendingLibrarySummary);
+        return summary;
+    }
+
+    private String writeScoredPhoneBackup(Uri backup, OutputStream stream, AtomicBoolean stopped, Consumer<String> update)
+            throws IOException, JSONException, InterruptedException {
+        if (!CoachArchive.isReady(this)) {
+            throw new IOException("Choose the Colgate Connect archive to enable scoring first.");
+        }
+        PortableBackupScorer.Result result;
+        try (InputStream source = getContentResolver().openInputStream(backup)) {
+            if (source == null) {
+                throw new IOException("Could not open the selected backup.");
+            }
+            result = PortableBackupScorer.score(source, stream, this::calculateCheckup, stopped::get, processed -> {
+                if (processed == 1 || processed % 25 == 0) {
+                    update.accept("Checked " + processed + (processed == 1 ? " recording." : " recordings."));
+                }
+            });
+        }
+        String summary = "Originals · " + result.recordings + "\nNew check-ups · " + result.scoresAdded
+                + "\nExisting check-ups kept · " + result.scoresKept;
+        if (result.unsupported > 0) {
+            summary += "\nUnsupported recordings kept · " + result.unsupported;
+        }
+        if (result.failedScores > 0) {
+            summary += "\nCould not score · " + result.failedScores;
+        }
+        return summary;
+    }
+
+    private void chooseBackupExport(File staged, String summary, boolean fromPhone) {
+        pendingBackupFile = staged;
+        pendingBackupSummary = summary;
+        pendingBackupFromPhone = fromPhone;
+        showBackupStatus("Recording backup ready", summary, fromPhone);
         try {
-            chooseExport(EXPORT_LIBRARY_BACKUP, "hum-local-stored-recordings.json");
+            chooseExport(EXPORT_BACKUP, fromPhone ? "hum-local-phone-checkups.json" : "hum-local-stored-recordings.json");
         } catch (ActivityNotFoundException error) {
-            finishLibraryExport(null);
-            showReadStatus("Could not open the file picker", "Open Stored recordings to try again.");
+            finishBackupExport(null);
+            showBackupStatus("Could not open the file picker", "Try preparing the backup again.", fromPhone);
         }
     }
 
-    private void finishLibraryExport(Uri destination) {
-        File staged = pendingLibraryBackup;
-        String summary = pendingLibrarySummary;
-        pendingLibraryBackup = null;
-        pendingLibrarySummary = null;
+    private void finishBackupExport(Uri destination) {
+        File staged = pendingBackupFile;
+        String summary = pendingBackupSummary;
+        boolean fromPhone = pendingBackupFromPhone;
+        pendingBackupFile = null;
+        pendingBackupSummary = null;
+        pendingBackupFromPhone = false;
         if (destination == null) {
-            discardLibraryFile(staged);
-            showSavedRecordings();
+            discardBackupFile(staged);
+            returnFromBackup(fromPhone);
             return;
         }
         if (staged == null) {
-            showReadStatus("The temporary backup expired", "Open Stored recordings to create it again.");
+            showBackupStatus("The temporary backup expired", "Try preparing the backup again.", fromPhone);
             return;
         }
         add(page(), text("Saving recording backup…", 30, INK), 18);
@@ -627,17 +690,25 @@ public final class CoachActivity extends Activity {
                 }
                 source.transferTo(stream);
             } catch (IOException | SecurityException error) {
-                post(() -> showReadStatus("Could not save the recording backup",
-                        "Check the destination and try again from Stored recordings."));
+                post(() -> showBackupStatus("Could not save the recording backup",
+                        "Check the destination and try again.", fromPhone));
                 return;
             } finally {
-                discardLibraryFile(staged);
+                discardBackupFile(staged);
             }
-            post(() -> showReadStatus("Recording backup saved", summary));
+            post(() -> showBackupStatus("Recording backup saved", summary, fromPhone));
         });
     }
 
-    private static void discardLibraryFile(File file) {
+    private void returnFromBackup(boolean fromPhone) {
+        if (fromPhone) {
+            home();
+        } else {
+            showSavedRecordings();
+        }
+    }
+
+    private static void discardBackupFile(File file) {
         if (file != null) {
             try {
                 Files.deleteIfExists(file.toPath());
