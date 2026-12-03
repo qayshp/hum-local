@@ -214,6 +214,99 @@ final class CoachModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: familyFile), existing)
     }
 
+    @MainActor
+    func testRestorePreservesLocalRecordsAndContinuesSavingAfterRestart() async throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appending(path: "brushings.json")
+        let localBrush = DiscoveredBrush(id: UUID(), name: "Local Test Brush", rssi: -40)
+        var elapsed: TimeInterval = 10
+        let model = CoachModel(historyURL: destination, clock: { elapsed },
+                               wallTime: { Date(timeIntervalSince1970: 1_750_000_000) })
+        XCTAssertTrue(model.addFamilyPerson("Alex"))
+        let localPerson = try XCTUnwrap(model.family.people.first)
+        model.assignBrush(localBrush.id, to: localPerson.id)
+        model.receive(running, from: localBrush)
+        elapsed += 34
+        model.receive(ended, from: localBrush)
+        let localObservation = try XCTUnwrap(model.history.first)
+        let oldHistory = try Data(contentsOf: destination)
+        let oldFamily = try Data(contentsOf: directory.appending(path: "family.json"))
+
+        let importedPerson = FamilyPerson(id: UUID(), name: "Morgan")
+        let incomingBrush = DiscoveredBrush(id: UUID(), name: "Backup Test Brush", rssi: -60)
+        let saved = Date(timeIntervalSince1970: 1_700_000_060.25)
+        let incomingObservation = BrushingRecord(id: UUID(), brushID: incomingBrush.id, brushName: incomingBrush.name,
+                                                   observedStart: saved, motorSeconds: 36, personID: importedPerson.id)
+        let draftArchive = StoredBrushingArchive(directory: directory.appending(path: "example-source"))
+        let raw = Data([0xfe, 1, 0, 0, 0, 0, 0x7a, 0xf0, 0x3a, 0xa3])
+        let incoming = try draftArchive.save(raw, brush: incomingBrush, pendingCount: 2, at: saved).record
+        let backup = try PortableHistory.encode(people: [importedPerson], brushAssignments: [incomingBrush.id: importedPerson.id],
+                                                 observations: [incomingObservation], recordings: [incoming],
+                                                 storedAssignments: [incoming.id: importedPerson.id], warnings: ["Example notice."])
+        let file = directory.appending(path: "backup.json")
+        try backup.write(to: file)
+        let snapshot = try await model.prepareHistoryRestore(file)
+        let result = try await model.restoreHistory(snapshot)
+        XCTAssertEqual(result.peopleAdded, 1)
+        XCTAssertEqual(result.observationsAdded, 1)
+        XCTAssertEqual(result.recordingsAdded, 1)
+        XCTAssertEqual(model.history, [localObservation, incomingObservation])
+        XCTAssertEqual(model.storedHistory, [incoming])
+        XCTAssertEqual(try Data(contentsOf: destination), oldHistory)
+        XCTAssertEqual(try Data(contentsOf: directory.appending(path: "family.json")), oldFamily)
+
+        let reopened = CoachModel(historyURL: destination, clock: { elapsed },
+                                  wallTime: { Date(timeIntervalSince1970: 1_750_000_100) })
+        XCTAssertEqual(reopened.history, model.history)
+        XCTAssertEqual(reopened.storedHistory.first?.frame, raw)
+        XCTAssertEqual(reopened.family.storedAssignments[incoming.id], importedPerson.id)
+        XCTAssertEqual(reopened.historyNotices, ["Example notice."])
+        XCTAssertTrue(reopened.renameFamilyPerson(importedPerson.id, to: "Morgan R"))
+        reopened.assignStored(incoming.id, to: nil)
+        let active = directory.appending(path: "history-active.json")
+        let activation = try Data(contentsOf: active)
+        let repeated = try await reopened.restoreHistory(snapshot)
+        XCTAssertEqual(repeated.peopleAdded, 0)
+        XCTAssertEqual(repeated.observationsAdded, 0)
+        XCTAssertEqual(repeated.recordingsAdded, 0)
+        XCTAssertEqual(try Data(contentsOf: active), activation)
+
+        elapsed += 10
+        reopened.receive(running, from: incomingBrush)
+        elapsed += 41
+        reopened.receive(ended, from: incomingBrush)
+        let final = CoachModel(historyURL: destination)
+        XCTAssertEqual(final.family.displayName(for: importedPerson.id), "Morgan R")
+        XCTAssertNil(final.family.storedAssignments[incoming.id])
+        XCTAssertEqual(final.historyNotices, ["Example notice."])
+        XCTAssertEqual(final.history.first?.motorSeconds, 41)
+        XCTAssertEqual(final.history.first?.personID, importedPerson.id)
+        XCTAssertEqual(Array(final.history.dropFirst()), [localObservation, incomingObservation])
+        XCTAssertEqual(final.storedHistory, [incoming])
+        XCTAssertEqual(try Data(contentsOf: destination), oldHistory)
+    }
+
+    @MainActor
+    func testUnreadableBackupDoesNotChangeExistingHistory() async throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appending(path: "brushings.json")
+        let model = CoachModel(historyURL: destination)
+        XCTAssertTrue(model.addFamilyPerson("Alex"))
+        let original = model.family
+        let input = directory.appending(path: "invalid-backup.json")
+        try Data("{broken".utf8).write(to: input)
+        do {
+            _ = try await model.prepareHistoryRestore(input)
+            XCTFail("An invalid backup was accepted")
+        } catch {
+            XCTAssertFalse(model.isRestoringHistory)
+            XCTAssertEqual(model.family, original)
+            XCTAssertEqual(CoachModel(historyURL: destination).family, original)
+        }
+    }
+
     private func testDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

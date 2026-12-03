@@ -1,6 +1,6 @@
 import Foundation
 
-struct FamilyPerson: Codable, Equatable, Identifiable {
+struct FamilyPerson: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     var name: String
 }
@@ -10,12 +10,27 @@ private struct FamilyProfileError: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
-struct FamilyProfiles: Codable, Equatable {
+struct FamilyProfiles: Codable, Equatable, Sendable {
     private(set) var people: [FamilyPerson] = []
     private(set) var brushAssignments: [UUID: UUID] = [:]
     private(set) var storedAssignments: [String: UUID] = [:]
 
     init() {}
+
+    init(people: [FamilyPerson], brushAssignments: [UUID: UUID], storedAssignments: [String: UUID]) throws {
+        let ids = Set(people.map(\.id))
+        guard ids.count == people.count else { throw FamilyProfileError("The family list has duplicate person IDs.") }
+        for person in people { _ = try Self.cleanName(person.name) }
+        guard brushAssignments.values.allSatisfy(ids.contains) else {
+            throw FamilyProfileError("The family list contains an invalid brush assignment.")
+        }
+        guard storedAssignments.allSatisfy({ Self.validStoredID($0.key) && ids.contains($0.value) }) else {
+            throw FamilyProfileError("The family list contains an invalid recording assignment.")
+        }
+        self.people = people
+        self.brushAssignments = brushAssignments
+        self.storedAssignments = storedAssignments
+    }
 
     mutating func addPerson(named name: String) throws -> FamilyPerson {
         let person = FamilyPerson(id: UUID(), name: try Self.cleanName(name))
@@ -82,26 +97,13 @@ struct FamilyProfiles: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let saved = try Saved(from: decoder)
-        let ids = Set(saved.people.map(\.id))
-        guard ids.count == saved.people.count else { throw FamilyProfileError("The family list has duplicate person IDs.") }
-        for person in saved.people {
-            guard try Self.cleanName(person.name) == person.name else {
-                throw FamilyProfileError("The family list contains an invalid name.")
-            }
-        }
+        var brushes: [UUID: UUID] = [:]
         for (key, person) in saved.brushAssignments {
-            guard let brush = UUID(uuidString: key), ids.contains(person), brushAssignments[brush] == nil else {
+            guard let brush = UUID(uuidString: key), brushes.updateValue(person, forKey: brush) == nil else {
                 throw FamilyProfileError("The family list contains an invalid brush assignment.")
             }
-            brushAssignments[brush] = person
         }
-        for (key, person) in saved.storedAssignments {
-            guard Self.validStoredID(key), ids.contains(person) else {
-                throw FamilyProfileError("The family list contains an invalid recording assignment.")
-            }
-        }
-        people = saved.people
-        storedAssignments = saved.storedAssignments
+        try self.init(people: saved.people, brushAssignments: brushes, storedAssignments: saved.storedAssignments)
     }
 
     func encode(to encoder: Encoder) throws {

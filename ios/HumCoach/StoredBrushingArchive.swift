@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-struct StoredBrushingReceipt: Codable, Equatable, Identifiable {
+struct StoredBrushingReceipt: Codable, Equatable, Identifiable, Sendable {
     let brushID: UUID
     let brushName: String
     let savedAt: Date

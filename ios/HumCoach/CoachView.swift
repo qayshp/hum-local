@@ -190,6 +190,10 @@ private struct HistorySheet: View {
     @State private var exporting = false
     @State private var exported: HistoryExport?
     @State private var exportError: String?
+    @State private var importing = false
+    @State private var restorePreview: HistoryRestorePreview?
+    @State private var restoreError: String?
+    @State private var restoreResult: HistoryRestoreResult?
     @State private var filter = HistoryPersonFilter.all
     let model: CoachModel
 
@@ -226,6 +230,14 @@ private struct HistorySheet: View {
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("history-empty")
                 }
+                backupSection
+                if !model.historyNotices.isEmpty {
+                    Section("Backup notices") {
+                        ForEach(Array(model.historyNotices.enumerated()), id: \.offset) { _, notice in
+                            Text(verbatim: notice)
+                        }
+                    }
+                }
                 if !observed.isEmpty {
                     Section("Observed on this iPhone") {
                         ForEach(observed) { record in
@@ -252,18 +264,17 @@ private struct HistorySheet: View {
                 if let error = model.historyError { Text(error).foregroundStyle(.secondary) }
                 if let error = model.storedArchiveError { Text(error).foregroundStyle(.secondary) }
                 if let error = model.familyError { Text(error).foregroundStyle(.secondary) }
-                if model.canExportHistory {
-                    Section {
-                        Button("Export history backup", systemImage: "square.and.arrow.up") { exportHistory() }
-                            .accessibilityIdentifier("export-history-backup")
-                    } footer: {
-                        Text("Includes all people, assignments, and saved brushings in this app.")
-                    }
-                }
                 if let error = exportError { Text(error).foregroundStyle(.secondary) }
             }
+            .disabled(model.isRestoringHistory)
             .navigationTitle("History")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: Binding(
+                get: { restorePreview != nil },
+                set: { if !$0 { restorePreview = nil } }
+            )) {
+                if let preview = restorePreview { restoreReview(preview) }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink {
@@ -271,9 +282,21 @@ private struct HistorySheet: View {
                     } label: {
                         Label("Family", systemImage: "person.2")
                     }
+                    .disabled(model.isRestoringHistory)
                     .accessibilityIdentifier("history-family-button")
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.disabled(model.isRestoringHistory)
+                }
+            }
+        }
+        .interactiveDismissDisabled(model.isRestoringHistory)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url):
+                Task { await prepareRestore(url) }
+            case .failure(let error):
+                if (error as? CocoaError)?.code != .userCancelled { restoreError = error.localizedDescription }
             }
         }
         .fileExporter(isPresented: $exporting, document: exported?.document,
@@ -282,6 +305,94 @@ private struct HistorySheet: View {
                 exportError = "The file could not be saved."
             }
             exported = nil
+        }
+    }
+
+    private var backupSection: some View {
+        Section {
+            if model.canExportHistory {
+                Button("Export history backup", systemImage: "square.and.arrow.up") { exportHistory() }
+                    .accessibilityIdentifier("export-history-backup")
+            }
+            Button("Restore history backup", systemImage: "square.and.arrow.down") {
+                restoreError = nil
+                restoreResult = nil
+                importing = true
+            }
+            .disabled(!model.canRestoreHistory)
+            .accessibilityIdentifier("restore-history-backup")
+            if model.isRestoringHistory && restorePreview == nil {
+                ProgressView("Checking backup…")
+            } else if !model.canRestoreHistory && !model.isRestoringHistory && model.historyError == nil {
+                Text("Finish any active session or search and disconnect the brush before restoring.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if let result = restoreResult {
+                LabeledContent("People added", value: String(result.peopleAdded))
+                LabeledContent("Observed sessions added", value: String(result.observationsAdded))
+                LabeledContent("Stored recordings added", value: String(result.recordingsAdded))
+            }
+            if let error = restoreError { Text(error).foregroundStyle(.secondary) }
+        } header: {
+            Text("History backup")
+        } footer: {
+            if model.canExportHistory {
+                Text("Export includes all people, assignments, and saved brushings in this app.")
+            }
+        }
+    }
+
+    private func prepareRestore(_ url: URL) async {
+        guard !model.isRestoringHistory else { return }
+        do {
+            let snapshot = try await model.prepareHistoryRestore(url)
+            restorePreview = HistoryRestorePreview(name: url.lastPathComponent, snapshot: snapshot)
+        } catch {
+            restoreError = error.localizedDescription
+        }
+    }
+
+    private func restoreReview(_ preview: HistoryRestorePreview) -> some View {
+        List {
+            Section("In this backup") {
+                Text(verbatim: preview.name).font(.headline)
+                LabeledContent("People", value: String(preview.snapshot.family.people.count))
+                LabeledContent("Observed sessions", value: String(preview.snapshot.observations.count))
+                LabeledContent("Stored recordings", value: String(preview.snapshot.recordings.count))
+            }
+            if !preview.snapshot.warnings.isEmpty {
+                Section("Warnings from the backup") {
+                    ForEach(preview.snapshot.warnings.indices, id: \.self) { index in
+                        Text(verbatim: preview.snapshot.warnings[index])
+                    }
+                }
+            }
+            Section {
+                Text("Restore adds missing people and brushings. Existing records keep their assignments.")
+                Text("Brushes keep their original IDs. To use a brush on this iPhone, connect it from the coach and check its person in Family.")
+                if let error = restoreError { Text(error).foregroundStyle(.secondary) }
+                if model.isRestoringHistory {
+                    ProgressView("Restoring history…")
+                } else {
+                    Button("Restore missing history") { Task { await applyRestore(preview.snapshot) } }
+                        .disabled(!model.canRestoreHistory)
+                        .accessibilityIdentifier("confirm-history-restore")
+                }
+            }
+        }
+        .navigationTitle("Review backup")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(model.isRestoringHistory)
+    }
+
+    private func applyRestore(_ snapshot: PortableHistorySnapshot) async {
+        guard !model.isRestoringHistory else { return }
+        restoreError = nil
+        do {
+            restoreResult = try await model.restoreHistory(snapshot)
+            restorePreview = nil
+        } catch {
+            restoreError = error.localizedDescription
         }
     }
 
@@ -337,6 +448,11 @@ private struct HistorySheet: View {
             .buttonStyle(.borderless)
         }
     }
+}
+
+private struct HistoryRestorePreview {
+    let name: String
+    let snapshot: PortableHistorySnapshot
 }
 
 private enum HistoryPersonFilter: Hashable {

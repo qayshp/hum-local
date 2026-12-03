@@ -41,6 +41,14 @@ This is the Hum Coach app's history. For historical sessions recorded by Colgate
 
 The backup uses JSON version 1, with UTC epoch seconds and embedded original bytes. The iOS simulator produced the synthetic example below. Windows read it with its fractional times and family assignments, and recovered both embedded records byte-for-byte. [Synthetic native export](../tests/fixtures/portable-iphone-history.json)
 
+## Restore coach history on an iPhone
+
+Disconnect the brush, open **History → Restore history backup**, and choose a Hum Coach JSON backup in Files. Review the session counts and any notices before choosing **Restore missing history**.
+
+Restore adds missing people, observations, and recordings. It keeps names and session assignments you already changed on this phone, including sessions you explicitly left unassigned. Opening the same backup again skips entries already present. A new iPhone may assign a brush a different Bluetooth identifier. Connect each brush and check its person under **Family** before the first new brushing.
+
+The app verifies the whole backup before writing. It prepares the combined history in a new location and switches to it only after the records are saved. The pre-restore files remain on the phone. Later observations and family edits go to the restored store. The app verifies and preserves unfamiliar original recordings so you can still export them.
+
 ## Save a stored brushing
 
 With a connected brush and its motor stopped, open **History → Save a stored brushing**. The app checks the Classic queue and attempts one file selection. It saves the exact received bytes after checking the file length and CRC32, then closes the file session and disconnects. The command sequence is limited to open, count, select, download, and close. Whether selection advances through the queue on a specific handle still requires a physical trial. [Classic file transfer](android-ble.md#file-transfer-for-he1-and-hb1)
@@ -65,4 +73,4 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
-Thirty-eight unit tests and two UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history and backup exports, file checksums and saving original bytes, battery layouts, motion calibration replies, and the UTC clock packet. The UI tests exercise the demo and family history filters. Separate tests with simulated Bluetooth callbacks verified interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, file retrieval, and clock setting from the iPhone remain unverified.
+Fifty unit tests and two UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration replies, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. The UI tests exercise the demo and family history filters. Separate tests with simulated Bluetooth callbacks verified interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical Bluetooth discovery, notifications, file retrieval, and clock setting from the iPhone remain unverified.

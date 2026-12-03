@@ -6,7 +6,7 @@ Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop
 
 ## Try the local coach
 
-The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts. It includes an offline demo, local family profiles, and a history that can be filtered by person. A connected brush can report battery and firmware details, and a supported hum electric can have its clock set explicitly. The app can also save and export a selected Classic file. [Run the iPhone prototype](docs/iphone-coach.md)
+The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts. It includes an offline demo, local family profiles, and a history that can be filtered by person. A connected brush can report battery and firmware details, and a supported hum electric can have its clock set explicitly. The app can save original Classic recordings and restore its history from a portable backup. [Run the iPhone prototype](docs/iphone-coach.md)
 
 On Windows, a portable build includes the Python runtime and Bluetooth dependencies. Open `Coach.cmd` from the extracted folder. [Windows quick start and bundle builder](docs/windows-quickstart.md)
 

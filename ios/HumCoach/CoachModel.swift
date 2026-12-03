@@ -1,13 +1,24 @@
 import Foundation
 import Observation
 
-struct BrushingRecord: Codable, Equatable, Identifiable {
+struct BrushingRecord: Codable, Equatable, Identifiable, Sendable {
     let id: UUID
     let brushID: UUID
     let brushName: String
     let observedStart: Date
     let motorSeconds: TimeInterval
     var personID: UUID?
+}
+
+struct HistoryRestoreResult {
+    let peopleAdded: Int
+    let observationsAdded: Int
+    let recordingsAdded: Int
+}
+
+private struct HistoryRestoreIssue: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
 }
 
 @MainActor
@@ -27,10 +38,11 @@ final class CoachModel {
     private(set) var isReadingStored = false
     private(set) var isPractice = false
     private(set) var isDemoRunning = false
+    private(set) var isRestoringHistory = false
+    private(set) var historyNotices: [String] = []
 
-    private let historyURL: URL
-    private let storedArchive: StoredBrushingArchive
-    private let familyStore: FamilyProfileStore
+    private let historyStorage: HistoryStorage
+    private var historyFiles: HistoryFiles?
     private let clock: () -> TimeInterval
     private let wallTime: () -> Date
     private var start: Date?
@@ -57,16 +69,25 @@ final class CoachModel {
     ) {
         self.connection = BrushConnection()
         let location = historyURL ?? URL.applicationSupportDirectory.appending(path: "brushings.json")
-        self.historyURL = location
-        let folder = location.deletingLastPathComponent()
-        self.storedArchive = StoredBrushingArchive(directory: folder
-            .appending(path: "stored-brushings", directoryHint: .isDirectory))
-        self.familyStore = FamilyProfileStore(url: folder.appending(path: "family.json"))
+        self.historyStorage = HistoryStorage(legacyHistoryURL: location)
         self.clock = clock
         self.wallTime = wallTime
-        loadHistory()
-        loadStoredArchive()
-        loadFamily()
+        do {
+            let files = try historyStorage.active()
+            historyFiles = files
+            loadHistory(from: files.historyURL)
+            loadStoredArchive(from: files.storedArchive)
+            loadFamily(from: files.familyStore)
+            do {
+                historyNotices = try files.loadNotices()
+            } catch {
+                historyNotices = ["The saved notices for this history couldn't be opened."]
+            }
+        } catch {
+            canSaveHistory = false
+            canSaveFamily = false
+            historyError = error.localizedDescription
+        }
         connection.onPacket = { [weak self] data in
             guard let self, self.connection.state == .ready, let brush = self.connection.connectedBrush else { return }
             self.receive(data, from: brush)
@@ -79,14 +100,14 @@ final class CoachModel {
     }
 
     func scan() {
-        guard !isReadingStored, detailsOperation == nil else { return }
+        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory else { return }
         storedMessage = nil
         resetTiming()
         connection.scan()
     }
 
     func connect(_ id: UUID) {
-        guard !isReadingStored, detailsOperation == nil else { return }
+        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory else { return }
         storedMessage = nil
         resetTiming()
         connection.connect(id)
@@ -98,7 +119,7 @@ final class CoachModel {
     }
 
     func receive(_ data: Data, from brush: DiscoveredBrush) {
-        guard !isPractice, let status = MotorStatus.decode(data) else { return }
+        guard !isPractice, !isRestoringHistory, let status = MotorStatus.decode(data) else { return }
         if isReadingStored {
             if (status.sessionActive || status.motorOn) && !motorInterruptedFileRead {
                 motorInterruptedFileRead = true
@@ -128,7 +149,7 @@ final class CoachModel {
     }
 
     func startDemo() {
-        guard !isReadingStored, detailsOperation == nil else { return }
+        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory else { return }
         resetTiming()
         isPractice = true
         isDemoRunning = true
@@ -167,11 +188,11 @@ final class CoachModel {
     }
 
     var canReadStoredBrushing: Bool {
-        canOperateOnStoppedBrush && detailsOperation == nil
+        canOperateOnStoppedBrush && detailsOperation == nil && historyFiles != nil
     }
 
     private var canOperateOnStoppedBrush: Bool {
-        !isReadingStored && connection.state == .ready && !isPractice &&
+        !isReadingStored && !isRestoringHistory && connection.state == .ready && !isPractice &&
             timer.phase != .running && timer.phase != .paused
     }
 
@@ -279,7 +300,8 @@ final class CoachModel {
     }
 
     func saveStoredBrushing() async {
-        guard canReadStoredBrushing, let brush = connection.connectedBrush else { return }
+        guard canReadStoredBrushing, let brush = connection.connectedBrush,
+              let storedArchive = historyFiles?.storedArchive else { return }
         isReadingStored = true
         motorInterruptedFileRead = false
         storedMessage = nil
@@ -311,16 +333,80 @@ final class CoachModel {
     }
 
     var canExportHistory: Bool {
-        !history.isEmpty || !storedHistory.isEmpty || !family.people.isEmpty ||
-            historyError != nil || storedArchiveError != nil || !canSaveFamily
+        historyFiles != nil && !isRestoringHistory && (!history.isEmpty || !storedHistory.isEmpty || !family.people.isEmpty ||
+            historyError != nil || storedArchiveError != nil || !canSaveFamily || !historyNotices.isEmpty)
     }
 
     func exportHistory() throws -> Data {
-        var warnings = [historyError, storedArchiveError].compactMap { $0 }
+        var warnings = historyNotices + [historyError, storedArchiveError].compactMap { $0 }
         if !canSaveFamily { warnings.append("Family assignments couldn't be opened on this phone.") }
         return try PortableHistory.encode(people: family.people, brushAssignments: family.brushAssignments,
                                           observations: history, recordings: storedHistory,
                                           storedAssignments: family.storedAssignments, warnings: warnings)
+    }
+
+    var canRestoreHistory: Bool {
+        guard historyFiles != nil, !isRestoringHistory, !isReadingStored, detailsOperation == nil,
+              !isDemoRunning, timer.phase != .running, timer.phase != .paused else { return false }
+        switch connection.state {
+        case .idle, .unavailable: return true
+        default: return false
+        }
+    }
+
+    func prepareHistoryRestore(_ url: URL) async throws -> PortableHistorySnapshot {
+        guard canRestoreHistory else { throw HistoryRestoreIssue("Finish brushing and disconnect before restoring history.") }
+        isRestoringHistory = true
+        defer { isRestoringHistory = false }
+        return try await Task.detached(priority: .userInitiated) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey])
+            guard values.isRegularFile == true else {
+                throw HistoryRestoreIssue("Choose a Hum Coach JSON backup file.")
+            }
+            let file = try FileHandle(forReadingFrom: url)
+            defer { try? file.close() }
+            let data = try file.read(upToCount: PortableHistory.maximumBytes + 1) ?? Data()
+            return try PortableHistory.decode(data)
+        }.value
+    }
+
+    func restoreHistory(_ snapshot: PortableHistorySnapshot) async throws -> HistoryRestoreResult {
+        guard canRestoreHistory, let expected = historyFiles else {
+            throw HistoryRestoreIssue("Finish brushing and disconnect before restoring history.")
+        }
+        isRestoringHistory = true
+        defer { isRestoringHistory = false }
+        let storage = historyStorage
+        var notices = historyNotices
+        if !canSaveHistory, let historyError { notices.append(historyError) }
+        if let storedArchiveError { notices.append(storedArchiveError) }
+        if !canSaveFamily { notices.append("Family assignments couldn't be opened on this phone.") }
+        let current = PortableHistorySnapshot(family: family, observations: history,
+                                              recordings: storedHistory, warnings: notices)
+        let repairingStorage = !canSaveHistory || !canSaveFamily || storedArchiveError != nil || historyError != nil
+        let (merged, installed) = try await Task.detached(priority: .userInitiated) {
+            () throws -> (PortableHistorySnapshot, HistoryFiles?) in
+            let merged = try PortableHistory.merge(snapshot, into: current)
+            if merged == current, !repairingStorage { return (merged, nil) }
+            return (merged, try storage.install(merged, replacing: expected))
+        }.value
+        if let installed {
+            historyFiles = installed
+            history = merged.observations
+            storedHistory = merged.recordings
+            family = merged.family
+            historyNotices = merged.warnings
+            historyError = nil
+            storedArchiveError = nil
+            familyError = nil
+            canSaveHistory = true
+            canSaveFamily = true
+        }
+        return HistoryRestoreResult(peopleAdded: merged.family.people.count - current.family.people.count,
+                                    observationsAdded: merged.observations.count - current.observations.count,
+                                    recordingsAdded: merged.recordings.count - current.recordings.count)
     }
 
     func renameFamilyPerson(_ id: UUID, to name: String) -> Bool {
@@ -337,7 +423,8 @@ final class CoachModel {
     }
 
     func assignObserved(_ recordID: UUID, to person: UUID?) {
-        guard canSaveFamily, let index = history.firstIndex(where: { $0.id == recordID }) else { return }
+        guard canSaveFamily, !isRestoringHistory,
+              let index = history.firstIndex(where: { $0.id == recordID }) else { return }
         if let person, !family.people.contains(where: { $0.id == person }) {
             familyError = "This person is no longer in the family list."
             return
@@ -352,7 +439,7 @@ final class CoachModel {
     }
 
     private func changeFamily(_ change: (inout FamilyProfiles) throws -> Void) -> Bool {
-        guard canSaveFamily else { return false }
+        guard canSaveFamily, !isRestoringHistory, let familyStore = historyFiles?.familyStore else { return false }
         var updated = family
         do {
             try change(&updated)
@@ -368,7 +455,7 @@ final class CoachModel {
         }
     }
 
-    private func loadFamily() {
+    private func loadFamily(from familyStore: FamilyProfileStore) {
         do {
             family = try familyStore.load()
         } catch {
@@ -386,7 +473,7 @@ final class CoachModel {
         personAtStart = nil
     }
 
-    private func loadStoredArchive() {
+    private func loadStoredArchive(from storedArchive: StoredBrushingArchive) {
         do {
             let archive = try storedArchive.load()
             storedHistory = archive.records
@@ -406,7 +493,7 @@ final class CoachModel {
         personAtStart = nil
     }
 
-    private func loadHistory() {
+    private func loadHistory(from historyURL: URL) {
         do {
             let data = try Data(contentsOf: historyURL)
             history = try JSONDecoder().decode([BrushingRecord].self, from: data)
@@ -419,7 +506,7 @@ final class CoachModel {
     }
 
     private func saveHistory(_ records: [BrushingRecord]) -> Bool {
-        guard canSaveHistory else { return false }
+        guard canSaveHistory, !isRestoringHistory, let historyURL = historyFiles?.historyURL else { return false }
         do {
             let folder = historyURL.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

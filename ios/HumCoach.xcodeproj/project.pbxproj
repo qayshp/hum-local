@@ -26,6 +26,8 @@
 		A0000000000000000000004B /* BrushDetailsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001F /* BrushDetailsTests.swift */; };
 		A0000000000000000000004C /* PortableHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002F /* PortableHistory.swift */; };
 		A0000000000000000000004D /* PortableHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000016 /* PortableHistoryTests.swift */; };
+		A0000000000000000000004E /* HistoryStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000017 /* HistoryStorage.swift */; };
+		A0000000000000000000004F /* HistoryStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000018 /* HistoryStorageTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -69,6 +71,8 @@
 		A0000000000000000000001F /* BrushDetailsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrushDetailsTests.swift; sourceTree = "<group>"; };
 		A0000000000000000000002F /* PortableHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableHistory.swift; sourceTree = "<group>"; };
 		A00000000000000000000016 /* PortableHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableHistoryTests.swift; sourceTree = "<group>"; };
+		A00000000000000000000017 /* HistoryStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStorage.swift; sourceTree = "<group>"; };
+		A00000000000000000000018 /* HistoryStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStorageTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -107,6 +111,7 @@
 				A0000000000000000000001D /* BrushDetails.swift */,
 				A0000000000000000000001E /* BrushDetailsView.swift */,
 				A0000000000000000000002F /* PortableHistory.swift */,
+				A00000000000000000000017 /* HistoryStorage.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -121,6 +126,7 @@
 				A0000000000000000000001C /* FamilyProfileStoreTests.swift */,
 				A0000000000000000000001F /* BrushDetailsTests.swift */,
 				A00000000000000000000016 /* PortableHistoryTests.swift */,
+				A00000000000000000000018 /* HistoryStorageTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -226,6 +232,7 @@
 				A0000000000000000000003F /* BrushDetails.swift in Sources */,
 				A0000000000000000000004A /* BrushDetailsView.swift in Sources */,
 				A0000000000000000000004C /* PortableHistory.swift in Sources */,
+				A0000000000000000000004E /* HistoryStorage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -240,6 +247,7 @@
 				A0000000000000000000003E /* FamilyProfileStoreTests.swift in Sources */,
 				A0000000000000000000004B /* BrushDetailsTests.swift in Sources */,
 				A0000000000000000000004D /* PortableHistoryTests.swift in Sources */,
+				A0000000000000000000004F /* HistoryStorageTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -38,6 +38,112 @@ private enum PortableHistoryFixture {
 final class PortableHistoryTests: XCTestCase {
     private typealias Fixture = PortableHistoryFixture
 
+    func testDecodeRestoresExactOwnershipDatesAndBothOriginalFiles() throws {
+        let bytes = try Fixture.export()
+        let restored = try PortableHistory.decode(bytes)
+        XCTAssertEqual(restored.family.people, [Fixture.first, Fixture.second])
+        XCTAssertEqual(restored.family.brushAssignments, [Fixture.brush: Fixture.second.id])
+        XCTAssertEqual(restored.family.storedAssignments, [Fixture.recording().id: Fixture.first.id])
+        XCTAssertEqual(restored.observations.first, Fixture.observation())
+        XCTAssertNil(restored.observations[1].personID)
+        XCTAssertEqual(restored.recordings.first, Fixture.recording())
+        XCTAssertEqual(restored.recordings[1].frame.base64EncodedString(), "CAMHAAAAZXhhbXBsZX0WUvg=")
+        XCTAssertEqual(restored.recordings[1].savedAt.timeIntervalSince1970, 1_700_000_100.625)
+        XCTAssertEqual(restored.warnings, ["Synthetic fixture."])
+        XCTAssertEqual(try PortableHistory.encode(people: restored.family.people, brushAssignments: restored.family.brushAssignments,
+                                                 observations: restored.observations, recordings: restored.recordings,
+                                                 storedAssignments: restored.family.storedAssignments, warnings: restored.warnings), bytes)
+    }
+
+    func testDecodeRejectsAmbiguousFieldsWrongVersionAndMalformedRows() throws {
+        let valid = try Fixture.export()
+        let text = try XCTUnwrap(String(data: valid, encoding: .utf8))
+        let swaps = [
+            ("\"version\":1", "\"version\":2"),
+            ("\"version\":1", "\"version\":1.0"),
+            ("\"version\":1", "\"version\":true"),
+            ("[\"Synthetic fixture.\"]", "[\"Synthetic fixture.\",]"),
+            ("[\"Synthetic fixture.\"]}", "[\"Synthetic fixture.\"],}"),
+            ("\"version\":1", "\"version\":1,\"vers\\u0069on\":2"),
+            ("\"pending_count\":1", "\"pending_count\":1e0"),
+            ("\"pending_count\":1", "\"pending_count\":32768"),
+            ("\"motor_seconds\":35.25", "\"motor_seconds\":-0.1"),
+            ("\"observed_start_unix_s\":1700000000.125", "\"observed_start_unix_s\":253402300800"),
+            ("\"warnings\"", "\"missing_warnings\""),
+            ("\"brush_id\"", "\"brushId\""),
+            ("hum-local-iphone-history", "unrelated-format"),
+            ("def00000-0000-4000-a000-000000000002", "def00000-0000-4000-a000-000000000001"),
+            ("\"person_id\":\"abc00000-0000-4000-a000-000000000001\"", "\"person_id\":\"ffe00000-0000-4000-a000-000000000008\""),
+            (Fixture.sha, String(repeating: "f", count: 64)),
+            (Fixture.classic.base64EncodedString(), "******"),
+            (Fixture.classic.base64EncodedString(), Data(Fixture.classic.dropLast()).base64EncodedString()),
+            ("CAMHAAAAZXhhbXBsZX0WUvg=", "CAMHAAAAZXhhbXBsZX0WUvc="),
+        ]
+        for (needle,replacement) in swaps {
+            XCTAssertTrue(text.contains(needle), needle)
+            XCTAssertThrowsError(try PortableHistory.decode(Data(text.replacingOccurrences(of: needle, with: replacement).utf8)), needle)
+        }
+        let original = try XCTUnwrap(JSONSerialization.jsonObject(with: valid) as? [String: Any])
+        for key in ["people", "observations", "recordings", "brush_assignments"] {
+            var duplicate = original
+            let rows = try XCTUnwrap(duplicate[key] as? [[String: Any]])
+            duplicate[key] = rows + [rows[0]]
+            XCTAssertThrowsError(try PortableHistory.decode(JSONSerialization.data(withJSONObject: duplicate)), key)
+        }
+    }
+
+    func testMergePreservesLocalBrushHandoffAndHistoricalOwnershipIncludingUnassigned() throws {
+        let remote = try PortableHistory.decode(Fixture.export())
+        var localFamily = try FamilyProfiles(people: [Fixture.first, Fixture.second], brushAssignments: [:], storedAssignments: [:])
+        try localFamily.renamePerson(Fixture.first.id, to: "Renamed locally")
+        let localFile = StoredBrushingReceipt(brushID: Fixture.brush, brushName: "Local brush name",
+                                              savedAt: Date(timeIntervalSince1970: 1_700_000_990), pendingCount: 5,
+                                              sha256: Fixture.sha, frame: Fixture.classic)
+        let localObservation = BrushingRecord(id: Fixture.observationID, brushID: Fixture.brush, brushName: "Local brush name",
+                                              observedStart: Fixture.observation().observedStart, motorSeconds: 35.25, personID: nil)
+        let local = PortableHistorySnapshot(family: localFamily, observations: [localObservation], recordings: [localFile],
+                                            warnings: ["Local warning.", "Synthetic fixture."])
+        let newBrush = UUID()
+        var incomingFamily = remote.family
+        try incomingFamily.assignBrush(newBrush, to: Fixture.first.id)
+        let incoming = PortableHistorySnapshot(family: incomingFamily, observations: remote.observations,
+                                               recordings: remote.recordings, warnings: ["Synthetic fixture.", "Imported warning."])
+        let merged = try PortableHistory.merge(incoming, into: local)
+        XCTAssertEqual(merged.family.displayName(for: Fixture.first.id), "Renamed locally")
+        XCTAssertNil(merged.family.brushAssignments[Fixture.brush])
+        XCTAssertEqual(merged.family.brushAssignments[newBrush], Fixture.first.id)
+        XCTAssertNil(merged.family.storedAssignments[localFile.id])
+        XCTAssertEqual(merged.observations.first(where: { $0.id == localObservation.id }), localObservation)
+        XCTAssertEqual(merged.recordings.first(where: { $0.id == localFile.id }), localFile)
+        XCTAssertEqual(merged.observations.count, 2)
+        XCTAssertEqual(merged.recordings.count, 2)
+        XCTAssertEqual(merged.warnings, ["Local warning.", "Synthetic fixture.", "Imported warning."])
+        XCTAssertEqual(try PortableHistory.merge(incoming, into: merged), merged)
+        try localFamily.assignBrush(Fixture.brush, to: Fixture.first.id)
+        try localFamily.assignStored(localFile.id, to: Fixture.second.id)
+        let owned = PortableHistorySnapshot(family: localFamily, observations: [localObservation], recordings: [localFile], warnings: [])
+        let ownedResult = try PortableHistory.merge(incoming, into: owned)
+        XCTAssertEqual(ownedResult.family.brushAssignments[Fixture.brush], Fixture.first.id)
+        XCTAssertEqual(ownedResult.family.storedAssignments[localFile.id], Fixture.second.id)
+    }
+
+    func testMergeRejectsConflictingObservationIdentityOrOriginalBytes() throws {
+        let local = try PortableHistory.decode(Fixture.export())
+        for conflict in [
+            Fixture.observation(seconds: 36), Fixture.observation(start: 1_700_000_000.126),
+            BrushingRecord(id: Fixture.observationID, brushID: UUID(), brushName: "Other brush",
+                           observedStart: Fixture.observation().observedStart, motorSeconds: 35.25),
+        ] {
+            let incoming = PortableHistorySnapshot(family: local.family, observations: [conflict], recordings: [], warnings: [])
+            XCTAssertThrowsError(try PortableHistory.merge(incoming, into: local))
+        }
+        var bytes = Fixture.classic
+        bytes[0] ^= 1
+        let collision = PortableHistorySnapshot(family: local.family, observations: [],
+                                               recordings: [Fixture.recording(frame: bytes)], warnings: [])
+        XCTAssertThrowsError(try PortableHistory.merge(collision, into: local))
+    }
+
     func testEncoderProducesPortableFixture() throws {
         let encoded = try Fixture.export()
         let value = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
