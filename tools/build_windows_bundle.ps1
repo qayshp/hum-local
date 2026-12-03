@@ -85,9 +85,13 @@ if errorlevel 1 pause
 
 Copy-Item -LiteralPath (Join-Path $repo 'docs/windows-quickstart.md') -Destination (Join-Path $bundle 'Read me.md')
 Copy-Item -LiteralPath $requirements -Destination $bundle
+$bundleTools = New-Item -ItemType Directory -Path (Join-Path $bundle 'tools')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'apple_health_brushings.py') -Destination $bundleTools.FullName
 Invoke-Python @('-c', 'import tkinter, bleak, hum_local.live_capture; r = tkinter.Tk(); r.withdraw(); r.destroy()')
 Invoke-Python @('-m', 'hum_local', 'demo')
 Invoke-Python @('-m', 'hum_local.coach', '--help')
+Invoke-Python @('-m', 'hum_local.hardware_trial', '--help')
+Invoke-Python @((Join-Path $bundleTools.FullName 'apple_health_brushings.py'), '--help')
 
 # Create the full ZIP in the staging directory before publishing it.
 $stagedZip = Join-Path $build $tag

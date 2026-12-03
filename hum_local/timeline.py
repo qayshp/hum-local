@@ -1,8 +1,9 @@
-"""Read local per-handle folders and emit their captured sessions as CSV."""
+"""Combine local brush captures and app exports as a family timeline CSV."""
 
 import argparse
 import csv
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from pathlib import Path
@@ -16,6 +17,9 @@ FIELDS = ("profile", "start_utc", "active_seconds", "source", "status", "file")
 ROOM_FIELDS = ("source_line", "room_row_id", "room_profile_id", "app_duration_seconds",
                "room_locally_deleted", "room_fake_brushing", "coverage_status",
                "surfaces_with_times", "default_checkup_percent")
+HEALTH_FIELDS = ("apple_health_end_utc", "apple_health_elapsed_seconds",
+                 "apple_health_source_name", "apple_health_source_version")
+HEALTH_INPUT_FIELDS = {"start", "end", "duration_seconds", "source_name", "source_version"}
 
 
 def observed(path, profile):
@@ -71,7 +75,7 @@ def _roster(path):
             if key in room_people:
                 raise ValueError(f"Duplicate Android Room profile {profile_id} for {export!r}.")
             room_people[key] = person_id
-    return owners, room_people
+    return owners, room_people, people
 
 
 def roster_handles(path):
@@ -117,24 +121,90 @@ def _room_rows(path, people, with_person):
             yield (*row, line_number, row_id, profile_id, duration, *flags, *coverage)
 
 
-def timeline(root, roster=None, *, android_room=()):
+def _health_records(path):
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        if path.suffix.casefold() == ".jsonl":
+            for line_number, line in enumerate(stream, 1):
+                try:
+                    record = json.loads(line)
+                except ValueError as error:
+                    raise ValueError(f"{path}:{line_number}: {error}") from error
+                yield line_number, record
+            return
+        reader = csv.reader(stream, strict=True)
+        try:
+            fields = next(reader, ())
+            if not HEALTH_INPUT_FIELDS.issubset(fields) or len(fields) != len(set(fields)):
+                raise ValueError(f"{path}:1: Expected Apple Health export columns: "
+                                 f"{', '.join(sorted(HEALTH_INPUT_FIELDS))}.")
+            line_number = reader.line_num + 1
+            for values in reader:
+                if values:
+                    if len(values) != len(fields):
+                        raise ValueError(f"{path}:{line_number}: CSV values do not match the header.")
+                    yield line_number, dict(zip(fields, values))
+                line_number = reader.line_num + 1
+        except csv.Error as error:
+            raise ValueError(f"{path}:{reader.line_num}: {error}") from error
+
+
+def _health_rows(profile, path, owners, people, room_padding):
+    for line_number, record in _health_records(path):
+        try:
+            if not isinstance(record, dict) or not HEALTH_INPUT_FIELDS.issubset(record):
+                raise ValueError("Expected an Apple Health brushing record with the export fields.")
+            start, end = (datetime.fromisoformat(record[key]) for key in ("start", "end"))
+            if start.utcoffset() is None or end.utcoffset() is None:
+                raise ValueError("Expected a valid timestamp range with explicit time zones.")
+            start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+            if end < start:
+                raise ValueError("Expected a valid timestamp range with explicit time zones.")
+            duration = str(record["duration_seconds"])
+            try:
+                elapsed = Decimal(duration)
+            except InvalidOperation as error:
+                raise ValueError("Expected a numeric duration_seconds value.") from error
+            delta = end - start
+            seconds = Decimal(delta.days * 86400 + delta.seconds) + Decimal(delta.microseconds).scaleb(-6)
+            if not elapsed.is_finite() or elapsed != seconds:
+                raise ValueError("Expected duration_seconds to match the elapsed timestamp interval.")
+            name, version = record["source_name"], record["source_version"]
+            if not isinstance(name, str) or not isinstance(version, str):
+                raise ValueError("Expected text source_name and source_version.")
+        except (TypeError, ValueError, OverflowError) as error:
+            raise ValueError(f"{path}:{line_number}: {error}") from error
+        row = (profile, start.isoformat(), None, "Apple Health", "exported", str(path))
+        if owners is not None:
+            person = profile if profile in people else owners.get(profile)
+            row = (*row, person)
+        yield (*row, line_number, *room_padding, end.isoformat(), duration, name, version)
+
+
+def timeline(root, roster=None, *, android_room=(), apple_health=()):
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
     rows = []
     seen = set()
-    owners, room_people = _roster(roster) if roster is not None else (None, {})
+    owners, room_people, people = _roster(roster) if roster is not None else (None, {}, set())
     room_inputs = list(android_room)
-    if root is None and not room_inputs:
-        raise ValueError("Supply a capture directory or at least one Android Room export.")
+    health_inputs = list(apple_health)
+    if root is None and not room_inputs and not health_inputs:
+        raise ValueError("Supply a capture directory or at least one app export.")
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
         raise ValueError("An Android Room export was supplied more than once.")
+    if any(not isinstance(profile, str) or not profile.strip() for profile, _ in health_inputs):
+        raise ValueError("Each Apple Health export needs a nonempty profile alias.")
+    health_paths = {path.resolve() for _, path in health_inputs}
+    if len(health_paths) != len(health_inputs) or health_paths & room_paths:
+        raise ValueError("An Apple Health export was supplied more than once.")
+    imported_paths = room_paths | health_paths
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
         if not path.is_file() or not (legacy or path.suffix.lower() in {".brush", ".jsonl"}):
             continue
-        if room_paths and path.resolve() in room_paths:
+        if imported_paths and path.resolve() in imported_paths:
             continue
         profile = path.parent.name
         if owners is not None and profile not in owners:
@@ -167,17 +237,22 @@ def timeline(root, roster=None, *, android_room=()):
                          "stored " + record.family, f"device status {record.header_status}", path.name))
         except (ValueError, OSError, KeyError, TypeError) as exc:
             raise ValueError(f"{path}: {exc}") from exc
-    rows.sort(key=lambda row: (row[0], datetime.fromisoformat(row[1]), row[3]))
     if owners is not None:
         rows = [(*row, owners[row[0]]) for row in rows]
-    if room_inputs:
-        blank = (None,) * len(ROOM_FIELDS)
-        rows = [(*row, *blank) for row in rows]
+    if room_inputs or health_inputs:
+        source_index = len(FIELDS) + int(owners is not None)
+        room_padding = (None,) * (len(ROOM_FIELDS) - 1) if room_inputs else ()
+        health_padding = (None,) * len(HEALTH_FIELDS) if health_inputs else ()
+        rows = [(*row, None, *room_padding, *health_padding) for row in rows]
         for path in room_inputs:
-            rows.extend(_room_rows(path, room_people, owners is not None))
-        if any(datetime.fromisoformat(row[1]).tzinfo is None for row in rows):
+            rows.extend((*row, *health_padding) for row in _room_rows(path, room_people, owners is not None))
+        for profile, path in health_inputs:
+            rows.extend(_health_rows(profile, path, owners, people, room_padding))
+        if any(datetime.fromisoformat(row[1]).utcoffset() is None for row in rows):
             raise ValueError("Combined timelines require timestamps with an explicit time zone.")
-        rows.sort(key=lambda row: (datetime.fromisoformat(row[1]), row[3], row[5], row[-len(ROOM_FIELDS)] or 0))
+        rows.sort(key=lambda row: (datetime.fromisoformat(row[1]), row[3], row[5], row[source_index] or 0))
+    else:
+        rows.sort(key=lambda row: (row[0], datetime.fromisoformat(row[1]), row[3]))
     return rows
 
 
@@ -192,14 +267,20 @@ def main(argv=None):
     parser.add_argument("--roster", type=Path, help="JSON mapping handle aliases to people; adds a person CSV column")
     parser.add_argument("--android-room", type=Path, action="append", default=[],
                         help="JSON Lines export from hum_local.android_room (repeat to add more)")
+    parser.add_argument("--apple-health", nargs=2, metavar=("PROFILE", "FILE"), action="append", default=[],
+                        help="profile alias and CSV or JSONL from tools/apple_health_brushings.py (repeat to add more)")
     args = parser.parse_args(argv)
     try:
-        rows = timeline(args.root, args.roster, android_room=args.android_room)
+        health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
+        rows = timeline(args.root, args.roster, android_room=args.android_room, apple_health=health_inputs)
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     base_fields = (*FIELDS, "person") if args.roster is not None else FIELDS
-    writer.writerow((*base_fields, *ROOM_FIELDS) if args.android_room else base_fields)
+    app_fields = ROOM_FIELDS if args.android_room else ("source_line",) if args.apple_health else ()
+    if args.apple_health:
+        app_fields = (*app_fields, *HEALTH_FIELDS)
+    writer.writerow((*base_fields, *app_fields))
     writer.writerows(rows)
 
 

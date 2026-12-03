@@ -56,6 +56,8 @@ python -m hum_local count BRUSH_ID
 
 For a repeatability trial, use a handle with exactly one disposable test brushing and run `python -m hum_local.history_probe BRUSH_ID --out-dir private/test-brushing`. The command takes three connections, checks the count before each selection and again after the second read, and saves each CRC-verified file before reconnecting. Its report includes the three counts and both SHA-256 values. A full backlog import needs a verified way to move to the next record after a successful local save. [History trial and limitations](docs/android-ble.md#checking-whether-a-read-keeps-the-record)
 
+To check both live timing and the stored file from the same new brushing, run `python -m hum_local.hardware_trial BRUSH_ID --out-dir private/spare-trial` on an initially empty spare handle. Start the brush only after the ready message. [One-brushing hardware check](docs/hardware-trial.md)
+
 Use `python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3` to keep a durable archive of captured files. It saves the selected recording before closing the file transfer and keeps a receipt per read. `inspect` can list the receipts or export the original files for the decoder. [Archive usage and disposable erase trial](docs/android-ble.md#keep-a-durable-archive)
 
 If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. All three tested hum electric handles exposed the Classic file service on 06.
@@ -82,6 +84,8 @@ If a person has used multiple handles, give each physical handle its own capture
 Run `python -m hum_local.timeline captures --roster private/family-roster.json > family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
 
 Add `--android-room private/brushings.jsonl` to include Colgate's cached Android sessions with local captures. The CSV preserves app duration, available processed coverage, and the source of each row. [Android Room in the family timeline](docs/timeline-android-room.md)
+
+Add `--apple-health PERSON private/colgate-times.csv` to include an Apple Health export. The timeline keeps its elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
 
 ## Recover surface times
 

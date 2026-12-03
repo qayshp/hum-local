@@ -43,7 +43,7 @@ def stamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-async def observe(client, args, on_event=None):
+async def observe(client, args, on_event=None, *, stop_event=None):
     ids = [characteristic(4, 2), characteristic(1, 1), characteristic(1, 2),
            characteristic(1, 3)]
     channels = [c for uuid in ids if (c := client.services.get_characteristic(uuid))
@@ -96,7 +96,8 @@ async def observe(client, args, on_event=None):
                     subscriptions.push_async_callback(unsubscribe, channel)
                 emit("begin", channels=[c.uuid for c in channels])
                 deadline = monotonic() + args.seconds
-                while client.is_connected and monotonic() < deadline:
+                while (client.is_connected and monotonic() < deadline
+                       and not (stop_event is not None and stop_event.is_set())):
                     report(coach.tick(monotonic()))
                     await asyncio.sleep(min(0.2, max(0, deadline - monotonic())))
             finally:

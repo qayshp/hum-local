@@ -24,6 +24,16 @@ New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
 .\runtime\python.exe -I -m hum_local.history_archive inspect "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 ```
 
+To bring in iPhone brushing history that has already synced to Apple Health, export your Health data on the phone and copy the ZIP to this computer. Replace the input path and person alias with your own. The bundle includes the extractor.
+
+```powershell
+New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
+.\runtime\python.exe -I .\tools\apple_health_brushings.py PATH_TO_EXPORT_ZIP "$env:LOCALAPPDATA\HumLocal\colgate-times.csv" --source Colgate
+.\runtime\python.exe -I -m hum_local.timeline --apple-health PERSON "$env:LOCALAPPDATA\HumLocal\colgate-times.csv"
+```
+
+[Apple Health export and metadata](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
+
 To record an observer-confirmed motion trial, replace the hand, alias and model if needed. This requires an adult who can mark the actual surface independently. The package contains the collection and labeling tools. The optional classifier uses a separate research environment.
 
 ```powershell
@@ -31,6 +41,12 @@ To record an observer-confirmed motion trial, replace the hand, alias and model 
 ```
 
 [Calibration instructions](https://github.com/qayshp/hum-local/blob/main/docs/labeled-trials.md) · [Device history and export](https://github.com/qayshp/hum-local#read-stored-brushings)
+
+To check both live notifications and repeatable storage retrieval, use a spare brush with an empty queue. Run this command and wait for its ready message before starting the brush by hand. [Disposable brushing trial and report](https://github.com/qayshp/hum-local/blob/main/docs/hardware-trial.md)
+
+```powershell
+.\runtime\python.exe -I -m hum_local.hardware_trial BRUSH_ID --out-dir "$env:LOCALAPPDATA\HumLocal\spare-trial"
+```
 
 ## Build from source
 
