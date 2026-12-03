@@ -101,7 +101,8 @@ struct HistoryStorage: Sendable {
             try files.familyStore.save(snapshot.family)
             try manager.createDirectory(at: files.storedArchive.directory, withIntermediateDirectories: false)
             for receipt in snapshot.recordings {
-                let brush = DiscoveredBrush(id: receipt.brushID, name: receipt.brushName, rssi: 127)
+                let brush = DiscoveredBrush(id: receipt.brushID, name: receipt.brushName, rssi: 127,
+                                            modelCode: receipt.brushModelCode)
                 let result = try files.storedArchive.save(receipt.frame, brush: brush,
                                                           pendingCount: receipt.pendingCount, at: receipt.savedAt)
                 guard result.added else { throw StorageError.invalidReceipt }

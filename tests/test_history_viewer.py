@@ -703,6 +703,8 @@ class HistoryWindowIntegration(TestCase):
         with TemporaryDirectory() as directory:
             backup = Path(directory) / "fictional-phone.json"
             document, _ = scored_backup()
+            document["recordings"][0]["brush_model_code"] = 6
+            document["recordings"][1]["brush_model_code"] = 255
             backup.write_text(json.dumps(document), encoding="utf-8")
             with (
                 patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(backup)),
@@ -723,10 +725,16 @@ class HistoryWindowIntegration(TestCase):
             self.assertIn("Motor time · 16 s", detail)
             self.assertIn(f"8% · Estimated coverage from {ARCHIVE_SCORE_SOURCE}", detail)
             self.assertIn("Model-processed duration · 15.5 s", detail)
+            self.assertIn("Brush model · Hum Electric HE1 (BLE code 6)", detail)
             table = self.window.show_surfaces()
             self.addCleanup(table.winfo_toplevel().destroy)
             self.assertEqual(table.heading("time", "text"), "Model-assigned time")
             self.assertEqual(len(table.get_children()), 16)
+            self.apply_filters("Person · Sam (a1000000)", "iPhone coach recording")
+            (unidentified,) = self.window.table.get_children()
+            self.window.table.selection_set(unidentified)
+            self.window.show_detail()
+            self.assertIn("Brush model · BLE code 255", self.window.detail.get())
 
     def test_opens_extensionless_android_orphan_database_and_retains_unassigned_sessions(self):
         from hum_local.timeline import ROOM_ORPHAN_SOURCE

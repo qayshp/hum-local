@@ -8,11 +8,13 @@ struct StoredBrushingReceipt: Codable, Equatable, Identifiable, Sendable {
     let pendingCount: Int
     let sha256: String
     let frame: Data
+    var brushModelCode: UInt8? = nil
     var checkup: StoredCheckup? = nil
 
     var id: String { "\(brushID.uuidString.lowercased())-\(sha256)" }
     var timing: ClassicFileTiming? { ClassicFileTiming.decode(frame) }
     var exportName: String { "hum-\(sha256.prefix(12)).\(timing == nil ? "bin" : "brush")" }
+    var acceptsHE1Checkup: Bool { brushModelCode == nil || brushModelCode == BrushAdvertisement.he1ModelCode }
 }
 
 private enum StoredArchiveError: LocalizedError {
@@ -57,7 +59,8 @@ struct StoredBrushingArchive {
         guard pendingCount > 0 else { throw StoredArchiveError.invalidPendingCount }
         guard isVerifiedStoredFrame(frame) else { throw StoredArchiveError.invalidFrame }
         let record = StoredBrushingReceipt(brushID: brush.id, brushName: brush.name, savedAt: date,
-                                           pendingCount: pendingCount, sha256: digest(frame), frame: frame)
+                                           pendingCount: pendingCount, sha256: digest(frame), frame: frame,
+                                           brushModelCode: brush.modelCode)
         let destination = directory.appending(path: "\(record.id).json")
         return try Self.writeLock.withLock {
             if FileManager.default.fileExists(atPath: destination.path) {

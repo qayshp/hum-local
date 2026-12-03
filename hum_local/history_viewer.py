@@ -13,6 +13,8 @@ import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
 from .history_archive import ARCHIVE_SCORE_SOURCE
+from .iphone_coach_history import HE1_MODEL_CODE
+from .protocol import MODEL_NAMES
 from .timeline import (COACH_OBSERVED, COACH_RECORDING, FIELDS, ROOM_ORPHAN_SOURCE, STORED_ACTIVITY_FIELDS,
                        UNRECOGNIZED_STORED, report_columns, roster_handles, timeline)
 from .watch_history import WATCH_SOURCE
@@ -402,6 +404,11 @@ class HistoryWindow:
         if source in (COACH_OBSERVED, COACH_RECORDING) and record.get("coach_brush_name"):
             brush_id = record.get("profile") or ""
             notes.append(f"{record['coach_brush_name']} · {brush_id[-4:]}" if brush_id else record["coach_brush_name"])
+        model_code = str(record.get("coach_brush_model_code", ""))
+        if source == COACH_RECORDING and len(model_code) <= 3 and model_code.isdecimal():
+            code = int(model_code)
+            model = "Hum Electric HE1" if code == HE1_MODEL_CODE else MODEL_NAMES.get(code)
+            notes.append(f"Brush model · {model} (BLE code {code})" if model else f"Brush model · BLE code {code}")
         if source == COACH_RECORDING and record.get("coach_frame_suffix") == ".bin":
             notes.append(status or "Original file saved. Its internal format is unavailable.")
         if str(record.get("room_locally_deleted")) == "1":

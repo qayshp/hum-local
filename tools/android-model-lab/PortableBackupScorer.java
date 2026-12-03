@@ -40,7 +40,7 @@ final class PortableBackupScorer {
             "id", "brush_id", "brush_name", "observed_start_unix_s", "motor_seconds", "person_id");
     private static final Set<String> RECORDING_FIELDS = Set.of(
             "brush_id", "brush_name", "saved_at_unix_s", "pending_count", "sha256", "frame_base64",
-            "person_id", "checkup");
+            "person_id", "checkup", "brush_model_code");
     private static final Set<String> CHECKUP_FIELDS = Set.of("report");
     private static final Pattern INTEGER = Pattern.compile("-?(?:0|[1-9][0-9]*)");
 
@@ -54,19 +54,25 @@ final class PortableBackupScorer {
         final int scoresKept;
         final int unsupported;
         final int failedScores;
+        final int otherModel;
+        final int unidentified;
 
-        private Result(int recordings, int scoresAdded, int scoresKept, int unsupported, int failedScores) {
+        private Result(int recordings, int scoresAdded, int scoresKept, int unsupported, int failedScores,
+                       int otherModel, int unidentified) {
             this.recordings = recordings;
             this.scoresAdded = scoresAdded;
             this.scoresKept = scoresKept;
             this.unsupported = unsupported;
             this.failedScores = failedScores;
+            this.otherModel = otherModel;
+            this.unidentified = unidentified;
         }
     }
 
     private final JsonReader reader;
     private final JsonWriter writer;
     private final PortableRecordingBackup.Score model;
+    private final boolean includeUnidentified;
     private final BooleanSupplier stopRequested;
     private final Set<UUID> people = new HashSet<>();
     private final Set<UUID> owners = new HashSet<>();
@@ -78,21 +84,24 @@ final class PortableBackupScorer {
     private int scoresKept;
     private int unsupported;
     private int failedScores;
+    private int otherModel;
+    private int unidentified;
 
     private PortableBackupScorer(InputStream input, OutputStream output, PortableRecordingBackup.Score model,
-                                 BooleanSupplier stopRequested) {
+                                 boolean includeUnidentified, BooleanSupplier stopRequested) {
         reader = new JsonReader(new InputStreamReader(new BoundedInput(input), StandardCharsets.UTF_8.newDecoder()));
         writer = new JsonWriter(new OutputStreamWriter(new BoundedOutput(output), StandardCharsets.UTF_8.newEncoder()));
         this.model = model;
+        this.includeUnidentified = includeUnidentified;
         this.stopRequested = stopRequested;
     }
 
     /** Both streams belong to the caller. Use a staged output that can be discarded on failure. */
     static Result score(InputStream input, OutputStream output, PortableRecordingBackup.Score model,
-                        BooleanSupplier stopRequested, Progress progress)
+                        boolean includeUnidentified, BooleanSupplier stopRequested, Progress progress)
             throws IOException, JSONException, InterruptedException {
         try {
-            return new PortableBackupScorer(input, output, model, stopRequested).transform(progress);
+            return new PortableBackupScorer(input, output, model, includeUnidentified, stopRequested).transform(progress);
         } catch (IllegalStateException | NumberFormatException malformed) {
             throw new IOException("The history file contains invalid JSON or an unexpected field type.", malformed);
         }
@@ -116,7 +125,7 @@ final class PortableBackupScorer {
                     writer.value(format);
                     break;
                 case "version":
-                    int version = integer();
+                    int version = integer("The history format version must be a JSON integer.");
                     if (version != PortableRecordingBackup.VERSION) {
                         throw new IOException("Choose a version 1 Hum Coach history backup.");
                     }
@@ -161,7 +170,7 @@ final class PortableBackupScorer {
         checkStopped();
         writer.endObject();
         writer.flush();
-        return new Result(recordings, scoresAdded, scoresKept, unsupported, failedScores);
+        return new Result(recordings, scoresAdded, scoresKept, unsupported, failedScores, otherModel, unidentified);
     }
 
     private void transferHistoryRows(String field) throws IOException, InterruptedException {
@@ -220,6 +229,21 @@ final class PortableBackupScorer {
         }
         unique(recordingIDs, brush + "-" + sha, "recording");
         boolean existingScore = row.get("checkup") != null;
+        Integer modelCode = (Integer) row.get("brush_model_code");
+        if (modelCode != null && modelCode != PortableRecordingBackup.HE1_MODEL_CODE) {
+            if (existingScore) {
+                throw new IOException("A Hum Electric check-up is attached to a recording marked as a different brush model.");
+            }
+            otherModel++;
+            finishUnscored(row);
+            return;
+        }
+        if (modelCode == null && !existingScore && !includeUnidentified) {
+            unidentified++;
+            finishUnscored(row);
+            return;
+        }
+
         int motorOnMs;
         try {
             motorOnMs = StoredScorer.motorOnMilliseconds(frame);
@@ -228,8 +252,7 @@ final class PortableBackupScorer {
                 throw new IOException("A check-up is attached to an unsupported original.", unknown);
             }
             unsupported++;
-            retainNullCheckup(row);
-            writer.endObject();
+            finishUnscored(row);
             return;
         }
         long timestamp = Integer.toUnsignedLong(ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN).getInt(6));
@@ -254,6 +277,11 @@ final class PortableBackupScorer {
                 scoresAdded++;
             }
         }
+        writer.endObject();
+    }
+
+    private void finishUnscored(Map<String, Object> row) throws IOException {
+        retainNullCheckup(row);
         writer.endObject();
     }
 
@@ -290,9 +318,17 @@ final class PortableBackupScorer {
                 writer.name(key);
                 if (shape.contains(key)) {
                     if (recording && "pending_count".equals(key)) {
-                        int pending = integer();
+                        int pending = integer("A pending count must be a JSON integer.");
                         writer.value(pending);
                         captured.put(key, pending);
+                    } else if (recording && "brush_model_code".equals(key) && reader.peek() != JsonToken.NULL) {
+                        String error = "A brush model code must be a JSON integer from 0 through 255.";
+                        int modelCode = integer(error);
+                        if (modelCode < 0 || modelCode > 255) {
+                            throw new IOException(error);
+                        }
+                        writer.value(modelCode);
+                        captured.put(key, modelCode);
                     } else {
                         captured.put(key, transferScalar());
                     }
@@ -374,14 +410,14 @@ final class PortableBackupScorer {
         return reader.nextString();
     }
 
-    private int integer() throws IOException {
+    private int integer(String error) throws IOException {
         if (reader.peek() == JsonToken.NUMBER) {
             String number = reader.nextString();
             if (INTEGER.matcher(number).matches()) {
                 return Integer.parseInt(number);
             }
         }
-        throw new IOException("The history format version and pending counts must be JSON integers.");
+        throw new IOException(error);
     }
 
     private void owner(Map<String, Object> row) throws IOException {

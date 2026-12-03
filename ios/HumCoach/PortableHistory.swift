@@ -33,6 +33,7 @@ struct PortableHistory {
     }
     private struct Recording: Codable {
         let brushId, brushName: String
+        let brushModelCode: UInt8?
         let savedAtUnixS: Double
         let pendingCount: Int
         let sha256, frameBase64: String
@@ -40,6 +41,7 @@ struct PortableHistory {
         let checkup: StoredCheckup?
         enum CodingKeys: String, CodingKey {
             case brushId = "brush_id", brushName = "brush_name", savedAtUnixS = "saved_at_unix_s"
+            case brushModelCode = "brush_model_code"
             case pendingCount = "pending_count", sha256, frameBase64 = "frame_base64", personId = "person_id"
             case checkup
         }
@@ -126,6 +128,7 @@ struct PortableHistory {
             guard digest == row.sha256 else { throw ExportError("A stored brushing failed its SHA-256 check.") }
             try row.checkup?.validate(for: row)
             return Recording(brushId: uuid(row.brushID), brushName: row.brushName,
+                             brushModelCode: row.brushModelCode,
                              savedAtUnixS: try unixSeconds(row.savedAt), pendingCount: row.pendingCount,
                              sha256: digest, frameBase64: row.frame.base64EncodedString(),
                              personId: owner(storedAssignments[row.id]), checkup: row.checkup)
@@ -222,13 +225,21 @@ struct PortableHistory {
                         let n = scopes.count - 1
                         guard scopes[n].keys.insert(key).inserted else { throw ExportError("The export repeats a JSON field.") }
                         lastKey = key
-                        if (scopes[n].role == .root && key == "version") || (scopes[n].role == .recording && key == "pending_count") {
+                        let checkModel = scopes[n].role == .recording && key == "brush_model_code"
+                        let checkCount = scopes[n].role == .recording && key == "pending_count"
+                        if checkModel || checkCount || (scopes[n].role == .root && key == "version") {
                             var end = skipSpace(colon + 1)
-                            if end < bytes.count && bytes[end] == 45 { end += 1 }
-                            while end < bytes.count && (48...57).contains(bytes[end]) { end += 1 }
+                            if checkModel, end + 4 <= bytes.count,
+                               bytes[end..<(end + 4)].elementsEqual([110, 117, 108, 108]) {
+                                end += 4 // null is equivalent to an omitted model.
+                            } else {
+                                if end < bytes.count && bytes[end] == 45 { end += 1 }
+                                while end < bytes.count && (48...57).contains(bytes[end]) { end += 1 }
+                            }
                             end = skipSpace(end)
                             guard end < bytes.count && (bytes[end] == 44 || bytes[end] == 125) else {
-                                throw ExportError("The format version and pending counts must be JSON integers.")
+                                throw ExportError(checkModel ? "A brush model code must be a JSON integer or null."
+                                    : "The format version and pending counts must be JSON integers.")
                             }
                         }
                     }
@@ -296,6 +307,7 @@ struct PortableHistory {
             let receipt = StoredBrushingReceipt(brushID: try id(row.brushId), brushName: row.brushName,
                                                 savedAt: Date(timeIntervalSince1970: row.savedAtUnixS),
                                                 pendingCount: row.pendingCount, sha256: digest, frame: bytes,
+                                                brushModelCode: row.brushModelCode,
                                                 checkup: row.checkup)
             try receipt.checkup?.validate(for: receipt)
             guard seenRecordings.insert(receipt.id).inserted else {
@@ -345,13 +357,18 @@ struct PortableHistory {
             try row.checkup?.validate(for: row)
             if var existing = recordings[row.id] {
                 guard existing.frame == row.frame else { throw ExportError("A saved recording has conflicting original bytes.") }
+                if let localModel = existing.brushModelCode, let incomingModel = row.brushModelCode, localModel != incomingModel {
+                    throw ExportError("A saved recording has conflicting brush model codes.")
+                }
+                existing.brushModelCode = existing.brushModelCode ?? row.brushModelCode
                 if let incomingCheckup = row.checkup {
                     if let localCheckup = existing.checkup, localCheckup != incomingCheckup {
                         throw ExportError("A saved recording has conflicting check-ups.")
                     }
                     existing.checkup = incomingCheckup
-                    recordings[row.id] = existing
                 }
+                try existing.checkup?.validate(for: existing)
+                recordings[row.id] = existing
             } else {
                 recordings[row.id] = row
                 if stored[row.id] == nil { stored[row.id] = incoming.family.storedAssignments[row.id] }

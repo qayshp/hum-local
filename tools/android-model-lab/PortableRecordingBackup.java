@@ -20,6 +20,7 @@ final class PortableRecordingBackup {
     static final int VERSION = 1;
     static final int MAX_BACKUP_BYTES = 128 * 1024 * 1024;
     static final int MAX_SCORE_BYTES = 1_048_576;
+    static final int HE1_MODEL_CODE = 6;
     private static final String SCORE_ENGINE = "Colgate Connect Android 2.27.0 ARM64";
     private static final String MISSING_SAVE_TIME =
             "This original had no recorded save time. The backup uses its export time for that field.";
@@ -164,6 +165,8 @@ final class PortableRecordingBackup {
         return new JSONObject()
                 .put("brush_id", UUID.nameUUIDFromBytes(brushKey).toString())
                 .put("brush_name", recording.brushName)
+                // The Android receipt store has always been fed by the code-6-only BrushPicker.
+                .put("brush_model_code", HE1_MODEL_CODE)
                 .put("saved_at_unix_s", savedAt)
                 .put("pending_count", recording.pendingCount)
                 .put("sha256", digest)

@@ -87,6 +87,9 @@ struct StoredCheckup: Codable, Equatable, Sendable {
     }
 
     func validate(for receipt: StoredBrushingReceipt) throws {
+        guard receipt.acceptsHE1Checkup else {
+            throw CheckupError("The HE1 check-up is incompatible with the recorded brush model.")
+        }
         let digest = SHA256.hash(data: receipt.frame).map { String(format: "%02x", $0) }.joined()
         guard receipt.sha256 == frameSHA256, digest == frameSHA256 else {
             throw CheckupError("This check-up belongs to a different original recording.")

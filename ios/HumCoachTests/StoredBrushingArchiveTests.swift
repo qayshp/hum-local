@@ -3,6 +3,27 @@ import XCTest
 @testable import HumCoach
 
 final class StoredBrushingArchiveTests: XCTestCase {
+    func testAdvertisedModelIsSavedAndOnlyCompatibleOriginalsAcceptAnHE1Checkup() throws {
+        try withArchive { archive in
+            let checkup = try ArchiveCheckupFixture.checkup()
+            let date = Date(timeIntervalSince1970: 1_800_000_000)
+            let models: [UInt8?] = [6, 7, nil]
+            for model in models {
+                let brush = DiscoveredBrush(id: UUID(), name: "Archive fixture", rssi: 127, modelCode: model)
+                let saved = try archive.save(ArchiveCheckupFixture.frame, brush: brush, pendingCount: 1, at: date).record
+                XCTAssertEqual(saved.brushModelCode, model)
+                XCTAssertEqual(saved.acceptsHE1Checkup, model != 7)
+                if model == 7 {
+                    XCTAssertThrowsError(try archive.attach(checkup, to: saved.id))
+                    XCTAssertEqual(try archive.load().records.first { $0.id == saved.id }, saved)
+                } else {
+                    XCTAssertEqual(try archive.attach(checkup, to: saved.id).checkup, checkup)
+                }
+                XCTAssertEqual(try archive.load().records.first { $0.id == saved.id }?.brushModelCode, model)
+            }
+        }
+    }
+
     private let classic = bytes("01021200000000f15365000100f40101a65a00ff0203040538dcfc00")
     private let unknown = bytes("fe01000000007af03aa3")
 

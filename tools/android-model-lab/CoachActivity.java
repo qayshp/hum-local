@@ -2,6 +2,7 @@ package org.humlocal.scorelab;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -55,6 +56,7 @@ public final class CoachActivity extends Activity {
     private static final int EXPORT_RECORDING_BACKUP = 16;
     private static final int EXPORT_BACKUP = 17;
     private static final int PICK_PHONE_BACKUP = 18;
+    private static final int PICK_LEGACY_HE1_BACKUP = 19;
     private static final String SCORE_STATE = "stored_score";
     private static final String RECORDING_STATE = "saved_recording";
     private static final String RECORDING_NAME_STATE = "saved_recording_name";
@@ -200,7 +202,7 @@ public final class CoachActivity extends Activity {
         add(page, history, 8);
         scoreRecording = button("Score saved recording", false, () -> pickDocument(PICK_RECORDING));
         add(page, scoreRecording, 8);
-        scorePhoneBackup = button("Score Hum Electric phone backup", false, () -> pickDocument(PICK_PHONE_BACKUP));
+        scorePhoneBackup = button("Score Hum Electric phone backup", false, this::choosePhoneBackup);
         add(page, scorePhoneBackup, 8);
         savedRecordings = button("Stored recordings", false, this::showSavedRecordings);
         add(page, savedRecordings, 8);
@@ -237,6 +239,16 @@ public final class CoachActivity extends Activity {
                               .setType("*/*"), request);
     }
 
+    private void choosePhoneBackup() {
+        new AlertDialog.Builder(this)
+                .setTitle("Which recordings should be scored?")
+                .setItems(new String[] {"Identified Hum Electric HE1 recordings",
+                        "Include unlabeled recordings from known HE1 brushes"},
+                        (dialog, choice) -> pickDocument(choice == 0 ? PICK_PHONE_BACKUP : PICK_LEGACY_HE1_BACKUP))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
@@ -255,8 +267,8 @@ public final class CoachActivity extends Activity {
             scoreRecording(data.getData());
             return;
         }
-        if (request == PICK_PHONE_BACKUP) {
-            prepareBackup(data.getData());
+        if (request == PICK_PHONE_BACKUP || request == PICK_LEGACY_HE1_BACKUP) {
+            prepareBackup(data.getData(), request == PICK_LEGACY_HE1_BACKUP);
             return;
         }
         if (request == EXPORT_SCORE) {
@@ -513,7 +525,7 @@ public final class CoachActivity extends Activity {
         add(page, text(detail, 18, MUTED), 10);
         add(page, button("Back to coaching", true, this::home), 18);
         if (fromPhone) {
-            add(page, button("Score another Hum Electric backup", false, () -> pickDocument(PICK_PHONE_BACKUP)), 8);
+            add(page, button("Score another Hum Electric backup", false, this::choosePhoneBackup), 8);
         } else {
             add(page, button("Stored recordings", false, this::showSavedRecordings), 8);
         }
@@ -535,7 +547,7 @@ public final class CoachActivity extends Activity {
                     if (originals.isEmpty()) {
                         add(items, text("No original files saved yet.", 17, MUTED), 12);
                     } else {
-                        add(items, button("Export stored recordings backup", true, () -> prepareBackup(null)), 12);
+                        add(items, button("Export stored recordings backup", true, () -> prepareBackup(null, false)), 12);
                     }
                     DateFormat date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
                     for (StoredRecordingStore.Entry original : originals) {
@@ -549,7 +561,7 @@ public final class CoachActivity extends Activity {
         });
     }
 
-    private void prepareBackup(Uri phoneBackup) {
+    private void prepareBackup(Uri phoneBackup, boolean includeUnidentified) {
         stopDiscovery();
         clearRecording();
         boolean fromPhone = phoneBackup != null;
@@ -570,7 +582,8 @@ public final class CoachActivity extends Activity {
                 staged = File.createTempFile(BACKUP_FILE_PREFIX, ".json", getCacheDir());
                 String summary;
                 try (OutputStream stream = new FileOutputStream(staged)) {
-                    summary = fromPhone ? writeScoredPhoneBackup(phoneBackup, stream, stopped, update)
+                    summary = fromPhone
+                            ? writeScoredPhoneBackup(phoneBackup, stream, includeUnidentified, stopped, update)
                             : writeStoredLibraryBackup(stream, stopped, update);
                 }
                 File complete = staged;
@@ -625,7 +638,8 @@ public final class CoachActivity extends Activity {
         return summary;
     }
 
-    private String writeScoredPhoneBackup(Uri backup, OutputStream stream, AtomicBoolean stopped, Consumer<String> update)
+    private String writeScoredPhoneBackup(Uri backup, OutputStream stream, boolean includeUnidentified,
+                                          AtomicBoolean stopped, Consumer<String> update)
             throws IOException, JSONException, InterruptedException {
         if (!CoachArchive.isReady(this)) {
             throw new IOException("Choose the Colgate Connect archive to enable scoring first.");
@@ -635,7 +649,8 @@ public final class CoachActivity extends Activity {
             if (source == null) {
                 throw new IOException("Could not open the selected backup.");
             }
-            result = PortableBackupScorer.score(source, stream, this::calculateCheckup, stopped::get, processed -> {
+            result = PortableBackupScorer.score(source, stream, this::calculateCheckup, includeUnidentified,
+                    stopped::get, processed -> {
                 if (processed == 1 || processed % 25 == 0) {
                     update.accept("Checked " + processed + (processed == 1 ? " recording." : " recordings."));
                 }
@@ -643,6 +658,12 @@ public final class CoachActivity extends Activity {
         }
         String summary = "Originals · " + result.recordings + "\nNew check-ups · " + result.scoresAdded
                 + "\nExisting check-ups kept · " + result.scoresKept;
+        if (result.otherModel > 0) {
+            summary += "\nOther brush models kept · " + result.otherModel;
+        }
+        if (result.unidentified > 0) {
+            summary += "\nNo model saved · " + result.unidentified;
+        }
         if (result.unsupported > 0) {
             summary += "\nUnsupported recordings kept · " + result.unsupported;
         }

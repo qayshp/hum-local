@@ -126,6 +126,7 @@ class IPhoneCoachHistoryTests(unittest.TestCase):
         scored, unscored = read_history(backup).recordings
         self.assertEqual(scored.checkup, report)
         self.assertIsNone(unscored.checkup)
+        self.assertIsNone(scored.brush_model_code)
         export_record(backup, scored.receipt_id, self.output)
         self.assertEqual(self.output.read_bytes(), scored.frame)
 
@@ -143,6 +144,36 @@ class IPhoneCoachHistoryTests(unittest.TestCase):
                 self.assertEqual((row["archive_default_checkup_percent"], row["archive_model_duration_ms"]),
                                  ("8", "15500"))
                 self.assertTrue(all(rows[unscored.receipt_id][key] == "" for key in ARCHIVE_SCORE_FIELDS))
+
+    def test_brush_model_codes_round_trip_without_changing_receipt_identity(self):
+        document, report = scored_backup()
+        document["warnings"] = []
+        baseline = read_history(self.write(document))
+        document["recordings"][0]["brush_model_code"] = 6
+        for code in (None, 0, 7, 255):
+            with self.subTest(code=code):
+                document["recordings"][1]["brush_model_code"] = code
+                backup = self.write(document)
+                scored, original = read_history(backup).recordings
+                self.assertEqual((scored.brush_model_code, original.brush_model_code), (6, code))
+                self.assertEqual(scored.checkup, report)
+                self.assertIsNone(original.checkup)
+                self.assertEqual((original.receipt_id, original.frame, original.person_id),
+                                 (baseline.recordings[1].receipt_id, UNKNOWN, PERSON))
+                output = StringIO()
+                with redirect_stdout(output):
+                    main(["--iphone-coach", str(backup)])
+                rows = {row["coach_record_id"]: row for row in DictReader(StringIO(output.getvalue()))}
+                self.assertEqual(rows[scored.receipt_id]["coach_brush_model_code"], "6")
+                self.assertEqual(rows[original.receipt_id]["coach_brush_model_code"], "" if code is None else str(code))
+
+    def test_explicit_non_he1_model_rejects_he1_checkup(self):
+        document, _ = scored_backup()
+        for code in (0, 7, 255):
+            with self.subTest(code=code):
+                document["recordings"][0]["brush_model_code"] = code
+                with self.assertRaisesRegex(ValueError, r"recordings entry 1.brush_model_code.*HE1"):
+                    read_history(self.write(document))
 
     def test_rejects_unverifiable_score_envelopes(self):
         document, report = scored_backup()
@@ -173,6 +204,9 @@ class IPhoneCoachHistoryTests(unittest.TestCase):
             ("recordings", "saved_at_unix_s", False), ("recordings", "brush_name", None),
             ("recordings", "pending_count", 0), ("recordings", "pending_count", 32768),
             ("recordings", "pending_count", 1.0), ("recordings", "pending_count", True),
+            ("recordings", "brush_model_code", -1), ("recordings", "brush_model_code", 256),
+            ("recordings", "brush_model_code", 6.0), ("recordings", "brush_model_code", "6"),
+            ("recordings", "brush_model_code", True),
         ]:
             with self.subTest(table=table, key=key, value=value):
                 document = fixture()

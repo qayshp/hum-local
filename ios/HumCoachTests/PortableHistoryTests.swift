@@ -17,9 +17,9 @@ private enum PortableHistoryFixture {
     }
 
     static func recording(frame: Data = classic, hash: String = sha, count: Int = 1,
-                          savedAt: Double = 1_700_000_050.375) -> StoredBrushingReceipt {
+                          savedAt: Double = 1_700_000_050.375, model: UInt8? = nil) -> StoredBrushingReceipt {
         StoredBrushingReceipt(brushID: brush, brushName: "Test brush", savedAt: Date(timeIntervalSince1970: savedAt),
-                              pendingCount: count, sha256: hash, frame: frame)
+                              pendingCount: count, sha256: hash, frame: frame, brushModelCode: model)
     }
 
     static func export() throws -> Data {
@@ -142,6 +142,59 @@ final class PortableHistoryTests: XCTestCase {
         let collision = PortableHistorySnapshot(family: local.family, observations: [],
                                                recordings: [Fixture.recording(frame: bytes)], warnings: [])
         XCTAssertThrowsError(try PortableHistory.merge(collision, into: local))
+    }
+
+    func testPortableModelCodeRoundTripsAndRequiresAnIntegerByteWhenPresent() throws {
+        let known = Fixture.recording(model: 6)
+        let encoded = try PortableHistory.encode(people: [], brushAssignments: [:], observations: [],
+                                                 recordings: [known], storedAssignments: [:], warnings: [])
+        XCTAssertEqual(try PortableHistory.decode(encoded).recordings, [known])
+        let text = try XCTUnwrap(String(data: encoded, encoding: .utf8))
+        let model = "\"brush_model_code\":6"
+        XCTAssertTrue(text.contains(model))
+        for invalid in ["\"6\"", "6.0", "6e0", "-1", "256", "true"] {
+            let changed = text.replacingOccurrences(of: model, with: "\"brush_model_code\":\(invalid)")
+            XCTAssertThrowsError(try PortableHistory.decode(Data(changed.utf8)), invalid)
+        }
+        let modelCodes: [(String, UInt8?)] = [("null", nil), ("255", 255)]
+        for (value, modelCode) in modelCodes {
+            let changed = text.replacingOccurrences(of: model, with: "\"brush_model_code\":\(value)")
+            let restored = try XCTUnwrap(PortableHistory.decode(Data(changed.utf8)).recordings.first)
+            XCTAssertEqual(restored.brushModelCode, modelCode)
+            XCTAssertEqual(restored.id, known.id)
+        }
+    }
+
+    func testMergeKeepsLocalOwnershipWhenFillingModelAndRejectsConflictingScores() throws {
+        let localRecording = Fixture.recording(frame: ArchiveCheckupFixture.frame, hash: ArchiveCheckupFixture.sha,
+                                               count: 4, savedAt: 1_800_000_000)
+        var family = FamilyProfiles()
+        let person = try family.addPerson(named: "Local assignment")
+        try family.assignStored(localRecording.id, to: person.id)
+        let local = PortableHistorySnapshot(family: family, observations: [], recordings: [localRecording], warnings: [])
+        var incoming = Fixture.recording(frame: localRecording.frame, hash: localRecording.sha256, model: 6)
+        incoming.checkup = try ArchiveCheckupFixture.checkup()
+        func snapshot(_ receipt: StoredBrushingReceipt) -> PortableHistorySnapshot {
+            PortableHistorySnapshot(family: FamilyProfiles(), observations: [], recordings: [receipt], warnings: [])
+        }
+        let merged = try PortableHistory.merge(snapshot(incoming), into: local)
+        var expected = localRecording
+        expected.brushModelCode = 6
+        expected.checkup = incoming.checkup
+        XCTAssertEqual(merged.recordings, [expected])
+        XCTAssertEqual(merged.family.storedAssignments[localRecording.id], person.id)
+        XCTAssertEqual(try PortableHistory.merge(local, into: merged), merged)
+
+        var batteryModel = localRecording
+        batteryModel.brushModelCode = 7
+        XCTAssertThrowsError(try PortableHistory.merge(snapshot(batteryModel), into: merged))
+        let legacyReport = incoming.checkup
+        incoming.brushModelCode = nil
+        XCTAssertThrowsError(try PortableHistory.merge(snapshot(incoming), into: snapshot(batteryModel)))
+        XCTAssertThrowsError(try PortableHistory.merge(snapshot(batteryModel), into: snapshot(incoming)))
+        batteryModel.checkup = legacyReport
+        XCTAssertThrowsError(try PortableHistory.encode(people: [], brushAssignments: [:], observations: [],
+                                                        recordings: [batteryModel], storedAssignments: [:], warnings: []))
     }
 
     func testPortableCheckupFillsOnlyTheMatchingReceiptAndPreservesLocalAttribution() throws {

@@ -47,7 +47,7 @@ CHECKUP_FIELDS = ("checkup_row", "checkup_person", "checkup_recorded_at", "check
 COACH_OBSERVED = "iPhone coach observation"
 COACH_RECORDING = "iPhone coach recording"
 COACH_FIELDS = ("coach_record_id", "coach_person_id", "coach_brush_name", "coach_saved_at",
-                "coach_pending_count", "coach_frame_suffix")
+                "coach_pending_count", "coach_frame_suffix", "coach_brush_model_code")
 STORED_ACTIVITY_FIELDS = ("stored_span_seconds", "stored_inactive_seconds", "stored_internal_pause_count",
                           "stored_internal_pause_seconds", "stored_active_bout_count",
                           "stored_longest_active_bout_seconds")
@@ -439,7 +439,7 @@ def _coach_rows(path, snapshot, include_activity, include_surfaces, include_arch
     for record in snapshot.observations:
         start = (UNIX_EPOCH + timedelta(seconds=record.observed_start_unix_s)).isoformat()
         row = (record.brush_id, start, record.motor_seconds, COACH_OBSERVED, "ended", file,
-               people.get(record.person_id), record.id, record.person_id, record.brush_name, None, None, None)
+               people.get(record.person_id), record.id, record.person_id, record.brush_name, None, None, None, None)
         yield row, None, None, None
     for record in snapshot.recordings:
         try:
@@ -452,7 +452,7 @@ def _coach_rows(path, snapshot, include_activity, include_surfaces, include_arch
         saved = (UNIX_EPOCH + timedelta(seconds=record.saved_at_unix_s)).isoformat()
         row = (record.brush_id, start, active, COACH_RECORDING, status, file,
                people.get(record.person_id), record.receipt_id, record.person_id, record.brush_name,
-               saved, record.pending_count, suffix)
+               saved, record.pending_count, suffix, record.brush_model_code)
         score = record.checkup if include_surfaces or include_archive_scores else None
         times, score_values = _model_score_details(score, include_surfaces)
         yield row, times, activity, score_values

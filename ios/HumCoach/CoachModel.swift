@@ -400,7 +400,9 @@ final class CoachModel {
 
     func importStoredCheckup(_ url: URL, for receiptID: String) async throws -> StoredBrushingReceipt {
         guard canImportStoredCheckup, let files = historyFiles,
-              storedHistory.contains(where: { $0.id == receiptID && $0.timing?.motorSeconds != nil }) else {
+              storedHistory.contains(where: {
+                  $0.id == receiptID && $0.acceptsHE1Checkup && $0.timing?.motorSeconds != nil
+              }) else {
             throw HistoryFileIssue("Choose a saved Classic recording after any current history operation finishes.")
         }
         isImportingStoredCheckup = true

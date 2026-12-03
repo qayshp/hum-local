@@ -1,6 +1,8 @@
 import Foundation
 
 enum BrushAdvertisement {
+    static let he1ModelCode: UInt8 = 6
+
     static func modelCode(in manufacturerData: Data) -> UInt8? {
         let bytes = Array(manufacturerData.prefix(8))
         // Apple includes the little-endian company ID before the manufacturer's packet.
@@ -22,7 +24,7 @@ enum BrushAdvertisement {
     static func supportsCalibration(_ code: UInt8?) -> Bool { code == 6 || code == 7 }
 
     // The HE1 is the exact model confirmed on the nearby handles.
-    static func supportsClockSync(_ code: UInt8?) -> Bool { code == 6 }
+    static func supportsClockSync(_ code: UInt8?) -> Bool { code == he1ModelCode }
 }
 
 struct DeviceVersions: Equatable {

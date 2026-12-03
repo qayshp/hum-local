@@ -538,6 +538,11 @@ private struct HistorySheet: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            if let modelCode = receipt.brushModelCode {
+                Text(BrushAdvertisement.modelName(for: modelCode) ?? "Brush model code \(modelCode)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             PersonAssignmentPicker(family: model.family, selection: Binding(
                 get: { knownPerson(model.family.storedAssignments[receipt.id]) },
                 set: { model.assignStored(receipt.id, to: $0) }))
@@ -547,7 +552,7 @@ private struct HistorySheet: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("open-stored-checkup")
-            } else if timing?.motorSeconds != nil {
+            } else if receipt.acceptsHE1Checkup, timing?.motorSeconds != nil {
                 Button("Import check-up JSON", systemImage: "square.and.arrow.down") {
                     checkupError = nil
                     importTarget = .checkup(receipt.id)

@@ -19,6 +19,7 @@ FORMAT = "hum-local-iphone-history"
 MAX_EXPORT_BYTES = 128 * 1024**2
 MAX_FRAME_BYTES = 6 + 10240 + 4
 CHECKUP_ENGINE = "Colgate Connect Android 2.27.0 ARM64"
+HE1_MODEL_CODE = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +42,7 @@ class CoachRecording:
     frame: bytes
     person_id: str | None
     checkup: dict | None = None
+    brush_model_code: int | None = None
 
     @property
     def receipt_id(self) -> str:
@@ -157,10 +159,12 @@ def _original(row, where):
     return digest, frame
 
 
-def _checkup(row, where, frame, digest):
+def _checkup(row, where, frame, digest, brush_model_code):
     checkup = row.get("checkup")
     if checkup is None:
         return None
+    if brush_model_code is not None and brush_model_code != HE1_MODEL_CODE:
+        raise ValueError(f"{where}.brush_model_code does not match an HE1 check-up.")
     encoded = checkup.get("report") if isinstance(checkup, dict) else None
     if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_SCORE_REPORT_BYTES + 2) // 3):
         raise ValueError(f"{where}.checkup.report is missing or too large.")
@@ -214,12 +218,16 @@ def _snapshot(document, path):
         count = row.get("pending_count")
         if type(count) is not int or not 1 <= count <= 32767:
             raise ValueError(f"{where}.pending_count must be an integer from 1 to 32767.")
+        brush_model_code = row.get("brush_model_code")
+        if brush_model_code is not None and (type(brush_model_code) is not int or not 0 <= brush_model_code <= 255):
+            raise ValueError(f"{where}.brush_model_code must be an integer from 0 to 255.")
         digest, frame = _original(row, where)
         recording = CoachRecording(
             _uuid(row.get("brush_id"), f"{where}.brush_id"),
             _text(row.get("brush_name"), f"{where}.brush_name"),
             _unix_time(row.get("saved_at_unix_s"), f"{where}.saved_at_unix_s"),
-            count, digest, frame, _person_id(row, people, where), _checkup(row, where, frame, digest))
+            count, digest, frame, _person_id(row, people, where),
+            _checkup(row, where, frame, digest, brush_model_code), brush_model_code)
         if recording.receipt_id in recordings:
             raise ValueError(f"{where} duplicates a saved recording for this brush.")
         recordings[recording.receipt_id] = recording
