@@ -1,0 +1,16 @@
+__pycache__/
+.venv/
+*.egg-info/
+build/
+dist/
+private/
+captures/
+*.jsonl
+*.csv
+*.xml
+*.zip
+*.apk
+*.xapk
+*.ipa
+*.pcap*
+*.btsnoop

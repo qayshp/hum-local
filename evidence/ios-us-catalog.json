@@ -1,0 +1,132 @@
+{
+  "checked_utc": "2026-12-02T15:51:17-08:00",
+  "storefront": "US",
+  "lookup": "https://itunes.apple.com/lookup?id=1505852279,1541616251&country=us",
+  "adult_app_version_history_source": "https://apps.apple.com/us/app/colgate-connect/id1505852279",
+  "lookup_response_sha256": "e3a346a920b0f90cfbec253c23669007ad8329437bb2f7f22d03641e1cc68986",
+  "adult_store_page_sha256": "105d57521b5f51c18d5f394da5d87e23cffa0fdb30bfd98d52ab67a1cbdc13f8",
+  "catalog": [
+    {
+      "trackId": 1505852279,
+      "trackName": "Colgate Connect",
+      "bundleId": "com.colgate.hum",
+      "version": "2.20.0",
+      "currentVersionReleaseDate": "2026-11-30T13:03:01Z",
+      "minimumOsVersion": "15.0",
+      "fileSizeBytes": "282185728",
+      "artistName": "Colgate-Palmolive Company",
+      "trackViewUrl": "https://apps.apple.com/us/app/colgate-connect/id1505852279?uo=4"
+    },
+    {
+      "trackId": 1541616251,
+      "trackName": "hum kids by Colgate",
+      "bundleId": "com.colgate.humkids",
+      "version": "3.1.14",
+      "currentVersionReleaseDate": "2026-06-03T12:19:15Z",
+      "minimumOsVersion": "15.0",
+      "fileSizeBytes": "203800576",
+      "artistName": "Colgate-Palmolive Company",
+      "trackViewUrl": "https://apps.apple.com/us/app/hum-kids-by-colgate/id1541616251?uo=4"
+    }
+  ],
+  "adult_app_version_history": [
+    {
+      "version": "2.20.0",
+      "date": "2026-11-30"
+    },
+    {
+      "version": "2.19.0",
+      "date": "2026-04-28"
+    },
+    {
+      "version": "2.18.2",
+      "date": "2025-09-08"
+    },
+    {
+      "version": "2.18.0",
+      "date": "2025-08-05"
+    },
+    {
+      "version": "2.17.1",
+      "date": "2025-05-29"
+    },
+    {
+      "version": "2.17.0",
+      "date": "2025-05-21"
+    },
+    {
+      "version": "2.16.1",
+      "date": "2025-03-13"
+    },
+    {
+      "version": "2.15.0",
+      "date": "2024-12-20"
+    },
+    {
+      "version": "2.14.3",
+      "date": "2024-10-16"
+    },
+    {
+      "version": "2.13.2",
+      "date": "2024-08-06"
+    },
+    {
+      "version": "2.12.2",
+      "date": "2024-05-16"
+    },
+    {
+      "version": "2.12.0",
+      "date": "2024-05-13"
+    },
+    {
+      "version": "2.11.1",
+      "date": "2024-04-16"
+    },
+    {
+      "version": "2.10.3",
+      "date": "2023-12-04"
+    },
+    {
+      "version": "2.9.1",
+      "date": "2023-10-20"
+    },
+    {
+      "version": "2.8.1",
+      "date": "2023-09-26"
+    },
+    {
+      "version": "2.8.0",
+      "date": "2023-08-29"
+    },
+    {
+      "version": "2.7.2",
+      "date": "2023-07-10"
+    },
+    {
+      "version": "2.6.1",
+      "date": "2023-05-23"
+    },
+    {
+      "version": "2.5.0",
+      "date": "2023-04-17"
+    },
+    {
+      "version": "2.4.2",
+      "date": "2023-03-21"
+    },
+    {
+      "version": "2.3.2",
+      "date": "2023-02-06"
+    },
+    {
+      "version": "2.2.0",
+      "date": "2022-12-19"
+    },
+    {
+      "version": "2.1.0",
+      "date": "2022-11-17"
+    }
+  ],
+  "scope": "Public Apple catalog observations. The byte counts describe Apple's listings and do not identify downloaded packages.",
+  "adult_current_external_version_identifier": 895532701
+}

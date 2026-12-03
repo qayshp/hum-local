@@ -1,0 +1,111 @@
+"""Inspect pending brushings through the legacy status or file service."""
+
+import asyncio
+from contextlib import asynccontextmanager
+import zlib
+
+from .protocol import characteristic
+
+
+def decode_records_count(data: bytes) -> int:
+    if len(data) < 2:
+        raise ValueError("Truncated record count (need two bytes).")
+    return int.from_bytes(data[:2], "little")
+
+
+async def records_count(client) -> int:
+    if client.services.get_characteristic(characteristic(6, 1)) is not None:
+        async with file_session(client) as command:
+            return await file_count(command)
+    status = client.services.get_characteristic(characteristic(5, 1))
+    if status is None or "read" not in status.properties:
+        raise ValueError("This handle does not expose a readable records-status characteristic.")
+    return decode_records_count(await client.read_gatt_char(status, use_cached=False))
+
+
+async def file_count(command) -> int:
+    reply = await command(b"\x01\x01")
+    if len(reply) < 4:
+        raise ValueError("File count reply was truncated.")
+    count = int.from_bytes(reply[2:4], "little", signed=True)
+    if count < 0:
+        raise ValueError("Invalid negative file count.")
+    return count
+
+
+@asynccontextmanager
+async def file_session(client):
+    channel = client.services.get_characteristic(characteristic(6, 1))
+    if channel is None or not {"notify", "indicate"}.intersection(channel.properties):
+        raise ValueError("File-command notifications are unavailable on this handle.")
+    if not {"write", "write-without-response"}.intersection(channel.properties):
+        raise ValueError("The file command characteristic is not writable.")
+    pending = None
+    lock = asyncio.Lock()
+
+    def receive(_, data):
+        if pending is not None and not pending.done():
+            pending.set_result(bytes(data))
+
+    async def command(value, *, check_status=True):
+        nonlocal pending
+        async with lock:
+            pending = asyncio.get_running_loop().create_future()
+            try:
+                async with asyncio.timeout(5):
+                    await client.write_gatt_char(channel, value, response="write" in channel.properties)
+                    reply = await pending
+            finally:
+                pending = None
+            if check_status and (len(reply) < 2 or reply[1] != 0):
+                raise ValueError(f"File command {value.hex()} failed with reply {reply.hex()}.")
+            return reply
+
+    await client.start_notify(channel, receive)
+    try:
+        await command(b"\x00\x00")
+        try:
+            yield command
+        finally:
+            if client.is_connected:
+                await command(b"\x00\x01", check_status=False)
+    finally:
+        if client.is_connected:
+            await client.stop_notify(channel)
+
+
+async def first_file(client) -> bytes:
+    """Read one classic brushing file, omitting the application's advance command."""
+    data_channel = client.services.get_characteristic(characteristic(6, 2))
+    if data_channel is None or not {"notify", "indicate"}.intersection(data_channel.properties):
+        raise ValueError("No file-data notification channel on the selected brush.")
+    frame = bytearray()
+    result = asyncio.get_running_loop().create_future()
+
+    def receive(_, chunk):
+        if result.done():
+            return
+        frame.extend(chunk)
+        if len(frame) < 6:
+            return
+        size = int.from_bytes(frame[2:6], "little")
+        if size > 10240 or len(frame) > size + 10:
+            result.set_result("File exceeds its declared or maximum length.")
+        elif len(frame) == size + 10:
+            crc = int.from_bytes(frame[-4:], "little")
+            result.set_result("" if zlib.crc32(frame[:-4]) == crc else "File CRC mismatch.")
+
+    async with file_session(client) as command:
+        if await file_count(command) == 0:
+            raise ValueError("No classic brushing files are pending.")
+        await command(b"\x02\x01")
+        await client.start_notify(data_channel, receive)
+        try:
+            await command(b"\x03")
+            error = await asyncio.wait_for(result, timeout=30)
+            if error:
+                raise ValueError(error)
+            return bytes(frame)
+        finally:
+            if client.is_connected:
+                await client.stop_notify(data_channel)
