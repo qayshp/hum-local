@@ -2,22 +2,24 @@
 
 Continue the iOS side of hum-local from the [GitHub repository](https://github.com/qayshp/hum-local). The goal is to acquire available iPhone releases of **Colgate Connect** through an Apple Account that already acquired the app, inventory the actual packages, and establish which iOS Bluetooth and offline brushing behaviors can be verified. The Windows project already communicates with hum electric handles over Bluetooth and has an Android protocol reference for comparison. [Release evidence](ios.md) · [Android GATT reference](android-ble.md) · [Live zone scoring](live-zones.md)
 
-## Starting point
+## Acquisition outcome
 
-The iPhone bundle is `com.colgate.hum`, App Store ID `1505852279`. Start with 2.20.0 while the listing and downloads are accessible. Colgate's US retirement notice sets December 11, 2026 as the end of account access. Apple controls build download availability separately. [App Store listing](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+The iPhone bundle is `com.colgate.hum`, App Store ID `1505852279`. The US App Store served all three requested iPhone archives on December 2, 2026. The [release inventory](ios.md) gives package fingerprints, native framework observations and remaining device experiments. Colgate's US retirement notice sets December 11, 2026 as the end of account access. Apple controls build download availability separately. [App Store listing](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
 
-| iOS release | External version ID | Current evidence |
+| iOS release | Verified external version ID | Inspected build |
 | --- | --- | --- |
-| 2.20.0 | `895532701` | US storefront metadata. Download and inspection pending. |
-| 2.19.0 | Resolve via authenticated version metadata | Public release notes. Download and inspection pending. |
-| 2.18.2 | Resolve via authenticated version metadata | Public release notes. Download and inspection pending. |
+| 2.20.0 | `895532701` | `69065` |
+| 2.19.0 | `885036863` | `68434` |
+| 2.18.2 | `877873787` | `67659` |
 
-On December 2, 2026 the Mac's ARM64 terminal was reachable over key-authenticated SSH. Git, Python 3.9.6, and Xcode's `otool` and `lipo` were available. The repository's inspector passed a synthetic IPA test over SSH. The staged ARM64 build of `ipatool` 2.8.1 ran, but its noninteractive account check failed to read a usable account from the keyring. Apple Configurator saw zero attached devices. No Colgate Connect IPA has been acquired. The graphical Mac session is the best place for the owner to complete any Apple Account, two-factor or Keychain prompts. Authorized command-line acquisition and analysis can also run over SSH when the account session is accessible there.
+The initial SSH check found no usable ipatool account and no connected Configurator device. After interactive sign-in on the Mac, authenticated lookups and downloads succeeded with the existing App Store license. All three archives are held locally. Start with the existing files for further inspection.
 
-## Acquire the available releases
+## Reproduce the acquisition
 
 1. Clone or update this repository on the Mac. Create a separate local directory for IPAs and tool output. Prefer the already staged `ipatool` executable if available. It may be outside `PATH` under the Mac user's temporary directory. If it needs restaging, use the matching upstream release and verify the archive against the publisher's SHA-256 checksum. [ipatool 2.8.1 downloads](https://github.com/majd/ipatool/releases/tag/v2.8.1)
-2. Check `ipatool auth info` privately as the logged-in Mac user. If a usable account is absent, pause at `ipatool auth login` and have the owner enter credentials and the verification code in the Mac terminal. Have the owner confirm when the command has finished. Capture only the resulting session status in the work notes. [ipatool sign-in implementation](https://github.com/majd/ipatool/blob/v2.8.1/cmd/auth.go)
+2. ipatool is a third-party client. In 2.8.1 its sign-in code stores the submitted password and Apple’s token in the local account keychain item. [Credential handling](https://github.com/majd/ipatool/blob/v2.8.1/pkg/appstore/appstore_login.go) · [Local credential removal](https://github.com/majd/ipatool/blob/v2.8.1/pkg/appstore/appstore_revoke.go)
+
+   Check `ipatool auth info` privately as the logged-in Mac user. If a usable account is absent, pause at `ipatool auth login` and have the owner enter credentials and the verification code in the Mac terminal. Have the owner confirm when the command has finished. Capture only the resulting session status in the work notes. [ipatool sign-in implementation](https://github.com/majd/ipatool/blob/v2.8.1/cmd/auth.go)
 3. Verify the 2.20.0 candidate using version metadata, then download it to the local archive directory. List the available builds and resolve the earlier targets by their marketing versions before downloading. Use the iPhone platform and the account's existing license throughout. Keep raw App Store responses in the local work directory. [Apple's prior-version availability controls](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/make-a-version-unavailable-for-download/)
 
 ```sh
@@ -25,7 +27,13 @@ On December 2, 2026 the Mac's ARM64 terminal was reachable over key-authenticate
 : "${IPA_DIR:?Set IPA_DIR to your local archive directory}"
 ipatool get-version-metadata -b com.colgate.hum --platform iphone --external-version-id 895532701
 ipatool download -b com.colgate.hum --platform iphone --external-version-id 895532701 -o "$IPA_DIR/ColgateConnect-2.20.0.ipa"
-ipatool list-versions -b com.colgate.hum
+ipatool list-versions -b com.colgate.hum --platform iphone
+
+# In this run, these two entries from that list matched the requested versions.
+ipatool get-version-metadata -b com.colgate.hum --platform iphone --external-version-id 885036863
+ipatool download -b com.colgate.hum --platform iphone --external-version-id 885036863 -o "$IPA_DIR/ColgateConnect-2.19.0.ipa"
+ipatool get-version-metadata -b com.colgate.hum --platform iphone --external-version-id 877873787
+ipatool download -b com.colgate.hum --platform iphone --external-version-id 877873787 -o "$IPA_DIR/ColgateConnect-2.18.2.ipa"
 ```
 
 Set `IPA_DIR` to the separate, existing local archive directory before running the download. Confirm the marketing version inside each resulting file. If a target version is unavailable to this account, record which lookup or download established that and continue with the accessible versions. The owner can also provide any existing authorized iPhone IPA for the same inventory workflow. Apple Configurator's documented personal-account flow adds an app to an attached device. The preferred workflow here is archive-only and leaves the installed iPhone app in place. [Apple Configurator workflow](https://support.apple.com/en-by/guide/apple-configurator-mac/cad4cd08c03/2.21/mac/15.7)
