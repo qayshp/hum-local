@@ -65,7 +65,7 @@ def inspect_backup(backup: Path):
         connection.execute("PRAGMA trusted_schema = OFF")
         for domain, file_id, relative_path in connection.execute(
             "SELECT domain, fileID, relativePath FROM Files "
-            "WHERE domain IN (?, ?) AND flags = 1 ORDER BY domain, relativePath",
+            "WHERE domain COLLATE BINARY IN (?, ?) AND flags = 1 ORDER BY domain, relativePath",
             (DOMAIN, GROUP_DOMAIN),
         ):
             file_counts[domain] += 1
@@ -101,7 +101,10 @@ def copy_realm(backup: Path, domain: str, app_path: str, destination: Path):
                if (candidate["domain"], candidate["app_path"]) == (domain, app_path)]
     if len(matches) != 1:
         raise ValueError("The specified domain and app path must match exactly one database candidate.")
-    candidate = matches[0]
+    return _copy_realm_candidate(backup, matches[0], destination)
+
+
+def _copy_realm_candidate(backup: Path, candidate: dict, destination: Path):
     if candidate["header_signature"] != "Realm":
         raise ValueError("The selected database has no readable Realm header.")
 
@@ -126,7 +129,8 @@ def copy_realm(backup: Path, domain: str, app_path: str, destination: Path):
             publish_realm(temporary, destination)
         finally:
             temporary.unlink(missing_ok=True)
-    return {"domain": domain, "app_path": app_path, "output": str(destination), "bytes": size}
+    return {"domain": candidate["domain"], "app_path": candidate["app_path"],
+            "output": str(destination), "bytes": size}
 
 
 def main(argv=None):

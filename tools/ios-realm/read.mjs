@@ -18,9 +18,10 @@ const FIELDS = [
   "checkupAverage",
 ];
 
-const USAGE = `Usage: node read.mjs COPY.realm [--out NEW.jsonl | --profile-report NEW.json] [--row N] [--upgrade-copy]
+const USAGE = `Usage: node read.mjs COPY.realm [--probe | --out NEW.jsonl | --profile-report NEW.json] [--row N] [--upgrade-copy]
 
 With no output argument, list KLBrushing fields and count without reading row values.
+With --probe, report whether the opened file has a KLBrushing table with known fields.
 With --out, save only the known brushing fields to a new local file.
 With --profile-report, save private profile fields and observed link evidence to a new local file.
 Use --row with --out for one 1-based export row. It is not a persistent ID.
@@ -223,6 +224,7 @@ function fileFormat(path) {
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     help: { type: "boolean", short: "h" }, out: { type: "string" }, row: { type: "string" },
+    probe: { type: "boolean" },
     "upgrade-copy": { type: "boolean" },
     "profile-report": { type: "string" },
   } });
@@ -233,6 +235,9 @@ async function main() {
   if (positionals.length !== 1) throw new Error(USAGE);
   const path = resolve(positionals[0]);
   if (!statSync(path).isFile()) throw new Error("Supply one saved Realm file.");
+  if (values.probe && [values.out, values["profile-report"], values.row].some((value) => value !== undefined)) {
+    throw new Error("--probe cannot be combined with --out, --profile-report or --row.");
+  }
   if (values.out !== undefined && values["profile-report"] !== undefined) {
     throw new Error("Use either --out or --profile-report in one invocation.");
   }
@@ -256,15 +261,19 @@ async function main() {
     }
     realm = new Realm({ path: input, readOnly: true, disableFormatUpgrade: true });
     const schema = realm.schema.find((object) => object.name === TABLE);
-    if (!schema) throw new Error(`The Realm has no ${TABLE} table.`);
-    const typeInfo = Object.fromEntries(Object.entries(schema.properties)
+    if (!schema && !values.probe) throw new Error(`The Realm has no ${TABLE} table.`);
+    const typeInfo = Object.fromEntries(Object.entries(schema?.properties ?? {})
       .map(([name, property]) => [name, property.type + (property.optional ? "?" : "")]));
     const fields = FIELDS.filter((name) => Object.hasOwn(typeInfo, name));
-    const records = realm.objects(TABLE);
-    const summary = { table: TABLE, schema_version: realm.schemaVersion, count: records.length,
+    const records = schema ? realm.objects(TABLE) : null;
+    const summary = { table: TABLE, schema_version: realm.schemaVersion, count: records?.length ?? 0,
                       fields: typeInfo, exported_fields: fields, source_file_format: sourceFormat,
                       opened_file_format: directory ? fileFormat(input) : sourceFormat,
                       source_sha256: sourceHash };
+    if (values.probe) {
+      if (!schema) summary.probe_status = "no_brushing_table";
+      else summary.probe_status = fields.length ? "brushing" : "no_brushing_fields";
+    }
     if (values.out) {
       if (!fields.length) throw new Error(`No recognized brushing fields in ${TABLE}.`);
       Object.assign(summary, exportRows(resolve(values.out), records, fields, row, Realm, schema));

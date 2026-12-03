@@ -10,9 +10,32 @@ The embedded code-signature entitlements of all 71 authorized iPhone archives we
 
 The survey read the XML entitlement slot from `LC_CODE_SIGNATURE` in each executable's Mach-O slices. All slices of each executable agreed. In the table, `-` means the entitlement has no app-group entry and `absent` means the archive has no Watch extension. The group entry in 2.18.2 (67659), 2.19.0 (68434), and 2.20.0 (69065) also appeared when read with macOS `codesign -d --entitlements - --xml` on the archived `Payload/Colgate.app/Colgate` executable. [Build fingerprints](ios.md#release-inventory)
 
-## Find and copy one database candidate
+## Recover brushing history from one backup
 
 Use the specific folder of a completed computer backup of your iPhone. On a Mac, select your iPhone in Finder and open **General → Manage Backups**. Right-click the completed backup and choose **Archive** to keep later backups from replacing it. Use **Show in Finder** to locate its folder. You can also browse `~/Library/Application Support/MobileSync/Backup/`. On Windows, Apple Devices offers **Manage Backups** and **Show in Explorer**. Use the backup with its existing encryption setting. [Apple's backup locations and archive instructions](https://support.apple.com/en-us/108809)
+
+On an Apple Silicon Mac with Node.js installed, prepare the pinned Realm JS 20.2.0 dependency from the repository checkout. The recovery command can then run offline. [Realm JS release and supported platforms](https://github.com/realm/realm-js/releases/tag/v20.2.0) · [Realm JS read-only configuration](https://github.com/realm/realm-js/blob/v20.2.0/packages/realm/src/Realm.ts#L389-L443)
+
+```sh
+npm --prefix tools/ios-realm ci --ignore-scripts
+(cd tools/ios-realm/node_modules/realm && ../.bin/prebuild-install --runtime napi)
+```
+
+For an encrypted backup, also install the Python extra with `python -m pip install '.[ios-backup]'`. Run the recovery in a local terminal. It checks the backup's encryption setting and prompts once for the existing password using hidden input.
+
+```sh
+python -m hum_local.ios_recover '/path/to/completed iPhone backup' private/iphone-history
+```
+
+Use a new output folder outside the backup and create its parent first. The command looks in the two verified Colgate domains and opens disposable copies of Realm candidates to check for `KLBrushing`. It reports the original candidate paths, whether they could be read, and the number of brushings where available. Profile-only databases and empty brushing tables are skipped. Byte-identical copies count once. If exactly one distinct readable database contains brushings, the new folder receives `iphone-brushings.jsonl` and `iphone-profile-evidence.json`. Review the candidate statuses for unavailable or unreadable files, then check profile evidence before assigning sessions to people.
+
+If several different databases contain brushing rows, the command reports the ambiguity and keeps the output path free for a new run. Review the reported domain and app path, then pass them with `--realm DOMAIN APP_PATH`. Recover distinct databases into separate folders to preserve their provenance. Use `--upgrade-copy` when an older Realm format requires an upgrade on a disposable copy. [Review profile links](#review-profile-links-before-assigning-history)
+
+Open `iphone-brushings.jsonl` in **History.cmd → Open phone history → iPhone Realm export**, or include it in the [family timeline](#combine-iphone-rows-with-local-brush-history). Both recovery files can contain family information. Keep them in a private folder.
+
+On the MacBook, the command recovered both files from unencrypted and encrypted synthetic backups containing native Realm databases. The encrypted run used one hidden password prompt. A synthetic version-23 Realm opened with `--upgrade-copy`. Distinct populated databases triggered an ambiguity report, and an explicit selection exported the chosen database. Every input file and directory entry matched the originals after recovery.
+
+## Find and copy one database candidate manually
 
 ### Unencrypted backup
 
@@ -53,11 +76,9 @@ The copy command decrypts only the selected payload into private staging and che
 
 ## Inspect or export brushing rows
 
-On an Apple Silicon Mac with Node.js installed, load the pinned Realm JS 20.2.0 dependency and fetch its official prebuilt module. Run the commands from the repository root. After installing that dependency, the reader works offline. [Realm JS release and supported platforms](https://github.com/realm/realm-js/releases/tag/v20.2.0) · [Realm JS read-only configuration](https://github.com/realm/realm-js/blob/v20.2.0/packages/realm/src/Realm.ts#L389-L443)
+To inspect a Realm copy directly, use the pinned dependency setup in [Recover brushing history from one backup](#recover-brushing-history-from-one-backup) and run this command from the repository root.
 
 ```sh
-npm --prefix tools/ios-realm ci --ignore-scripts
-(cd tools/ios-realm/node_modules/realm && ../.bin/prebuild-install --runtime napi)
 node tools/ios-realm/read.mjs private/colgate.realm
 ```
 
@@ -71,7 +92,7 @@ python -m hum_local.surfaces private/iphone-session-1.jsonl
 
 The export contains one JSON line per brushing with the present, supported accessor fields. Dates retain their original field names. An `assignedDate` that points to `KLAssignableDate` becomes a calendar date such as `2026-12-03`, with no time or zone. The export preserves both `duration` and `durationMs` if the database has them, and leaves the units of `duration` open. Binary data is represented as base64. Unhandled field types appear as field names in the `unsupported_fields` summary. Row numbers identify positions within this export. The data may include profile and brush identifiers and should stay in a private directory. The link between `profileObjectId` and the IDs in the emailed PDF is unverified, so the reader leaves the original ID fields as stored.
 
-The surface reader recognizes a complete, version-1, 16-zone payload in `kmlJson` or `jsonData`. Its optional `--checkup` calculation applies the verified Android default formula. The actual iPhone scoring and whether any recovered row contains this payload are still unverified. [Native score and time units](native-coverage.md)
+The surface reader preserves explicit measurements from a supported version-1 `kmlJson` or `jsonData` payload, including when some surfaces are missing. Its optional `--checkup` calculation requires all 16 zones and applies the verified Android default formula. The actual iPhone scoring and whether a family session contains this payload are still unverified. [Native score and time units](native-coverage.md)
 
 Backup inspection and copy passed tests on Windows and the MacBook using synthetic encrypted and unencrypted inputs. A separate MacBook check entered a synthetic password at the hidden prompt, preserved every source backup file byte-for-byte, and exported a brushing row from the recovered Realm. The Realm reader also passed checks against synthetic format-24 and format-23 databases, including the disposable upgrade for format 23. macOS denied SSH access to the standard backup folder, so recovery from a real iPhone backup remains unverified. The emailed PDF preserves profile details, and Apple Health may preserve intervals already shared by the iPhone app. [Account export](export-fields.md#what-the-emailed-request-returned) · [Apple Health export](apple-health.md)
 

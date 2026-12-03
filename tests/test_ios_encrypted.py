@@ -1,6 +1,7 @@
-from contextlib import closing
+from contextlib import closing, redirect_stderr, redirect_stdout
 from hashlib import pbkdf2_hmac, sha1, sha256
 import json
+from io import StringIO
 from pathlib import Path
 import plistlib
 import sqlite3
@@ -18,7 +19,7 @@ except ImportError as exc:
     raise SkipTest("Optional encrypted iPhone backup dependency is unavailable") from exc
 
 from hum_local.ios_backup import DOMAIN, GROUP_DOMAIN
-from hum_local.ios_encrypted import copy_encrypted_realm, inspect_encrypted
+from hum_local.ios_encrypted import copy_encrypted_realm, inspect_encrypted, stage_encrypted_candidates
 
 
 TEST_PASSWORD = "synthetic-finder-fixture"
@@ -216,4 +217,102 @@ class EncryptedBackupTests(TestCase):
         self.assertEqual(self.destination.read_bytes(), b"preexisting output")
         with self.assertRaises(ValueError):
             copy_encrypted_realm(self.backup, GROUP_DOMAIN, APP_PATH, self.backup / "new.realm", TEST_PASSWORD)
+        self.assertEqual(self.backup_files(), self.originals)
+
+    def test_one_unlock_stages_only_matched_realm_headers(self):
+        from iphone_backup_decrypt.utils import BackupKeyBag
+        from hum_local import ios_encrypted
+        directory = self.root / "staging"
+        directory.mkdir()
+        original_file = directory / "existing.realm"
+        original_file.write_bytes(b"unchanged")
+        out, err = StringIO(), StringIO()
+        with (patch.object(ios_encrypted, "_open_backup", wraps=ios_encrypted._open_backup) as opens,
+              patch.object(BackupKeyBag, "unlock_with_passphrase", autospec=True,
+                           side_effect=BackupKeyBag.unlock_with_passphrase) as unlocks,
+              redirect_stdout(out), redirect_stderr(err)):
+            results = stage_encrypted_candidates(self.backup, TEST_PASSWORD, directory)
+        self.assertEqual((opens.call_count, unlocks.call_count), (1, 1))
+        self.assertEqual(out.getvalue() + err.getvalue(), "")
+        keyed = {(r["domain"], r["app_path"]): r for r in results}
+        self.assertEqual(set(keyed), {(DOMAIN, APP_PATH), (GROUP_DOMAIN, APP_PATH), (GROUP_DOMAIN, WRONG_HEADER_PATH)})
+        for domain, expected in [(DOMAIN, self.app_realm), (GROUP_DOMAIN, self.group_realm)]:
+            row = keyed[domain, APP_PATH]
+            self.assertEqual((row["status"], row["path"].parent), ("staged", directory))
+            self.assertEqual(row["path"].read_bytes(), expected)
+        self.assertEqual(keyed[GROUP_DOMAIN, WRONG_HEADER_PATH],
+                         {"domain": GROUP_DOMAIN, "app_path": WRONG_HEADER_PATH, "status": "not_realm"})
+        self.assertEqual(set(directory.iterdir()), {original_file, keyed[DOMAIN, APP_PATH]["path"],
+                                                     keyed[GROUP_DOMAIN, APP_PATH]["path"]})
+        self.assertEqual(original_file.read_bytes(), b"unchanged")
+        self.assertEqual(self.backup_files(), self.originals)
+
+    def test_stages_neither_missing_nor_damaged_files_and_continues(self):
+        backup = self.root / "Partial"
+        files = [(DOMAIN, "Documents/a.realm", self.app_realm, 1),
+                 (DOMAIN, "Documents/b.realm", self.group_realm, 4),
+                 (DOMAIN, "Documents/c.realm", self.group_realm, 4)]
+        make_backup(backup, files)
+        for _, app_path, _, _ in files[:2]:
+            file_id = sha1(f"{DOMAIN}-{app_path}".encode()).hexdigest()
+            path = backup / file_id[:2] / file_id
+            if app_path == files[0][1]:
+                path.unlink()
+            else:
+                path.write_bytes(path.read_bytes()[:-1])
+        directory = self.root / "staging"
+        directory.mkdir()
+        results = stage_encrypted_candidates(backup, TEST_PASSWORD, directory)
+        self.assertEqual([r["status"] for r in results], ["missing_payload", "unreadable", "staged"])
+        self.assertTrue(all("path" not in row for row in results[:2]))
+        self.assertEqual(list(directory.iterdir()), [results[2]["path"]])
+        self.assertEqual(results[2]["path"].read_bytes(), self.group_realm)
+        selected, = stage_encrypted_candidates(backup, TEST_PASSWORD, directory, (DOMAIN, files[0][1]))
+        self.assertEqual(selected["status"], "missing_payload")
+
+    def test_selection_is_exact_and_domain_collision_never_decrypts(self):
+        backup = self.root / "Mixed"
+        make_backup(backup, [(DOMAIN, APP_PATH, self.app_realm, 1),
+                             (DOMAIN.lower(), APP_PATH, realm_bytes(b"unapproved"), 4),
+                             (GROUP_DOMAIN, APP_PATH, self.group_realm, 4)])
+        directory = self.root / "staging"
+        directory.mkdir()
+        with patch.object(EncryptedBackup, "extract_file", autospec=True,
+                          side_effect=EncryptedBackup.extract_file) as extracts:
+            for selection in ((DOMAIN, APP_PATH), (DOMAIN.lower(), APP_PATH), (GROUP_DOMAIN, APP_PATH.lower()),
+                              (GROUP_DOMAIN, APP_PATH + ".lock"), (DECOY_DOMAIN, APP_PATH)):
+                with self.subTest(selection=selection), self.assertRaises(ValueError):
+                    stage_encrypted_candidates(backup, TEST_PASSWORD, directory, selection)
+            extracts.assert_not_called()
+            self.assertEqual(list(directory.iterdir()), [])
+            results = stage_encrypted_candidates(backup, TEST_PASSWORD, directory)
+            self.assertEqual([r["status"] for r in results], ["unreadable", "staged"])
+            extracts.assert_called_once()
+            self.assertEqual(extracts.call_args.kwargs["domain_like"], GROUP_DOMAIN)
+            selected, = stage_encrypted_candidates(backup, TEST_PASSWORD, directory, (GROUP_DOMAIN, APP_PATH))
+            self.assertEqual(selected["path"].read_bytes(), self.group_realm)
+        self.assertNotEqual(selected["path"], results[1]["path"])
+
+    def test_fatal_error_discards_only_files_from_this_call(self):
+        directory = self.root / "staging"
+        directory.mkdir()
+        existing = directory / "existing.realm"
+        existing.write_bytes(b"preserve")
+        with self.assertRaises(ValueError):
+            stage_encrypted_candidates(self.backup, "wrong-password", directory)
+        with self.assertRaises(ValueError):
+            stage_encrypted_candidates(self.backup, TEST_PASSWORD, self.backup)
+        extract = EncryptedBackup.extract_file
+
+        def fail_second(backend, **kwargs):
+            if kwargs["domain_like"] == GROUP_DOMAIN:
+                Path(kwargs["output_filename"]).write_bytes(b"partial output")
+                raise OSError("simulated staging storage failure")
+            return extract(backend, **kwargs)
+
+        with patch.object(EncryptedBackup, "extract_file", autospec=True, side_effect=fail_second):
+            with self.assertRaisesRegex(OSError, "storage failure"):
+                stage_encrypted_candidates(self.backup, TEST_PASSWORD, directory)
+        self.assertEqual(list(directory.iterdir()), [existing])
+        self.assertEqual(existing.read_bytes(), b"preserve")
         self.assertEqual(self.backup_files(), self.originals)
