@@ -60,6 +60,8 @@ For a repeatability trial, use a handle with exactly one disposable test brushin
 
 To check both live timing and the stored file from the same new brushing, run `python -m hum_local.hardware_trial BRUSH_ID --out-dir private/spare-trial` on an initially empty spare handle. Start the brush only after the ready message. [One-brushing hardware check](docs/hardware-trial.md)
 
+The follow-up `history_probe --check-next` compares two select-and-read operations in a single open session across fresh connections. It uses exactly two disposable records to check whether the handle can expose more than one record without erasing either. [Two-record trial](docs/android-ble.md#checking-whether-selection-can-reach-a-second-record)
+
 Use `python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3` to keep a durable archive of captured files. It saves the selected recording before closing the file transfer and keeps a receipt per read. `inspect` can list the receipts or export the original files for the decoder. [Archive usage and disposable erase trial](docs/android-ble.md#keep-a-durable-archive)
 
 If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. All three tested hum electric handles exposed the Classic file service on 06.

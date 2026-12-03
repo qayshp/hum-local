@@ -58,6 +58,28 @@ The first connection checks for exactly one pending file and saves the selected 
 
 A `repeatable` report means the count was one at all three checkpoints, and both saved files had matching SHA-256 digests. This validates the combined read, close and reconnect sequence for the tested record and firmware. It gives no evidence about the effect of `04` or whether the firmware can expose the next queued record. The three-connection probe passed with a simulated GATT peripheral. A December 2, 2026 count on the spare HE1 (firmware 2.0.18) returned zero on Windows. The disposable brushing trial is pending.
 
+### Checking whether selection can reach a second record
+
+The `classes3.dex` in each of seven signed Android versions contains six direct calls to its Classic file-command writer. Those calls open and close the session, count by file type, select by type, stream, and erase. The SDK calls the two-byte selector `selectNextFile` in 1.16.x, 2.17.0 and 2.18.0. The 2.17.0, 2.18.0 and 2.27.0 selection replies contribute only byte 1 as status. The app passes no cursor or file identifier to the next call. The 2.27.0 loop at `yt0.t.t` (`0x479d44`) selects and then uses the get-and-erase path at `yt0.t.m` (`0x479bf8`). This traces the app workflow. Firmware behavior when the client selects twice without erasure remains open.
+
+| Release | File-command writer | Two-byte selection encoder (`classes3.dex` code-item offset) |
+| --- | --- | --- |
+| 1.16.0 | `zd0.x.z0` | `be0.v0.b` (`0x18128c`) |
+| 1.16.1 | `zd0.x.z0` | `be0.v0.b` (`0x1813f4`) |
+| 2.11.0 | `xk0.x.z0` | `zk0.v0.d` (`0x492d9c`) |
+| 2.13.0 | `hl0.x.z0` | `jl0.v0.d` (`0x3413a4`) |
+| 2.17.0 | `sl0.x.u0` | `ul0.z.d` (`0x4391cc`) |
+| 2.18.0 | `jp0.x.u0` | `lp0.z.d` (`0x3c0dc8`) |
+| 2.27.0 | `wt0.x.u0` | `yt0.z.d` (`0x47ad3c`) |
+
+After the one-record trial, use a spare handle with exactly two disposable brushings made at different times. Keep Colgate Connect closed. The tool checks that count before selecting and stops if it differs. Each pass opens one file session, selects and streams twice with no intervening count, then checks the count again. A fresh connection repeats the whole sequence. A third connection checks the final count. The commands used are open, count, select, stream and close. Verified frames are saved as `first-1.brush`, `first-2.brush`, `repeat-1.brush` and `repeat-2.brush` as they arrive.
+
+```sh
+python -m hum_local.history_probe BRUSH_ID --check-next --out-dir private/two-brushing-trial
+```
+
+`two_records_repeatable` requires exactly two files at all five count checks, two distinct nonzero timestamps, and matching ordered SHA-256 digests across both passes. `one_file_observed` means the four transfers returned identical bytes. That result establishes what this select-and-stream sequence did and leaves other firmware behavior open. Distinct frames with the same or zero timestamps give `indistinguishable_timestamps`. A changed count or an inconsistent replay is reported separately. Simulation exercises the positive result and ambiguous or interrupted cases. The command still needs a physical two-record run.
+
 ### Keep a durable archive
 
 ```sh
