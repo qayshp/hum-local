@@ -109,7 +109,7 @@ The Colgate Connect email delivered a PDF with account and profile details. It c
 
 If you already have a copy of the Android app's Room database, `python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl` saves its brushing rows, including any processed coverage. Extract a single row with `--row ID` when you want an input for the surface reader. [Android database recovery](docs/export-fields.md#recover-rows-from-a-saved-android-database)
 
-The iPhone app has a Realm-backed brushing model. If you have an existing unencrypted iPhone backup, the backup inspector can look for database candidates in the app's main and declared shared containers. Recovery of iPhone brushing or surface data from one of these candidates remains unverified. [iPhone backup inspector](docs/ios-local-history.md)
+The iPhone app has a Realm-backed brushing model. The backup inspector can locate and copy database candidates from an existing unencrypted backup. A Mac reader can then inspect and export the `KLBrushing` table without modifying that file. The process is verified on synthetic databases. Recovery from an owner's phone is still unverified. [iPhone history recovery](docs/ios-local-history.md)
 
 ## Research and verification
 

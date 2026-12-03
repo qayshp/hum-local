@@ -1,6 +1,7 @@
 """Recover recorded brushing time for each of the 16 mouth surfaces."""
 
 import argparse
+import base64
 import csv
 from dataclasses import dataclass
 import json
@@ -33,7 +34,7 @@ def _duration(value, field):
     return value
 
 
-def _processed_payload(record):
+def _processed_payload(record, *, require_complete=False):
     if not isinstance(record, dict):
         raise ValueError("Expected one brushing session as a JSON object.")
     payload = record.get("processed_data", record)
@@ -45,13 +46,36 @@ def _processed_payload(record):
         raise ValueError(f"Unsupported processed brushing version {payload['version']!r}.")
     if any(key.startswith(("Lo", "Up")) and key not in ZONES for key in payload):
         raise ValueError("The session contains an unsupported zone scheme.")
+    if require_complete and (payload.get("version") != 1 or not all(zone in payload for zone in ZONES)):
+        raise ValueError("Default check-up scoring requires a version 1 session with all 16 zones.")
     return payload
 
 
+def _ios_processed_rows(record):
+    fields = record.get("fields")
+    if record.get("table") != "KLBrushing" or not isinstance(fields, dict):
+        raise ValueError("Expected one iOS Realm KLBrushing row with a fields object.")
+    for name in ("kmlJson", "jsonData"):
+        payload = fields.get(name)
+        try:
+            if isinstance(payload, dict) and payload.get("encoding") == "base64":
+                data = payload.get("data")
+                if isinstance(data, str):
+                    payload = base64.b64decode(data, validate=True).decode("utf-8")
+            if isinstance(payload, str):
+                return _processed_rows(_processed_payload({"processed_data": payload}, require_complete=True))
+        except ValueError:
+            continue
+    raise ValueError("No complete version 1 payload with all 16 zones in iOS Realm kmlJson or jsonData.")
+
+
 def surface_times(record: dict) -> list[SurfaceTime]:
-    """Decode a hum-local legacy record or an app-produced 16-zone session object."""
+    """Decode a legacy record, app-produced 16-zone session, or iOS Realm export row."""
     if not isinstance(record, dict):
         raise ValueError("Expected one brushing session as a JSON object.")
+
+    if record.get("source") == "iOS Realm":
+        return _ios_processed_rows(record)
 
     if "motor_on_primary_zone_ms" in record:
         measured = record["motor_on_primary_zone_ms"]
@@ -88,12 +112,13 @@ def _processed_rows(payload):
 
 def default_checkup(record: dict) -> dict:
     """Reproduce the stock Android native default score for a complete v1 session."""
-    payload = _processed_payload(record)
-    if payload.get("version") != 1 or not all(zone in payload for zone in ZONES):
-        raise ValueError("Default check-up scoring requires a version 1 session with all 16 zones.")
+    if isinstance(record, dict) and record.get("source") == "iOS Realm":
+        rows = _ios_processed_rows(record)
+    else:
+        rows = _processed_rows(_processed_payload(record, require_complete=True))
     goal_ms = 5000
     per_zone = {}
-    for row in _processed_rows(payload):
+    for row in rows:
         percent = (row.effective_ms * 100 + goal_ms // 2) // goal_ms
         per_zone[row.zone] = min(100, percent)
     total = (sum(per_zone.values()) + len(ZONES) // 2) // len(ZONES)
@@ -102,7 +127,7 @@ def default_checkup(record: dict) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("session", type=Path, help="one processed brushing or .legacy.json record")
+    parser.add_argument("session", type=Path, help="one processed brushing, .legacy.json, or iOS Realm export row")
     parser.add_argument("--checkup", action="store_true",
                         help="print the native default check-up percentages for a complete v1 session as JSON")
     args = parser.parse_args()

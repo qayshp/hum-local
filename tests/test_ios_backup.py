@@ -1,11 +1,14 @@
-from contextlib import closing
+from contextlib import closing, redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
 import plistlib
 import sqlite3
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
-from hum_local.ios_backup import DOMAIN, GROUP_DOMAIN, inspect_backup
+from hum_local.ios_backup import DOMAIN, GROUP_DOMAIN, copy_realm, inspect_backup, main
 
 
 class BackupInspection(TestCase):
@@ -55,3 +58,78 @@ class BackupInspection(TestCase):
             (root / "Manifest.plist").write_bytes(plistlib.dumps({"IsEncrypted": True}))
             with self.assertRaisesRegex(ValueError, "unencrypted"):
                 inspect_backup(root)
+
+
+class RealmCopy(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory(prefix="backup copy ")))
+        self.backup = self.root / "Original iPhone backup"
+        self.backup.mkdir()
+        self.out = self.root / "Saved brushing.realm"
+        self.app_path = "Library/Application Support/Brushes.realm"
+        self.realm = b"\x00" * 16 + b"T-DB" + b"\x00" * 4 + b"synthetic data"
+        (self.backup / "Manifest.plist").write_bytes(plistlib.dumps({"IsEncrypted": False}))
+        self.manifest = self.backup / "Manifest.db"
+        with closing(sqlite3.connect(self.manifest)) as db, db:
+            db.execute("CREATE TABLE Files (fileID TEXT PRIMARY KEY, domain, relativePath, flags, file)")
+        self.add_payload("a", GROUP_DOMAIN, self.app_path, self.realm)
+        self.add_payload("b", DOMAIN, self.app_path, self.realm + b" other domain")
+        self.add_payload("c", GROUP_DOMAIN, self.app_path + ".lock", b"sidecar")
+        self.add_payload("d", GROUP_DOMAIN, "Documents/other.db", b"SQLite format 3\x00" + bytes(10))
+        self.add_payload("e", "AppDomain-elsewhere", self.app_path, self.realm)
+
+    def add_payload(self, prefix, domain, app_path, data):
+        file_id = prefix * 40
+        payload = self.backup / file_id[:2] / file_id
+        payload.parent.mkdir()
+        payload.write_bytes(data)
+        with closing(sqlite3.connect(self.manifest)) as db, db:
+            db.execute("INSERT INTO Files VALUES (?, ?, ?, ?, ?)",
+                       (file_id, domain, app_path, 1, None))
+
+    def test_cli_copies_only_the_exact_realm_and_preserves_backup(self):
+        before = {path.relative_to(self.backup): path.read_bytes()
+                  for path in self.backup.rglob("*") if path.is_file()}
+        with redirect_stdout(StringIO()) as stdout:
+            main([str(self.backup), "--copy-realm", GROUP_DOMAIN, self.app_path, "--out", str(self.out)])
+        self.assertEqual(json.loads(stdout.getvalue()), {
+            "domain": GROUP_DOMAIN, "app_path": self.app_path,
+            "output": str(self.out.resolve()), "bytes": len(self.realm),
+        })
+        self.assertEqual(self.out.read_bytes(), self.realm)
+        self.assertEqual(set(self.root.iterdir()), {self.backup, self.out})
+        self.assertEqual({path.relative_to(self.backup): path.read_bytes()
+                          for path in self.backup.rglob("*") if path.is_file()}, before)
+
+    def test_rejects_missing_ambiguous_and_unapproved_candidates(self):
+        for domain, app_path in ((GROUP_DOMAIN, self.app_path.lower()),
+                                 (GROUP_DOMAIN, self.app_path + ".lock"),
+                                 ("AppDomain-elsewhere", self.app_path)):
+            with self.subTest(domain=domain, app_path=app_path):
+                with self.assertRaisesRegex(ValueError, "exactly one database candidate"):
+                    copy_realm(self.backup, domain, app_path, self.out)
+        self.add_payload("f", GROUP_DOMAIN, self.app_path, self.realm)
+        with self.assertRaisesRegex(ValueError, "exactly one database candidate"):
+            copy_realm(self.backup, GROUP_DOMAIN, self.app_path, self.out)
+        self.assertFalse(self.out.exists())
+
+    def test_rejects_non_realm_and_inside_backup(self):
+        with self.assertRaisesRegex(ValueError, "readable Realm header"):
+            copy_realm(self.backup, GROUP_DOMAIN, "Documents/other.db", self.out)
+        inside = self.backup / "aa" / "new.realm"
+        with self.assertRaisesRegex(ValueError, "outside the backup folder"):
+            copy_realm(self.backup, GROUP_DOMAIN, self.app_path, inside)
+        self.assertFalse(self.out.exists())
+        self.assertFalse(inside.exists())
+
+    def test_preserves_existing_output(self):
+        self.out.write_bytes(b"earlier output")
+        with self.assertRaises(FileExistsError):
+            copy_realm(self.backup, GROUP_DOMAIN, self.app_path, self.out)
+        self.assertEqual(self.out.read_bytes(), b"earlier output")
+
+    def test_removes_partial_copy_on_failure(self):
+        with patch("hum_local.ios_backup.shutil.copyfileobj", side_effect=OSError("simulated write failure")):
+            with self.assertRaisesRegex(OSError, "simulated write failure"):
+                copy_realm(self.backup, GROUP_DOMAIN, self.app_path, self.out)
+        self.assertEqual(list(self.root.iterdir()), [self.backup])

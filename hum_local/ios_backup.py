@@ -1,18 +1,25 @@
-"""Locate database candidates in an owner's unencrypted iPhone backup."""
+"""Locate database candidates and copy a selected Realm from an unencrypted iPhone backup."""
 
 import argparse
 from contextlib import closing
 import json
+import os
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
+import shutil
 import sqlite3
+from tempfile import NamedTemporaryFile
 
 
 DOMAIN = "AppDomain-com.colgate.hum"
 GROUP_DOMAIN = "AppDomainGroup-group.com.colgate.hum"
 DATABASE_SUFFIXES = {".realm", ".sqlite", ".sqlite3", ".db"}
 FILE_ID = re.compile(r"[a-fA-F0-9]{40}")
+
+
+def has_realm_header(header):
+    return len(header) >= 24 and header[16:20] == b"T-DB"
 
 
 def payload_info(backup, file_id):
@@ -28,7 +35,7 @@ def payload_info(backup, file_id):
             header = stream.read(24)
         if header.startswith(b"SQLite format 3\x00"):
             signature = "SQLite"
-        elif len(header) == 24 and header[16:20] == b"T-DB":
+        elif has_realm_header(header):
             signature = "Realm"
         else:
             signature = "unidentified"
@@ -69,14 +76,67 @@ def inspect_backup(backup: Path):
             "database_candidates": databases}
 
 
+def copy_realm(backup: Path, domain: str, app_path: str, destination: Path):
+    backup = backup.resolve(strict=True)
+    destination = destination.parent.resolve(strict=True) / destination.name
+    if destination.is_relative_to(backup):
+        raise ValueError("Choose an output path outside the backup folder.")
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError("Choose a new output path. The destination already exists.")
+
+    matches = [candidate for candidate in inspect_backup(backup)["database_candidates"]
+               if (candidate["domain"], candidate["app_path"]) == (domain, app_path)]
+    if len(matches) != 1:
+        raise ValueError("The specified domain and app path must match exactly one database candidate.")
+    candidate = matches[0]
+    if candidate["header_signature"] != "Realm":
+        raise ValueError("The selected database has no readable Realm header.")
+
+    source = (backup / candidate["backup_payload"]).resolve(strict=True)
+    if not source.is_relative_to(backup):
+        raise ValueError("A manifest payload points outside the supplied backup.")
+    with source.open("rb") as original:
+        header = original.read(24)
+        if not has_realm_header(header):
+            raise ValueError("The selected database has no readable Realm header.")
+        output = NamedTemporaryFile(dir=destination.parent, prefix=".hum-realm-", delete=False)
+        temporary = Path(output.name)
+        try:
+            with output:
+                output.write(header)
+                shutil.copyfileobj(original, output)
+                size = output.tell()
+                if size != candidate["bytes"]:
+                    raise ValueError("The selected database changed during copying. Use a completed backup.")
+                output.flush()
+                os.fsync(output.fileno())
+            if os.name == "nt":
+                temporary.rename(destination)  # Windows refuses to replace an existing destination.
+            else:
+                os.link(temporary, destination)  # Publish a complete file without replacing an existing file.
+        finally:
+            temporary.unlink(missing_ok=True)
+    return {"domain": domain, "app_path": app_path, "output": str(destination), "bytes": size}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backup", type=Path, help="folder containing Manifest.db and Manifest.plist")
+    parser.add_argument("--copy-realm", nargs=2, metavar=("DOMAIN", "APP_PATH"),
+                        help="copy exactly one Realm candidate from the inspection")
+    parser.add_argument("--out", type=Path, help="new file outside the backup folder")
     args = parser.parse_args(argv)
+    if (args.copy_realm is None) != (args.out is None):
+        parser.error("--copy-realm and --out must be used together")
     try:
-        print(json.dumps(inspect_backup(args.backup), indent=2))
+        if args.copy_realm:
+            result = copy_realm(args.backup, *args.copy_realm, args.out)
+        else:
+            result = inspect_backup(args.backup)
+        print(json.dumps(result, indent=2))
     except (OSError, sqlite3.Error, ValueError, TypeError) as error:
-        parser.exit(1, f"Could not inspect the backup. {error}\n")
+        operation = "copy the Realm database" if args.copy_realm else "inspect the backup"
+        parser.exit(1, f"Could not {operation}. {error}\n")
 
 
 if __name__ == "__main__":

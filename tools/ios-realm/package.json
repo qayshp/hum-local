@@ -1,0 +1,11 @@
+{
+  "name": "hum-local-ios-realm",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test read.test.mjs"
+  },
+  "dependencies": {
+    "realm": "20.2.0"
+  }
+}

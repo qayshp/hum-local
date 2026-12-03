@@ -17,3 +17,6 @@ captures/
 *.brush
 *.bin
 *.legacy.json
+node_modules/
+*.realm
+*.realm.*

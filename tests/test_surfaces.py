@@ -1,3 +1,4 @@
+import base64
 import json
 from pathlib import Path
 import unittest
@@ -69,3 +70,62 @@ class SurfaceHistory(unittest.TestCase):
                        {"motor_on_ms": 10, "motor_on_primary_zone_ms": {"UpIncInt": 20}}):
             with self.subTest(record=record), self.assertRaises(ValueError):
                 surface_times(record)
+
+
+class IOSRealmSurfaces(unittest.TestCase):
+    def setUp(self):
+        self.payload = FIXTURE.read_text(encoding="utf-8")
+        self.record = json.loads(self.payload)
+
+    def row(self, **fields):
+        return {"source": "iOS Realm", "table": "KLBrushing", "row": 1, "fields": fields}
+
+    def test_preferred_text_and_binary_fallback(self):
+        alternative = json.loads(self.payload)
+        alternative["LoMolLeOcc"]["passes"] = []
+        binary = {"encoding": "base64", "data": base64.b64encode(self.payload.encode("utf-8")).decode("ascii")}
+        preferred = self.row(kmlJson=self.payload, jsonData=json.dumps(alternative))
+        fallback = self.row(kmlJson="invalid JSON", jsonData=binary)
+        for extract in (surface_times, default_checkup):
+            self.assertNotEqual(extract(self.record), extract(alternative))
+            for row in (preferred, fallback, self.row(kmlJson=binary), self.row(jsonData=self.payload)):
+                with self.subTest(extract=extract.__name__, fields=tuple(row["fields"])):
+                    self.assertEqual(extract(row), extract(self.record))
+
+    def test_fallback_after_unsupported_or_malformed_preferred_field(self):
+        malformed = json.loads(self.payload)
+        malformed["LoMolLeOcc"]["passes"] = [{"pass_datetime": 0, "effective_time": -1}]
+        incomplete = json.loads(self.payload)
+        del incomplete["UpIncInt"]
+        for payload in (malformed, incomplete, {**self.record, "version": 2}):
+            row = self.row(kmlJson=json.dumps(payload), jsonData=self.payload)
+            for extract in (surface_times, default_checkup):
+                with self.subTest(extract=extract.__name__):
+                    self.assertEqual(extract(row), extract(self.record))
+
+    def test_rejects_unrecognized_or_malformed_payloads(self):
+        truncated = json.loads(self.payload)
+        del truncated["version"]
+        unknown_zone = {**self.record, "UpUnknown": {}}
+        for payload in (
+            self.record,
+            json.dumps(truncated),
+            json.dumps(unknown_zone),
+            {"encoding": "base64", "data": "T0s=!!"},
+            {"encoding": "base64", "data": "/w=="},
+            {"encoding": "base64", "data": 42},
+        ):
+            for extract in (surface_times, default_checkup):
+                with self.subTest(extract=extract.__name__), self.assertRaisesRegex(
+                        ValueError, "all 16 zones in iOS Realm kmlJson or jsonData"):
+                    extract(self.row(kmlJson=payload))
+
+    def test_rejects_unrecognized_row_structure(self):
+        for row in (
+            {**self.row(kmlJson=self.payload), "table": "Other"},
+            {**self.row(), "fields": [self.payload]},
+        ):
+            for extract in (surface_times, default_checkup):
+                with self.subTest(extract=extract.__name__), self.assertRaisesRegex(
+                        ValueError, "KLBrushing row with a fields object"):
+                    extract(row)
