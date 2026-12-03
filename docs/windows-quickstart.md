@@ -1,0 +1,35 @@
+# Hum Local for Windows
+
+Choose the ZIP matching your computer's system type. Windows lists it in **Settings → System → About**. Use `arm64` for an ARM-based PC and `amd64` for an Intel or AMD x64 PC.
+
+1. Extract the whole ZIP to a folder. Open the extracted top-level folder.
+2. Double-click **Coach demo.cmd** for the 15-second demonstration.
+3. To use a brush, close Colgate Connect on the paired phone, wake the handle, and double-click **Coach.cmd**. Choose its name, select **Connect**, and wait for **Ready**. Start the brush with its own button.
+
+The coach requires Bluetooth on the Windows PC. It uses the included Python runtime and runs offline without admin access, a system Python installation, or a Colgate account. A brushing with the motor running moves the timer and timed prompts. A full hardware coaching session on the family's handles is still pending.
+
+The coach's default capture location is `%LOCALAPPDATA%\HumLocal\captures`. Enter that path in File Explorer's address bar to find the per-handle files. The CLI can check a brush's pending count or export a family timeline. The following commands are for PowerShell in the extracted folder.
+
+```powershell
+.\hum-local.cmd scan --seconds 15
+.\hum-local.cmd info BRUSH_ID --modes
+.\runtime\python.exe -I -m hum_local.timeline "$env:LOCALAPPDATA\HumLocal\captures"
+```
+
+To record an observer-confirmed motion trial, replace the hand, alias and model if needed. This requires an adult who can mark the actual surface independently. The package contains the collection and labeling tools. The optional classifier uses a separate research environment.
+
+```powershell
+.\runtime\python.exe -I -m hum_local.coach --calibrate right --person adult-a --model HE1 --archive "$env:LOCALAPPDATA\HumLocal\calibration"
+```
+
+[Calibration instructions](https://github.com/qayshp/hum-local/blob/main/docs/labeled-trials.md) · [Device history and export](https://github.com/qayshp/hum-local#read-stored-brushings)
+
+## Build from source
+
+Run the following in a Windows checkout on a machine that can run the target executable. Building initially downloads Python and the pinned dependency wheels. The builder supports local copies with `-RuntimeZip` and `-DependencyDirectory`. Use a new build-directory path. The archive and its SHA-256 file appear in the output directory.
+
+```powershell
+.\tools\build_windows_bundle.ps1 -Architecture arm64 -OutputDirectory .\dist -WorkDirectory .\build-arm64
+```
+
+The builder verifies the full official Python 3.14.10 runtime ZIP digest and the Python Software Foundation's signature on the extracted executable. Dependencies are installed from pinned wheels with required hashes. The ZIP includes its third-party notices in the runtime and package metadata. [Python install manager runtime index](https://www.python.org/ftp/python/index-windows.json)

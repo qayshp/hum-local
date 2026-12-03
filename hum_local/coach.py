@@ -36,7 +36,7 @@ def choices_for(scans):
 
 
 class CoachWindow:
-    def __init__(self, root, demo, interactive=False):
+    def __init__(self, root, demo, interactive=False, calibrating=False):
         self.root = root
         self.closed = False
         self.running_since = None
@@ -55,6 +55,7 @@ class CoachWindow:
         self.heading = tk.StringVar(value="Timed practice" if demo else "Looking for your brush…")
         self.clock = tk.StringVar(value="0:00")
         self.progress = tk.DoubleVar()
+        self.calibration = None
         if interactive:
             bar = tk.Frame(root, bg="#f3faf7")
             bar.pack(fill="x", padx=24, pady=(18, 6))
@@ -65,6 +66,13 @@ class CoachWindow:
             self.scan_button.pack(side="left", padx=(0, 8))
             self.connect_button = ttk.Button(bar, text="Connect", state="disabled")
             self.connect_button.pack(side="left")
+        if calibrating:
+            from .coach_calibration import CalibrationPanel
+            root.title("Brush motion calibration")
+            tk.Label(root, textvariable=self.heading, font=(family, 19), wraplength=470,
+                     bg="#f3faf7", fg="#12372d").pack(pady=(18, 6))
+            self.calibration = CalibrationPanel(root)
+            return
         for variable, style in [(self.heading, (family, 19)), (self.clock, (family, 52, "bold"))]:
             tk.Label(root, textvariable=variable, font=style, wraplength=425,
                      bg="#f3faf7", fg="#12372d").pack(pady=6)
@@ -155,7 +163,8 @@ async def demo(window):
 async def display(args):
     root = tk.Tk()
     interactive = not (args.demo or args.identifier)
-    window = CoachWindow(root, args.demo, interactive)
+    hand = getattr(args, "calibrate", None)
+    window = CoachWindow(root, args.demo, interactive, calibrating=hand is not None)
     choices = {}
     task = None
 
@@ -166,6 +175,9 @@ async def display(args):
         connection = connect(identifier) if device is None else connect_device(device)
         async with connection as client:
             profile = args.profile or (handle_alias(identifier) if interactive or args.archive else "local")
+            if hand:
+                await calibration_session(client, window, args, profile)
+                return
             path = args.out
             if args.archive:
                 folder = args.archive / profile
@@ -237,12 +249,60 @@ async def display(args):
                 root.destroy()
 
 
+async def calibration_session(client, window, args, profile):
+    from .coach_calibration import recording
+    from .live_capture import capture_live
+    from .sensors import read_scale_factors
+
+    panel = window.calibration
+    scales = await read_scale_factors(client)
+    try:
+        with recording(args.archive, profile, args.person, args.model, args.calibrate, scales) as trial:
+            panel.start_trial(trial)
+
+            def status(elapsed, channel, state, detail):
+                trial.status(elapsed, channel, state, detail)
+                if channel == "capture" and state == "ready":
+                    trial.ready = True
+                    if not panel.stop.is_set():
+                        window.heading.set("Mark each observed surface")
+                elif channel == "imu" and state == "receiving":
+                    panel.status.set("Motion data received. Choose the observed surface, then mark its start.")
+                elif channel == "imu" and state == "unavailable":
+                    window.heading.set(f"Motion capture unavailable. {detail}")
+                    panel.end()
+                elif channel == "capture" and state == "disconnected":
+                    window.heading.set("Brush disconnected")
+                panel.progress(elapsed)
+
+            def motor(elapsed, value, packet):
+                marking = trial.mark is not None
+                trial.motor(elapsed, value, packet)
+                if marking and trial.mark is None:
+                    panel.actual.set("")
+                    panel.status.set("Interval discarded when the motor stopped.")
+
+            await capture_live(client, seconds=300, right_handed=args.calibrate == "right",
+                               origin=trial.origin, on_motor=motor, on_imu=trial.sample,
+                               on_status=status, on_tick=panel.progress, stop_event=panel.stop)
+            if not panel.stop.is_set() and client.is_connected:
+                window.heading.set("Trial ended")
+            elif panel.stop.is_set() and window.heading.get() == "Mark each observed surface":
+                window.heading.set("Trial saved")
+    finally:
+        if panel.trial is not None:
+            panel.finish_trial()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--demo", action="store_true")
     group.add_argument("--identifier", help="selected handle identifier from hum-local scan")
     parser.add_argument("--profile", help="alias for a directly selected handle")
+    parser.add_argument("--calibrate", choices=("left", "right"), help="record an observer-guided motion trial")
+    parser.add_argument("--person", help="private person alias for the calibration manifest")
+    parser.add_argument("--model", choices=("HE1", "HB1"), help="brush model for calibration")
     destination = parser.add_mutually_exclusive_group()
     destination.add_argument("--out", type=Path, help="new observation log file for a directly selected handle")
     destination.add_argument("--archive", type=Path, help="save observations in per-handle folders")
@@ -251,6 +311,10 @@ def main(argv=None):
         parser.error("--profile and --out require --identifier")
     if args.archive and args.demo:
         parser.error("--archive captures live observations")
+    if args.calibrate and (not args.archive or not args.person or not args.person.strip() or not args.model):
+        parser.error("--calibrate requires --archive, --person, and --model")
+    if (args.person or args.model) and not args.calibrate:
+        parser.error("--person and --model require --calibrate")
     if args.profile and args.archive and (Path(args.profile).name != args.profile or
                                           args.profile in {".", ".."} or ":" in args.profile or
                                           any(sep in args.profile for sep in "/\\")):

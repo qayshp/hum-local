@@ -6,6 +6,8 @@ Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop
 
 ## Try the local coach
 
+On Windows, a portable build includes the Python runtime and Bluetooth dependencies. Open `Coach.cmd` from the extracted folder. [Windows quick start and bundle builder](docs/windows-quickstart.md)
+
 Install Python 3.11 or newer and run these from the checkout. A Python virtual environment keeps the Bluetooth dependency local to the project.
 
 ```sh
@@ -37,7 +39,7 @@ python -m hum_local imu BRUSH_ID --hand right --profile blue --seconds 15 --out 
 
 Add `--with-scales` to save sensitivity-scaled axes or `--with-calibration` to also read the HE1/HB1 magnetometer matrix and offsets. Both preserve the raw counts. Use `python -m hum_local calibration BRUSH_ID` to read the coefficients without starting the motor or stream. To set one brush's clock for future sessions, use `python -m hum_local sync-clock BRUSH_ID`. It sends the computer's UTC time and reports the brush's acknowledgment. [Clock and sensor calibration](docs/clock-calibration.md) · [Live zone scoring and inputs](docs/live-zones.md)
 
-For an adult calibration trial, the project can learn from observer-labeled Hum recordings and print experimental surface estimates during replay or a live Bluetooth stream. A cross-study test of a model trained on a different brush setup achieved only 0.42% balanced accuracy on exact surfaces. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
+The desktop coach can collect observer-confirmed motion for an adult calibration trial. The project can then learn from those recordings and print experimental surface estimates during replay or a live Bluetooth stream. A cross-study test of a model trained on a different brush setup achieved only 0.42% balanced accuracy on exact surfaces. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
 
 ## Read stored brushings
 
@@ -94,6 +96,8 @@ python -m hum_local.surfaces tests/fixtures/native-processed-v1.json --checkup
 Save the emailed archive outside Git, for example in the checkout's ignored `private/` folder. Check a familiar session for zone fields. The app requests the archive by email and its published instructions do not list the fields in it. [What the export evidence establishes](docs/export-fields.md)
 
 If you already have a copy of the Android app's Room database, `python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl` saves its brushing rows, including any processed coverage. Extract a single row with `--row ID` when you want an input for the surface reader. [Android database recovery](docs/export-fields.md#recover-rows-from-a-saved-android-database)
+
+The iPhone app has a Realm-backed brushing model. If you have an existing unencrypted iPhone backup, the backup inspector can look for database candidates in the Colgate app's files. Recovery of iPhone brushing or surface data from one of these candidates remains unverified. [iPhone backup inspector](docs/ios-local-history.md)
 
 ## Research and verification
 

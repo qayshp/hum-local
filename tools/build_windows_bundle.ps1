@@ -1,0 +1,99 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)] [ValidateSet('arm64', 'amd64')] [string] $Architecture,
+    [Parameter(Mandatory)] [string] $OutputDirectory,
+    [Parameter(Mandatory)] [string] $WorkDirectory,
+    [string] $RuntimeZip,
+    [string] $DependencyDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+$tag = "hum-local-windows-$Architecture"
+$runtimeVersion = '3.14.10'
+$runtimeHashes = @{
+    arm64 = 'a7dae9a65d9ffb674d6f3c6d0476cdd10adc77876bb4426007684f8886ac2f77'
+    amd64 = 'cc28026a650970cc1570bb127312f1f9634eb67abfe157ae6ca1acbbc627d091'
+}
+
+function Invoke-Python([string[]] $Arguments) {
+    & $python -I -X utf8 @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Portable Python failed (exit $LASTEXITCODE)." }
+}
+
+$out = [System.IO.Path]::GetFullPath($OutputDirectory)
+$build = [System.IO.Path]::GetFullPath($WorkDirectory)
+if (Test-Path -LiteralPath $build) { throw "Choose a new build directory: $build" }
+$zipOutput = Join-Path $out "$tag.zip"
+$checksum = "$zipOutput.sha256"
+if ((Test-Path -LiteralPath $zipOutput) -or (Test-Path -LiteralPath $checksum)) {
+    throw "The bundle or its checksum already exists: $zipOutput"
+}
+New-Item -ItemType Directory -Path $out, $build -Force | Out-Null
+
+if (-not $RuntimeZip) {
+    $RuntimeZip = Join-Path $build "python-$Architecture.zip"
+    $uri = "https://www.python.org/ftp/python/$runtimeVersion/python-$runtimeVersion-$Architecture.zip"
+    Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $RuntimeZip
+}
+if ((Get-FileHash -Algorithm SHA256 -LiteralPath $RuntimeZip).Hash -ne $runtimeHashes[$Architecture]) {
+    throw 'The Python runtime ZIP differs from the Python Software Foundation release.'
+}
+
+$bundle = Join-Path $build $tag
+$runtime = Join-Path $bundle 'runtime'
+Expand-Archive -LiteralPath $RuntimeZip -DestinationPath $runtime
+$python = Join-Path $runtime 'python.exe'
+$signature = Get-AuthenticodeSignature -FilePath $python
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike '*O=Python Software Foundation*') {
+    throw 'The extracted python.exe lacks a valid Python Software Foundation signature.'
+}
+
+$requirements = Join-Path $PSScriptRoot 'windows-dependencies.txt'
+Invoke-Python @('-m', 'ensurepip', '--upgrade')
+if (-not $DependencyDirectory) {
+    $DependencyDirectory = Join-Path $build 'wheels'
+    Invoke-Python @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'download',
+                    '--only-binary=:all:', '--require-hashes', '--requirement', $requirements,
+                    '--dest', $DependencyDirectory)
+}
+Invoke-Python @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'install',
+                '--no-index', '--only-binary=:all:', '--require-hashes', '--requirement',
+                $requirements, '--find-links', (Resolve-Path -LiteralPath $DependencyDirectory).Path)
+
+$sitePackages = Join-Path $runtime 'Lib/site-packages'
+$package = New-Item -ItemType Directory -Path (Join-Path $sitePackages 'hum_local')
+Get-ChildItem -LiteralPath (Join-Path $repo 'hum_local') -Filter '*.py' -File |
+    Copy-Item -Destination $package.FullName
+
+@'
+@echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --archive "%LOCALAPPDATA%\HumLocal\captures"
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Coach.cmd')
+
+@'
+@echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --demo
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Coach demo.cmd')
+
+@'
+@echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local %*
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'hum-local.cmd')
+
+Copy-Item -LiteralPath (Join-Path $repo 'docs/windows-quickstart.md') -Destination (Join-Path $bundle 'Read me.md')
+Copy-Item -LiteralPath $requirements -Destination $bundle
+Invoke-Python @('-c', 'import tkinter, bleak, hum_local.live_capture; r = tkinter.Tk(); r.withdraw(); r.destroy()')
+Invoke-Python @('-m', 'hum_local', 'demo')
+Invoke-Python @('-m', 'hum_local.coach', '--help')
+
+# Create the full ZIP in the staging directory before publishing it.
+$stagedZip = Join-Path $build $tag
+Invoke-Python @('-c', 'import shutil, sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2], sys.argv[3])',
+                $stagedZip, $build, $tag)
+Copy-Item -LiteralPath "$stagedZip.zip" -Destination $zipOutput
+$hash = (Get-FileHash -LiteralPath $zipOutput -Algorithm SHA256).Hash.ToLowerInvariant()
+"$hash  $tag.zip" | Set-Content -LiteralPath $checksum -Encoding Ascii
+Write-Host "Created $zipOutput"

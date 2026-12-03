@@ -1,5 +1,28 @@
 # Label a real motion capture
 
+## Record a trial from the desktop coach
+
+Run the coach with the hand the adult will use to brush, a private person alias and their handle model. Use `HE1` for hum electric or `HB1` for hum battery.
+
+```sh
+python -m hum_local.coach --calibrate right --person adult-a --model HE1 --archive private/calibration
+```
+
+Select the brush and connect. An observer chooses the requested surface and separately selects the surface they see being brushed. Start the motor and select **Mark start** once the brusher is on the observed surface. Save between five and eight seconds while brushing that surface. Use **Discard interval** if the brush moves away before you save. Record each of the four outer molar surfaces in a new order on a second brushing. Select **Finish trial** at the end. The capture window closes the stream after five minutes if you leave it open. Each completed interval uses the same host clock as the original samples.
+
+An observed motor-off message discards an open interval. The observer is still responsible for choosing the actual surface and marking the interval while the brush is running. Discard transitions and uncertain examples. Keep some deliberate wrong-surface intervals for testing whether a model falsely credits the prompt.
+
+Each trial folder contains the raw motion packets, motor and connection events on the same clock, the observer's marks, and the labeled JSONL when valid samples intersect the saved intervals. Generate a manifest after recording at least two independent brushings. The evaluator groups sessions by the local person alias you chose.
+
+```sh
+python -m hum_local.coach_calibration private/calibration private/study.csv
+python tools/evaluate_hum_zones.py private/study.csv --personal
+```
+
+These controls collect calibration and validation data. They do not score the child or estimate their coverage. The ordinary desktop coach still shows timed prompts.
+
+## Label an existing capture
+
 Record which surface an adult actually brushes during a short observed session. An observer can keep a stopwatch aligned to the start of the IMU capture, or record recognizable markers and establish their offset to the capture's host clock. Use a separate, stable session ID for each original brushing. Begin with a few easy-to-distinguish regions. Include some deliberately different prompted and brushed surfaces if the trial will evaluate target matching.
 
 ```text

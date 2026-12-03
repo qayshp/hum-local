@@ -94,6 +94,11 @@ async def read_calibration(client) -> HumCalibration:
     return HumCalibration(scales, tuple(zip(*triplets[:3])), triplets[3])
 
 
+def raw_stream_command(*, enabled: bool, right_handed: bool) -> bytes:
+    """Select the raw 50 Hz stream and hand used in the HE1/HB1 app path."""
+    return bytes((int(enabled), 0, 50, int(right_handed)))
+
+
 async def stream_raw(client, seconds, right_handed, receive):
     raw = client.services.get_characteristic(characteristic(1, 1))
     control = client.services.get_characteristic(characteristic(1, 4))
@@ -102,11 +107,11 @@ async def stream_raw(client, seconds, right_handed, receive):
     if control is None or not {"write", "write-without-response"}.intersection(control.properties):
         raise ValueError("This handle does not expose sensor streaming control.")
 
-    tail = bytes((0, 50, int(right_handed)))
     response = "write" in control.properties
     await client.start_notify(raw, receive)
     try:
-        await client.write_gatt_char(control, b"\x01" + tail, response=response)
+        await client.write_gatt_char(control, raw_stream_command(enabled=True, right_handed=right_handed),
+                                     response=response)
         deadline = monotonic() + seconds
         while client.is_connected and monotonic() < deadline:
             await asyncio.sleep(min(0.2, max(0, deadline - monotonic())))
@@ -115,6 +120,7 @@ async def stream_raw(client, seconds, right_handed, receive):
     finally:
         if client.is_connected:
             try:
-                await client.write_gatt_char(control, b"\x00" + tail, response=response)
+                await client.write_gatt_char(control, raw_stream_command(enabled=False, right_handed=right_handed),
+                                             response=response)
             finally:
                 await client.stop_notify(raw)
