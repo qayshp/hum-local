@@ -35,7 +35,7 @@ def snapshot(backup):
     return {p.relative_to(backup): p.read_bytes() for p in backup.rglob("*") if p.is_file()}
 
 
-def fake_reader(_script, path, option, *args):
+def fake_reader(_script, path, option, *args, node="node"):
     data = path.read_bytes()
     kind = data[len(HEADER):].decode()
     digest = sha256(data).hexdigest()
@@ -115,8 +115,8 @@ class RecoverBackup(TestCase):
     def test_abandons_both_exports_on_source_mismatch_and_refuses_to_overwrite(self):
         make_backup(self.backup, [(DOMAIN, "Documents/a.realm", HEADER + b"brushing")])
 
-        def mismatched_reader(script, path, option, *args):
-            summary = fake_reader(script, path, option, *args)
+        def mismatched_reader(script, path, option, *args, node="node"):
+            summary = fake_reader(script, path, option, *args, node=node)
             if option == "--profile-report":
                 summary["source_sha256"] = "0" * 64
             return summary
@@ -158,3 +158,15 @@ class RecoverBackup(TestCase):
         self.assertTrue(json.loads(output.getvalue())["encrypted"])
         self.assertNotIn(password, output.getvalue())
         self.assertNotIn(password, repr(reader.call_args_list))
+
+    def test_cli_passes_selected_runtime_to_probe_and_both_exports(self):
+        make_backup(self.backup, [(DOMAIN, "Documents/a.realm", HEADER + b"brushing")])
+        node = self.root / "Alternate Node" / "node.exe"
+        node.parent.mkdir()
+        node.touch()
+        with (redirect_stdout(StringIO()),
+              patch("hum_local.ios_recover._call_reader", side_effect=fake_reader) as reader):
+            status = main([str(self.backup), str(self.output), "--reader", str(self.reader), "--node", str(node)])
+        self.assertEqual(status, 0)
+        self.assertEqual([call.args[2] for call in reader.call_args_list], ["--probe", "--out", "--profile-report"])
+        self.assertEqual([call.kwargs["node"] for call in reader.call_args_list], [node.resolve()] * 3)

@@ -12,7 +12,7 @@ The survey read the XML entitlement slot from `LC_CODE_SIGNATURE` in each execut
 
 ## Recover brushing history from one backup
 
-Use the specific folder of a completed computer backup of your iPhone. On a Mac, select your iPhone in Finder and open **General → Manage Backups**. Right-click the completed backup and choose **Archive** to keep later backups from replacing it. Use **Show in Finder** to locate its folder. You can also browse `~/Library/Application Support/MobileSync/Backup/`. On Windows, Apple Devices offers **Manage Backups** and **Show in Explorer**. Use the backup with its existing encryption setting. [Apple's backup locations and archive instructions](https://support.apple.com/en-us/108809)
+Use the specific folder of a completed computer backup of your iPhone. On a Mac, select your iPhone in Finder and open **General → Manage Backups**. Right-click the completed backup and choose **Archive** to keep later backups from replacing it. Use **Show in Finder** to locate its folder. You can also browse `~/Library/Application Support/MobileSync/Backup/`. On Windows, Apple Devices offers **Manage Backups** and **Show in Explorer**. To create a backup on Windows, use **General → Back Up Now** with the iPhone connected. Use the backup with its existing encryption setting. [Apple's backup locations and archive instructions](https://support.apple.com/en-us/108809) · [Apple Devices backup steps](https://support.apple.com/en-us/108967)
 
 On an Apple Silicon Mac with Node.js installed, prepare the pinned Realm JS 20.2.0 dependency from the repository checkout. The recovery command can then run offline. [Realm JS release and supported platforms](https://github.com/realm/realm-js/releases/tag/v20.2.0) · [Realm JS read-only configuration](https://github.com/realm/realm-js/blob/v20.2.0/packages/realm/src/Realm.ts#L389-L443)
 
@@ -34,6 +34,33 @@ If several different databases contain brushing rows, the command reports the am
 Open `iphone-brushings.jsonl` in **History.cmd → Open phone history → iPhone Realm export**, or include it in the [family timeline](#combine-iphone-rows-with-local-brush-history). Both recovery files can contain family information. Keep them in a private folder.
 
 On the MacBook, the command recovered both files from unencrypted and encrypted synthetic backups containing native Realm databases. The encrypted run used one hidden password prompt. A synthetic version-23 Realm opened with `--upgrade-copy`. Distinct populated databases triggered an ambiguity report, and an explicit selection exported the chosen database. Every input file and directory entry matched the originals after recovery.
+
+### Run recovery in Windows
+
+The same reader runs on Windows with x64 Node.js and the Windows x64 build of Realm JS. On Windows ARM64, use the x64 Node.js executable through Windows emulation. Use Python 3.11 or later for the backup command. Python can run natively. [Node.js Windows x64 archive](https://nodejs.org/en/download/archive/v24.18.0) · [Realm JS 20.2.0](https://github.com/realm/realm-js/releases/tag/v20.2.0)
+
+Extract the x64 ZIP anywhere you can read. In PowerShell at the repository root, set `$nodeDir` to the extracted folder. Run the npm commands with that copy of Node.js so the Realm binary matches it.
+
+```powershell
+$nodeDir = 'C:\path\to\node-v24.18.0-win-x64'
+$node = Join-Path $nodeDir 'node.exe'
+$npm = Join-Path $nodeDir 'node_modules/npm/bin/npm-cli.js'
+& $node $npm --prefix tools/ios-realm ci --ignore-scripts
+Push-Location 'tools/ios-realm/node_modules/realm'
+try {
+    & $node '../prebuild-install/bin.js' --runtime napi
+} finally {
+    Pop-Location
+}
+```
+
+Use `python -m pip install '.[ios-backup]'` for an encrypted backup. In the next command, replace both example paths. Choose a new output folder whose parent already exists.
+
+```powershell
+python -m hum_local.ios_recover 'C:\path\to\completed iPhone backup' 'C:\private\iphone-history' --node $node
+```
+
+On Windows ARM64, this ran with x64 Node.js 24.18.0 and recovered the expected sessions and profile evidence from encrypted and unencrypted synthetic format-24 backups. It also recovered a format-23 session using `--upgrade-copy`. The encrypted run used one hidden password prompt. The source backup files and directory inventories matched before and after, and recovered version-1 surface measurements were readable by Hum Local. A family iPhone backup still needs to establish which Colgate database it includes and whether it contains processed surface measurements. [Node.js release checksums](https://nodejs.org/dist/v24.18.0/SHASUMS256.txt)
 
 ## Find and copy one database candidate manually
 

@@ -57,12 +57,12 @@ def _stage_plain_candidates(backup, staging, selection):
     return staged
 
 
-def _call_reader(reader, source, *options):
+def _call_reader(reader, source, *options, node="node"):
     try:
-        process = subprocess.run(["node", str(reader), str(source), *options],
+        process = subprocess.run([str(node), str(reader), str(source), *options],
                                  capture_output=True, encoding="utf-8", check=False)
     except FileNotFoundError as error:
-        raise ValueError("Install Node.js and the pinned Realm dependency before recovering an iPhone backup.") from error
+        raise ValueError("Install Node.js and the pinned Realm dependency, or select Node.js with --node.") from error
     if process.returncode:
         message = process.stderr.strip() or f"Realm reader exited with status {process.returncode}."
         raise RuntimeError(message.replace(str(source), "the staged copy"))
@@ -75,7 +75,7 @@ def _call_reader(reader, source, *options):
     return result
 
 
-def _probe_candidates(staged, reader, options):
+def _probe_candidates(staged, reader, options, node):
     candidates = []
     readable = {}
     for entry in staged:
@@ -85,7 +85,7 @@ def _probe_candidates(staged, reader, options):
             continue
         realm_path = entry["path"]
         try:
-            result = _call_reader(reader, realm_path, "--probe", *options)
+            result = _call_reader(reader, realm_path, "--probe", *options, node=node)
             status = result.get("probe_status")
             if status not in PROBE_STATUSES:
                 raise RuntimeError("The Realm reader did not report a recognized probe status.")
@@ -120,7 +120,7 @@ def _publish_exports(staged, destination):
 
 
 def recover_backup(backup: Path, output: Path, *, passphrase=None, selection=None,
-                   upgrade_copy=False, reader: Path = REALM_READER):
+                   upgrade_copy=False, reader: Path = REALM_READER, node: str | Path = "node"):
     """Publish two private exports when exactly one distinct populated Realm is readable."""
     backup = backup.resolve(strict=True)
     destination = realm_destination(backup, output)
@@ -141,7 +141,7 @@ def recover_backup(backup: Path, output: Path, *, passphrase=None, selection=Non
                 staged = stage_encrypted_candidates(backup, passphrase, staging, selection)
         else:
             staged = _stage_plain_candidates(backup, staging, selection)
-        candidates, readable = _probe_candidates(staged, reader, options)
+        candidates, readable = _probe_candidates(staged, reader, options, node)
         summary = {"encrypted": encrypted, "candidates": candidates}
         if len(readable) != 1:
             summary["state"] = "ambiguous" if readable else "no_recoverable_brushings"
@@ -149,8 +149,8 @@ def recover_backup(backup: Path, output: Path, *, passphrase=None, selection=Non
 
         digest, (source, selected) = next(iter(readable.items()))
         rows, profiles = staging / ROWS_FILE, staging / PROFILES_FILE
-        brushing_report = _call_reader(reader, source, "--out", str(rows), *options)
-        profile_report = _call_reader(reader, source, "--profile-report", str(profiles), *options)
+        brushing_report = _call_reader(reader, source, "--out", str(rows), *options, node=node)
+        profile_report = _call_reader(reader, source, "--profile-report", str(profiles), *options, node=node)
         if (brushing_report.get("source_sha256") != digest or profile_report.get("source_sha256") != digest
                 or brushing_report.get("written") != selected["row_count"]):
             raise RuntimeError("The export source or row count changed after inspection.")
@@ -170,10 +170,14 @@ def main(argv=None):
                         help="select one candidate exactly when more than one contains brushings")
     parser.add_argument("--upgrade-copy", action="store_true", help="allow Realm to upgrade disposable copies")
     parser.add_argument("--reader", type=Path, default=REALM_READER, help="path to the local pinned Realm reader")
+    parser.add_argument("--node", type=Path, help="use a specific Node.js executable (use x64 Node.js on Windows)")
     args = parser.parse_args(argv)
     try:
         backup = args.backup.resolve(strict=True)
         destination = realm_destination(backup, args.output)
+        node = args.node.resolve(strict=True) if args.node is not None else "node"
+        if isinstance(node, Path) and not node.is_file():
+            raise ValueError("Select the Node.js executable file.")
         password = None
         if _is_encrypted(backup):
             from .ios_encrypted import encrypted_backend, prompt_password
@@ -182,7 +186,7 @@ def main(argv=None):
             password = prompt_password()
         selection = tuple(args.realm) if args.realm else None
         result = recover_backup(backup, destination, passphrase=password, selection=selection,
-                                upgrade_copy=args.upgrade_copy, reader=args.reader)
+                                upgrade_copy=args.upgrade_copy, reader=args.reader, node=node)
     except (OSError, RuntimeError, sqlite3.Error, TypeError, ValueError) as error:
         parser.exit(1, f"Could not recover iPhone history. {error}\n")
     print(json.dumps(result, indent=2))
