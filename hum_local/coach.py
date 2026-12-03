@@ -5,7 +5,6 @@ import asyncio
 from contextlib import suppress
 from dataclasses import asdict
 from datetime import datetime, timezone
-from hashlib import sha256
 from pathlib import Path
 from secrets import token_hex
 from time import monotonic
@@ -15,12 +14,7 @@ from types import SimpleNamespace
 
 from .cli import observe
 from .motor import MotorCoach, MotorStatus, QUADRANTS, QUADRANT_SECONDS, TARGET_SECONDS
-from .transport import connect, connect_device, discover_devices
-
-
-def handle_alias(identifier):
-    """Use the local transport identifier to route this handle's captures."""
-    return "hum-" + sha256(identifier.casefold().encode("utf-8")).hexdigest()[:16]
+from .transport import connect, connect_device, discover_devices, handle_alias
 
 
 def choices_for(scans):

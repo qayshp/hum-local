@@ -3,11 +3,17 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from hashlib import sha256
 import platform
 
 from bleak import BleakClient, BleakScanner
 
 from .protocol import COMPANY_ID, DEVICE_SERVICE, parse_advertisement
+
+
+def handle_alias(identifier: str) -> str:
+    """Return the stable local alias used when saving an identified handle's captures."""
+    return "hum-" + sha256(identifier.casefold().encode("utf-8")).hexdigest()[:16]
 
 
 def scan_services():
