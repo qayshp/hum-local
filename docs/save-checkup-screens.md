@@ -1,0 +1,29 @@
+# Save Colgate check-up screens
+
+The emailed Colgate Connect export returned profile details but no brushing sessions in the tested shared account. Save the check-ups you want to keep while the app can still show them. Colgate gives **December 11, 2026** as the US account cutoff and asks users to retrieve data before that date. [Account export evidence](export-fields.md#what-the-emailed-request-returned) · [Colgate's retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+
+## Capture the check-ups on the iPhone
+
+1. Select the family profile in Colgate Connect. Open its latest brushing on Home or choose an earlier session from the frequency chart.
+2. Take a screenshot that includes the date, time, duration and any visible coverage. On an iPhone with Face ID, press the side and volume-up buttons together. On a Touch ID iPhone, use the Home button and the side or top button.
+3. Rotate the mouth display and capture additional views if parts of the map are hidden. Keep these views together for the same session. A saved check-up can show a whole-mouth percentage, but the map may contain details the number alone cannot preserve. [Colgate's check-up instructions](https://shop.colgate.com/pages/colgate-connect) · [Colgate's App Store preview](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Apple's screenshot instructions](https://support.apple.com/en-us/102616)
+
+You can find the images under **Screenshots** in Photos. To import them to Windows without a cloud upload, connect the unlocked iPhone by USB, allow the Trust prompt, and import the selected screenshots with Microsoft Photos. Apple Devices on Windows supplies device support. If iCloud Photos has only optimized copies on the iPhone, download the originals before using the USB import. Apple also documents exporting unmodified originals from Photos to connected external storage. [Apple's USB transfer guide](https://support.apple.com/en-us/120267) · [Export unmodified originals](https://support.apple.com/en-us/guide/iphone/iph480caa1f3/ios)
+
+## Keep the originals and the displayed values together
+
+In the Windows bundle, open **History.cmd** and choose **Record check-up**. Choose **Create new** for the first session and **Open existing** to add to a saved archive. Select one or more screenshots of the same session. The form previews the first selected PNG. A checkout can open the same window with `python -m hum_local.history_viewer`.
+
+Enter the person and only the values you can confirm from the screen. Leave uncertain fields blank. Use `2026-12-03` for a visible date or `2026-12-03 07:58` for a visible local time. Enter the duration as seconds or `m:ss`. Enter the coverage percentage when the app displays one. Hum Local keeps the images byte-for-byte, including views with only a color map. It records the transcribed values as displayed values and makes no estimate from the image colors.
+
+Use **Open check-ups** to return to an archive. Select a session to see its saved values, then use **Save original screenshot** to retrieve the file. For a session with several views, **Save original screenshots (.zip)** exports them together. Keep the SQLite archive in a private folder since it holds both the family entries and the originals.
+
+## Include check-ups in a family report
+
+```sh
+python -m hum_local.timeline --checkups private/colgate-checkups.sqlite3 > private/checkups.csv
+python -m hum_local.timeline captures --roster private/family-roster.json \
+  --checkups private/colgate-checkups.sqlite3 --ios-realm private/iphone-brushings.jsonl > private/family-history.csv
+```
+
+The CSV keeps the display duration, coverage, session date, person and image count in `checkup_*` columns. Dates and times without a known offset stay as entered. The combined timeline lists these after rows with known timestamps. Each check-up stays separate from brush captures, Apple Health intervals and app database rows. The CSV references the archive and row number. Keep the SQLite file to retain the images. [Family timeline](../README.md#keep-a-family-timeline)

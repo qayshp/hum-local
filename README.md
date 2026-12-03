@@ -2,7 +2,7 @@
 
 Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop can listen for a handle, time brushing from motor notifications, give a child timed quadrant prompts, and capture motion samples. The history tools cover the two storage protocols found in Colgate Connect for Android. The software runs without a Colgate account.
 
-**Save your data before December 11, 2026.** The tested Colgate Connect email export contains shared-account and profile details. It omits brushing sessions. Save important check-up screens from the app and check Apple Health for any intervals already shared there. In an offline emulator test, Android 2.27.0 cleared its app data when the retirement screen was closed. The separate camera-based hum kids app has its own export path. [Retirement and export details](docs/retirement.md) · [Android test](docs/android-retirement-test.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+**Save your data before December 11, 2026.** The tested Colgate Connect email export contains shared-account and profile details. It omits brushing sessions. Save important check-up screens from the app and check Apple Health for any intervals already shared there. In an offline emulator test, Android 2.27.0 cleared its app data when the retirement screen was closed. The separate camera-based hum kids app has its own export path. [Save check-up screens](docs/save-checkup-screens.md) · [Retirement and export details](docs/retirement.md) · [Android test](docs/android-retirement-test.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
 
 ## Try the local coach
 
@@ -113,6 +113,8 @@ Add `--android-room private/brushings.jsonl` to include Colgate's cached Android
 Add `--apple-health PERSON private/colgate-times.csv` to include an Apple Health export. The timeline keeps its elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
 
 Add `--ios-realm private/iphone-brushings.jsonl` to include sessions recovered from the Colgate iPhone database. The timeline preserves the database's date fields, duration if available, and coverage status. Review the private profile report, then assign sessions using an explicit roster mapping for that export and profile ID. [Review profile links](docs/ios-local-history.md#review-profile-links-before-assigning-history) · [iPhone rows in the family timeline](docs/ios-local-history.md#combine-iphone-rows-with-local-brush-history)
+
+Add `--checkups private/colgate-checkups.sqlite3` to include saved Colgate check-up screens. In the desktop viewer, use **Record check-up** to add the displayed date, duration and coverage alongside the original screenshots. Use **Open check-ups** to see the saved rows and retrieve their images. [Capture and save the check-ups](docs/save-checkup-screens.md)
 
 ## Recover surface times
 

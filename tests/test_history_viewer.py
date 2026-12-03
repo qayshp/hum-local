@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import SkipTest, TestCase
 from unittest.mock import patch
+from zipfile import ZipFile
 
 try:
     import tkinter as tk
@@ -73,6 +74,84 @@ class HistoryWindowIntegration(TestCase):
         self.window.person_filter.set(person)
         self.window.source_filter.set(source)
         self.window.refresh()
+
+    def test_record_open_and_export_screenshot_checkups(self):
+        errors = patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError)
+        errors.start()
+        self.addCleanup(errors.stop)
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            archive = base / "fictional-checkups.sqlite3"
+            images = [base / "front.png", base / "back.png"]
+            for path, color in zip(images, ("green", "blue"), strict=True):
+                image = tk.PhotoImage(master=self.root, width=4, height=4)
+                image.put(color, to=(0, 0, 4, 4))
+                image.write(str(path), format="png")
+            self.window = HistoryWindow(self.root)
+            with (
+                patch("hum_local.history_viewer.filedialog.asksaveasfilename", return_value=str(archive)),
+                patch("hum_local.history_viewer.filedialog.askopenfilenames",
+                      return_value=tuple(map(str, images))),
+            ):
+                form = self.window.record_checkup()
+                form.choose_new()
+                form.choose_images()
+                self.assertEqual(form.thumbnail.width(), 4)
+                for key, value in dict(person="Casey", recorded_at="2026-11-09T23:30+05:30",
+                                       duration="1:04", coverage="87").items():
+                    form.fields[key].set(value)
+                form.save()
+            row, = self.window.visible.values()
+            self.assertEqual(row["checkup_person"], "Casey")
+            self.assertEqual(str(row["checkup_image_count"]), "2")
+            visible, = self.visible_rows()
+            self.assertIn("Casey", visible)
+            self.assertIn("09 Nov 2026, 23:30 +05:30", visible)
+            self.assertIn("Displayed check-up duration · 64 s", self.window.detail.get())
+            self.assertIn("Displayed check-up coverage", self.window.detail.get())
+            self.assertEqual(self.window.save_image_button.winfo_manager(), "pack")
+            complete = base / "two-views.zip"
+            with patch("hum_local.history_viewer.filedialog.asksaveasfilename", return_value=str(complete)):
+                self.window.export_screenshot()
+            with ZipFile(complete) as saved:
+                self.assertEqual([saved.read(name) for name in saved.namelist()],
+                                 [path.read_bytes() for path in images])
+
+            form = self.window.record_checkup()
+            self.assertEqual(form.archive, archive)
+            form.fields["person"].set("Morgan")
+            form.fields["recorded_at"].set("2026-11-10")
+            other = base / "second-session.png"
+            image.put("red", to=(0, 0, 4, 4))
+            image.write(str(other), format="png")
+            with patch("hum_local.history_viewer.filedialog.askopenfilenames", return_value=(str(other),)):
+                form.choose_images()
+            form.save()
+            self.window = HistoryWindow(self.root)
+            with patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(archive)):
+                self.window.open_checkups()
+            self.apply_filters("Person · Morgan", "Colgate check-up")
+            item, = self.window.table.get_children()
+            self.window.table.selection_set(item)
+            self.window.show_detail()
+            self.assertIn("10 Nov 2026", self.visible_rows()[0])
+            self.assertIn("No percentage was entered", self.window.detail.get())
+            one = base / "original.png"
+            with patch("hum_local.history_viewer.filedialog.asksaveasfilename", return_value=str(one)):
+                self.window.export_screenshot()
+            self.assertEqual(one.read_bytes(), other.read_bytes())
+
+            report = base / "summary.csv"
+            write_report(report, list(row), [row.values()])
+            with patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(report)):
+                self.window.open_report()
+            self.window.table.selection_set(self.window.table.get_children()[0])
+            self.window.show_detail()
+            self.assertIn("Displayed check-up coverage", self.window.detail.get())
+            self.assertFalse(self.window.save_image_button.winfo_manager())
+            with patch("hum_local.history_viewer.filedialog.asksaveasfilename") as save:
+                self.window.export_screenshot()
+                save.assert_not_called()
 
     def test_family_and_source_filters_intersect_without_claiming_unassigned_records(self):
         self.window = HistoryWindow(self.root)

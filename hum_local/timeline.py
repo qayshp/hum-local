@@ -10,6 +10,7 @@ from math import isfinite
 from pathlib import Path
 import sys
 
+from .checkups import read_checkups
 from .history_archive import archived_frames
 from .stored_file import decode_stored_file
 from .surfaces import default_checkup, surface_times
@@ -26,6 +27,8 @@ IOS_DATES = ("ios_created_by_user_at", "ios_assigned_date", "ios_end_date")
 IOS_FIELDS = ("ios_realm_row", "ios_profile_object_id", *IOS_DATES, "ios_reported_timestamp",
               "ios_duration_ms", "ios_reported_duration", "ios_coverage_status",
               "ios_surfaces_with_times", "ios_reported_checkup_average", "ios_profile_object_id_type")
+CHECKUP_FIELDS = ("checkup_row", "checkup_person", "checkup_recorded_at", "checkup_duration_seconds",
+                  "checkup_coverage_percent", "checkup_image", "checkup_image_count")
 
 
 def observed(path, profile):
@@ -259,25 +262,37 @@ def _ios_rows(path, people, with_person):
                    *coverage, average, kind)
 
 
-def _app_columns(room, health, ios):
-    if not (room or health or ios):
+def _checkup_rows(path, with_person):
+    for entry in read_checkups(path):
+        person = entry["person"]
+        row = (None, None, None, "Colgate check-up", "transcribed", str(path))
+        if with_person:
+            row = (*row, person)
+        yield (*row, entry["id"], person, entry["recorded_at"], entry["duration_seconds"],
+               entry["coverage_percent"], entry["screenshot_name"], entry["screenshot_count"])
+
+
+def _app_columns(room, health, ios, checkups):
+    if not (room or health or ios or checkups):
         return ()
     return (*(ROOM_FIELDS if room else ("source_line",)),
-            *(HEALTH_FIELDS if health else ()), *(IOS_FIELDS if ios else ()))
+            *(HEALTH_FIELDS if health else ()), *(IOS_FIELDS if ios else ()),
+            *(CHECKUP_FIELDS if checkups else ()))
 
 
-def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False):
+def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False, checkups=False):
     """Return the exported column order for the sources present in a report."""
-    return (*FIELDS, *(("person",) if roster else ()), *_app_columns(android_room, apple_health, ios_realm))
+    return (*FIELDS, *(("person",) if roster else ()),
+            *_app_columns(android_room, apple_health, ios_realm, checkups))
 
 
-def _chronological_date(row, ios_indexes):
+def _chronological_date(row, saved_date_indexes):
     if row[1] is not None:
         date = datetime.fromisoformat(row[1])
         if date.utcoffset() is None:
             raise ValueError("Combined timelines require timestamps with an explicit time zone.")
         return date
-    for index in ios_indexes:
+    for index in saved_date_indexes:
         value = row[index]
         if isinstance(value, str):
             try:
@@ -297,7 +312,7 @@ def _stored_row(profile, frame, file):
             f"device status {record.header_status}", file)
 
 
-def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=()):
+def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=(), checkups=()):
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
     rows = []
@@ -307,8 +322,9 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
     room_inputs = list(android_room)
     health_inputs = list(apple_health)
     ios_inputs = list(ios_realm)
-    if root is None and not (archive_inputs or room_inputs or health_inputs or ios_inputs):
-        raise ValueError("Supply a capture directory, a Hum archive, or an app export.")
+    checkup_inputs = list(checkups)
+    if root is None and not (archive_inputs or room_inputs or health_inputs or ios_inputs or checkup_inputs):
+        raise ValueError("Supply a capture directory, a Hum archive, a check-up archive, or an app export.")
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
         raise ValueError("An Android Room export was supplied more than once.")
@@ -325,6 +341,10 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
     if len(archive_paths) != len(archive_inputs) or archive_paths & imported_paths:
         raise ValueError("A Hum archive was supplied more than once.")
     imported_paths |= archive_paths
+    checkup_paths = {path.resolve() for path in checkup_inputs}
+    if len(checkup_paths) != len(checkup_inputs) or checkup_paths & imported_paths:
+        raise ValueError("A check-up archive was supplied more than once.")
+    imported_paths |= checkup_paths
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
@@ -372,7 +392,7 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
             seen.add(digest)
     if owners is not None:
         rows = [(*row, owners.get(row[0])) for row in rows]
-    app_fields = _app_columns(room_inputs, health_inputs, ios_inputs)
+    app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs)
     if app_fields:
         source_index = len(FIELDS) + int(owners is not None)
         app_padding = (None,) * len(app_fields)
@@ -383,13 +403,16 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                                                for row in _health_rows(profile, path, owners, people))),
             (("source_line", *IOS_FIELDS), (row for path in ios_inputs
                                             for row in _ios_rows(path, ios_people, owners is not None))),
+            (CHECKUP_FIELDS, (row for path in checkup_inputs
+                              for row in _checkup_rows(path, owners is not None))),
         )
         for fields, source_rows in incoming:
             for row in source_rows:
                 app_values = dict(zip(fields, row[source_index:], strict=True))
                 rows.append((*row[:source_index], *(app_values.get(field) for field in app_fields)))
-        ios_indexes = tuple(source_index + app_fields.index(field) for field in IOS_DATES if field in app_fields)
-        rows.sort(key=lambda row: (_chronological_date(row, ios_indexes), row[3], row[5], row[source_index] or 0))
+        saved_dates = (*IOS_DATES, "checkup_recorded_at")
+        saved_date_indexes = tuple(source_index + app_fields.index(field) for field in saved_dates if field in app_fields)
+        rows.sort(key=lambda row: (_chronological_date(row, saved_date_indexes), row[3], row[5], row[source_index] or 0))
     else:
         rows.sort(key=lambda row: (row[0], datetime.fromisoformat(row[1]), row[3]))
     return rows
@@ -412,16 +435,18 @@ def main(argv=None):
                         help="profile alias and CSV or JSONL from tools/apple_health_brushings.py (repeat to add more)")
     parser.add_argument("--ios-realm", type=Path, action="append", default=[],
                         help="JSON Lines export from tools/ios-realm/read.mjs (repeat to add more)")
+    parser.add_argument("--checkups", type=Path, action="append", default=[],
+                        help="check-up screenshot archive (repeat to add more)")
     args = parser.parse_args(argv)
     try:
         health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
         rows = timeline(args.root, args.roster, archives=args.archive, android_room=args.android_room,
-                        apple_health=health_inputs, ios_realm=args.ios_realm)
+                        apple_health=health_inputs, ios_realm=args.ios_realm, checkups=args.checkups)
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
-                                   apple_health=args.apple_health, ios_realm=args.ios_realm))
+                                   apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups))
     writer.writerows(rows)
 
 

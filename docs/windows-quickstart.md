@@ -20,6 +20,8 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 
 **History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open archive** for a Hum Local brushing database, **Open report** for a saved Hum Local timeline CSV, or **Open iPhone export** for brushing rows recovered from an iPhone Realm database.
 
+Use **Record check-up** to save the displayed values and one or more original screenshots from Colgate Connect. **Open check-ups** reopens the private archive. [Save check-up screens](https://github.com/qayshp/hum-local/blob/main/docs/save-checkup-screens.md)
+
 Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people and handles in local captures, archives, or iPhone exports. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline) · [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
 
 ```powershell

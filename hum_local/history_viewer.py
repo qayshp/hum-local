@@ -5,6 +5,8 @@ import csv
 from datetime import date, datetime
 from math import isfinite
 from pathlib import Path
+import sqlite3
+import struct
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
@@ -18,7 +20,10 @@ ACCENT = "#17614f"
 MISSING = "—"
 ALL_PEOPLE = "All people"
 ALL_SOURCES = "All sources"
+CHECKUP_ARCHIVE = "check-up archive"
+DB_FILETYPES = [("SQLite archives", "*.sqlite3 *.sqlite *.db"), ("All files", "*")]
 DURATION_FIELDS = (
+    ("checkup_duration_seconds", 1, "Displayed check-up duration"),
     ("active_seconds", 1, "Motor time"),
     ("app_duration_seconds", 1, "Saved Android duration"),
     ("ios_duration_ms", 1000, "Saved iPhone duration"),
@@ -53,7 +58,7 @@ def read_report(path):
 
 
 def _person(record):
-    person = record.get("person")
+    person = record.get("person") or record.get("checkup_person")
     if person:
         return f"Person · {person}", person
     alias = record.get("profile")
@@ -66,7 +71,10 @@ def _person(record):
 
 def _when(record):
     day_only = None
-    for key, label in DATE_FIELDS:
+    fields = DATE_FIELDS
+    if record.get("source") == "Colgate check-up":
+        fields = (("checkup_recorded_at", "Displayed check-up date"),)
+    for key, label in fields:
         raw = record.get(key)
         if not raw:
             continue
@@ -80,7 +88,12 @@ def _when(record):
         except (TypeError, ValueError, OverflowError, OSError):
             continue
         time_of_day = local.hour * 3600 + local.minute * 60 + local.second + local.microsecond / 1e6
-        return local.toordinal(), time_of_day, local.strftime("%d %b %Y, %H:%M"), label, raw
+        display = local.strftime("%d %b %Y, %H:%M")
+        if key == "checkup_recorded_at":
+            display = value.strftime("%d %b %Y, %H:%M")
+            if value.utcoffset() is not None:
+                display += " " + value.isoformat(timespec="minutes").split("T")[1][5:]
+        return local.toordinal(), time_of_day, display, label, raw
     return day_only or (0, -1, MISSING, "Date unavailable", "")
 
 
@@ -99,6 +112,11 @@ def _duration(record):
 
 
 def _coverage(record):
+    displayed = record.get("checkup_coverage_percent")
+    if displayed not in (None, ""):
+        return f"{displayed}%", f"{displayed}% · Displayed check-up coverage"
+    if record.get("source") == "Colgate check-up" and record.get("checkup_image"):
+        return "See screenshot", "See the original check-up screenshots for coverage. No percentage was entered."
     percent = record.get("default_checkup_percent")
     if percent not in (None, ""):
         return f"{percent}%", f"{percent}% · Recomputed with the default Android scoring rule"
@@ -148,6 +166,10 @@ class HistoryWindow:
         heading.pack(fill="x", padx=24, pady=(20, 8))
         tk.Label(heading, text="Brushing history", bg=PAPER, fg=INK,
                  font=(family, 24, "bold")).pack(side="left")
+        ttk.Button(heading, text="Record check-up…", command=self.record_checkup,
+                   style="History.Open.TButton").pack(side="right")
+        ttk.Button(heading, text="Open check-ups…", command=self.open_checkups,
+                   style="History.TButton").pack(side="right", padx=6)
         actions = tk.Frame(root, bg=PAPER)
         actions.pack(fill="x", padx=24, pady=(0, 12))
         for text, command, button_style in (
@@ -194,9 +216,12 @@ class HistoryWindow:
         detail = tk.Label(panel, textvariable=self.detail, anchor="w", justify="left", bg="#e8f2ec", fg=INK,
                           font=(family, 11), padx=14, pady=10)
         detail.pack(fill="x")
+        self.save_image_button = ttk.Button(panel, text="Save original screenshot…",
+                                            command=self.export_screenshot, style="History.TButton")
         panel.bind("<Configure>", lambda event: detail.configure(wraplength=max(1, event.width - 28)))
 
     def load_records(self, records, title):
+        self.loaded_input = None
         self.records = sorted(records, key=lambda record: _when(record)[:2], reverse=True)
         self.report_title = title
         people = sorted({_person(row)[0] for row in self.records}, key=str.casefold)
@@ -224,6 +249,7 @@ class HistoryWindow:
         self.show_detail()
 
     def show_detail(self, event=None):
+        self.save_image_button.pack_forget()
         selection = self.table.selection()
         if not selection or selection[0] not in self.visible:
             self.detail.set("Select a session to see its details." if self.visible else "No sessions to show.")
@@ -233,6 +259,15 @@ class HistoryWindow:
         date_detail = f"{date_label} · {raw_date}" if raw_date else date_label
         source = record.get("source") or "Unknown source"
         notes = [source, date_detail, _duration(record)[1], _coverage(record)[1]]
+        image_count = str(record.get("checkup_image_count") or 1)
+        multiple = image_count.isdecimal() and image_count not in {"0", "1"}
+        if record.get("checkup_image"):
+            notes.append(f"{image_count} original screenshots · {record['checkup_image']} first" if multiple else
+                         f"Original screenshot · {record['checkup_image']}")
+        if self.loaded_input and self.loaded_input[1] == CHECKUP_ARCHIVE and record.get("checkup_row"):
+            self.save_image_button.configure(text="Save original screenshots (.zip)…" if multiple
+                                             else "Save original screenshot…")
+            self.save_image_button.pack(anchor="w", padx=14, pady=(0, 10))
         status = record.get("status")
         if status == "interrupted":
             notes.append("The motor observation was interrupted.")
@@ -252,6 +287,10 @@ class HistoryWindow:
         try:
             if kind == "report":
                 records = read_report(path)
+            elif kind == CHECKUP_ARCHIVE:
+                columns = report_columns(roster=self.roster is not None, checkups=True)
+                rows = timeline(None, self.roster, checkups=(path,))
+                records = [dict(zip(columns, row, strict=True)) for row in rows]
             else:
                 ios = kind == "iPhone export"
                 archive = kind == "Hum archive"
@@ -262,7 +301,7 @@ class HistoryWindow:
             self.load_records(records, path.name)
             self.loaded_input = path, kind
             return True
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, sqlite3.Error) as error:
             messagebox.showerror("Could not open brushing history", str(error), parent=self.root)
             return False
 
@@ -283,6 +322,48 @@ class HistoryWindow:
                                                          ("All files", "*")])
         if filename:
             self._load(Path(filename), "Hum archive")
+
+    def open_checkups(self):
+        filename = filedialog.askopenfilename(parent=self.root, title="Open a check-up archive", filetypes=DB_FILETYPES)
+        if filename:
+            self._load(Path(filename), CHECKUP_ARCHIVE)
+
+    def record_checkup(self):
+        archive = self.loaded_input[0] if self.loaded_input and self.loaded_input[1] == CHECKUP_ARCHIVE else None
+        return CheckupDialog(self, archive)
+
+    def show_saved_checkup(self, path, row_id):
+        if self._load(path, CHECKUP_ARCHIVE):
+            for item, record in self.visible.items():
+                if str(record.get("checkup_row")) == str(row_id):
+                    self.table.selection_set(item)
+                    self.table.see(item)
+                    self.show_detail()
+                    break
+        else:
+            self.status.set(f"Saved check-up {row_id} to {path.name}. Reopen the archive to view it.")
+
+    def export_screenshot(self):
+        from .checkups import save_screenshot, save_screenshots_zip
+
+        selection = self.table.selection()
+        if not selection or not self.loaded_input or self.loaded_input[1] != CHECKUP_ARCHIVE:
+            return
+        record = self.visible.get(selection[0], {})
+        if not record.get("checkup_row"):
+            return
+        multiple = int(record.get("checkup_image_count") or 1) > 1
+        original = Path(record["checkup_image"])
+        suggested = f"{original.stem}-views.zip" if multiple else original.name
+        filename = filedialog.asksaveasfilename(parent=self.root, title="Save original screenshots" if multiple
+                                                else "Save original screenshot", initialfile=suggested)
+        if filename:
+            try:
+                export = save_screenshots_zip if multiple else save_screenshot
+                export(self.loaded_input[0], int(record["checkup_row"]), Path(filename))
+                self.status.set(f"Saved {Path(filename).name}")
+            except (OSError, ValueError, sqlite3.Error) as error:
+                messagebox.showerror("Could not save screenshot", str(error), parent=self.root)
 
     def open_iphone(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a saved iPhone brushing export",
@@ -309,12 +390,131 @@ class HistoryWindow:
             self.status.set("Roster selected for local history files.")
 
 
+class CheckupDialog(tk.Toplevel):
+    def __init__(self, viewer, archive):
+        super().__init__(viewer.root)
+        self.viewer = viewer
+        self.archive = archive
+        self.images = ()
+        self.title("Record a Colgate check-up")
+        self.transient(viewer.root)
+        self.configure(bg=PAPER)
+        self.resizable(False, False)
+        form = tk.Frame(self, bg=PAPER, padx=18, pady=16)
+        form.pack(fill="both", expand=True)
+        self.archive_label = tk.StringVar(self, value=archive.name if archive else "Choose a private archive")
+        self.image_label = tk.StringVar(self, value="Choose one or more views of this check-up")
+        self.fields = {}
+
+        def label(text, row):
+            tk.Label(form, text=text, anchor="w", bg=PAPER, fg=INK).grid(row=row, column=0, sticky="w",
+                                                                       padx=(0, 12), pady=5)
+
+        label("Archive", 0)
+        tk.Label(form, textvariable=self.archive_label, anchor="w", bg=PAPER, fg=MUTED,
+                 wraplength=330).grid(row=0, column=1, columnspan=2, sticky="w")
+        ttk.Button(form, text="Open existing…", command=self.choose_existing).grid(row=1, column=1, sticky="ew")
+        ttk.Button(form, text="Create new…", command=self.choose_new).grid(row=1, column=2, sticky="ew")
+        for row, (key, caption) in enumerate((
+                ("person", "Person"),
+                ("recorded_at", "Displayed date and time (optional)"),
+                ("duration", "Displayed duration (seconds or m:ss)"),
+                ("coverage", "Displayed coverage % (optional)")), start=2):
+            label(caption, row)
+            value = tk.StringVar(self)
+            self.fields[key] = value
+            entry = ttk.Entry(form, textvariable=value, width=34)
+            entry.grid(row=row, column=1, columnspan=2, sticky="ew")
+            if key == "person":
+                entry.focus_set()
+        tk.Label(form, text="Enter a date such as 2026-12-01 or 2026-12-01T20:15-08:00.",
+                 bg=PAPER, fg=MUTED).grid(row=6, column=0, columnspan=3, sticky="w", pady=(2, 10))
+        label("Screenshots", 7)
+        ttk.Button(form, text="Choose images…", command=self.choose_images, takefocus=True).grid(
+            row=7, column=1, columnspan=2, sticky="ew")
+        tk.Label(form, textvariable=self.image_label, bg=PAPER, fg=MUTED, wraplength=440,
+                 justify="left").grid(row=8, column=0, columnspan=3, sticky="w")
+        self.preview = tk.Label(form, bg=PAPER)
+        self.thumbnail = None
+        buttons = tk.Frame(form, bg=PAPER)
+        buttons.grid(row=10, column=0, columnspan=3, sticky="e", pady=(14, 0))
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="left", padx=5)
+        ttk.Button(buttons, text="Save check-up", style="History.Open.TButton", command=self.save,
+                   takefocus=True).pack(side="left")
+        self.bind("<Control-s>", lambda event: self.save())
+        self.bind("<Escape>", lambda event: self.destroy())
+        self.grab_set()
+
+    def choose_existing(self):
+        filename = filedialog.askopenfilename(parent=self, title="Choose a check-up archive", filetypes=DB_FILETYPES)
+        if filename:
+            self.archive = Path(filename)
+            self.archive_label.set(self.archive.name)
+
+    def choose_new(self):
+        filename = filedialog.asksaveasfilename(parent=self, title="Create a check-up archive", filetypes=DB_FILETYPES,
+                                                defaultextension=".sqlite3", confirmoverwrite=False)
+        if filename:
+            path = Path(filename)
+            if path.exists():
+                messagebox.showerror("Archive already exists", "Use Open existing to add to this archive.", parent=self)
+                return
+            self.archive = path
+            self.archive_label.set(path.name)
+
+    def choose_images(self):
+        files = filedialog.askopenfilenames(parent=self, title="Choose screenshots from one check-up",
+                                            filetypes=[("Screenshots", "*.png *.jpg *.jpeg *.heic *.heif"),
+                                                       ("All files", "*")])
+        if files:
+            self.images = tuple(Path(name) for name in files)
+            count = len(self.images)
+            self.image_label.set(self.images[0].name if count == 1 else f"{count} views · {self.images[0].name} first")
+            self.preview.grid_remove()
+            self.preview.configure(image="")
+            self.thumbnail = None
+            first = self.images[0]
+            if first.suffix.lower() == ".png":
+                try:
+                    with first.open("rb") as stream:
+                        header = stream.read(24)
+                    if len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+                        return
+                    width, height = struct.unpack(">II", header[16:])
+                    if not (0 < width <= 8192 and 0 < height <= 8192 and width * height <= 16_000_000):
+                        return
+                    original = tk.PhotoImage(master=self, file=str(first), format="png")
+                    scale = max(1, (width + 239) // 240, (height + 179) // 180)
+                    self.thumbnail = original.subsample(scale)
+                except (OSError, tk.TclError):
+                    return
+                self.preview.configure(image=self.thumbnail)
+                self.preview.grid(row=9, column=0, columnspan=3, sticky="w", pady=(5, 0))
+
+    def save(self):
+        from .checkups import add_checkup
+
+        if not self.archive or not self.images:
+            messagebox.showerror("Check-up needs a destination and images",
+                                 "Choose an archive and at least one screenshot.", parent=self)
+            return
+        try:
+            values = {key: var.get().strip() for key, var in self.fields.items()}
+            row_id = add_checkup(self.archive, **values, screenshots=self.images)
+        except (OSError, ValueError, sqlite3.Error) as error:
+            messagebox.showerror("Could not record check-up", str(error), parent=self)
+            return
+        self.destroy()
+        self.viewer.show_saved_checkup(self.archive, row_id)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     start = parser.add_mutually_exclusive_group()
     start.add_argument("--report", type=Path, help="open a saved Hum Local CSV report")
     start.add_argument("--captures", type=Path, help="open a directory of local capture subfolders")
     start.add_argument("--archive", type=Path, help="open a Hum Local brushing archive database")
+    start.add_argument("--checkups", type=Path, help="open a Colgate check-up screenshot archive")
     parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
     root = tk.Tk()
@@ -323,6 +523,8 @@ def main(argv=None):
         root.after_idle(window._load, options.report, "report")
     elif options.archive:
         root.after_idle(window._load, options.archive, "Hum archive")
+    elif options.checkups:
+        root.after_idle(window._load, options.checkups, CHECKUP_ARCHIVE)
     elif options.captures and options.captures.is_dir():
         root.after_idle(window._load, options.captures, "capture folder")
     root.mainloop()
