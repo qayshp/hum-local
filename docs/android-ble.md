@@ -1,6 +1,6 @@
-# BLE behavior in Colgate Connect 2.27.0
+# BLE behavior across Colgate Connect releases
 
-These observations come from the signed Android app. The identifiers refer to raw DEX class names. Actual services and firmware behavior should be recorded per brush. [APK fingerprints and reproducible tools](android-releases.md)
+The main trace follows the signed 2.27.0 Android app. The identifiers refer to raw DEX class names. The release comparison below traces earlier implementations of the same operations. [APK fingerprints and reproducible tools](android-releases.md) · [Cross-release comparison](#cross-release-comparison)
 
 ## GATT layout and model selection
 
@@ -63,3 +63,22 @@ The common raw parser `au0.b.a` reads the following 20-byte prefix, little-endia
 The app applies scale and offsets to these vectors and a rotation matrix to the magnetometer. The raw parser waits for the magnetometer matrix before delivering calibrated samples. An independent logger can record integer counts while calibration is under investigation. The timestamp field has a 16-bit range, so preserve the raw tick and a local monotonic receive timestamp for ordering.
 
 Live confidence, tooth location, and coverage require another stage. `bt0.d` converts timestamp, acceleration and gyroscope into native KML `RawData`. The application packages `libkml_jni.so`, including supervised brushing processing and checkup routines. The raw stream itself carries nine sensor axes and timing. A timed zone prompt is feasible independently. Automatically labeling mouth zones needs a validated mapping or inference implementation and reference data. A useful validation trial has an adult move the brush through a known, recorded sequence while comparing local samples and the official app's reported zones from separate trials.
+
+## Cross-release comparison
+
+The signed base APKs for 1.16.0, 1.16.1, 2.17.0 and 2.18.0 contain the same brush clock, sensor calibration, raw motion and classic file command layouts as 2.27.0. The table identifies methods in `classes3.dex`. The hexadecimal numbers are code-item offsets for the clock setter, raw motion parser and file-count request, respectively.
+
+| Release (Android version code) | Clock setter and calendar encoder | Calibration and raw motion | File session open and count | Code-item offsets |
+|---|---|---|---|---|
+| 1.16.0 (5738) | `wd0.j2.a0`, `td0.c.e` | `wd0.j2.F2/G2/I2/S/v1`, `de0.b.a` | `be0.p.a`, `be0.v0.a` | `45a9f0 / 25ef30 / 1815a8` |
+| 1.16.1 (5744) | Same methods as 1.16.0 | Same methods as 1.16.0 | Same methods as 1.16.0 | `45ac88 / 25f098 / 181710` |
+| 2.17.0 (6825) | `pl0.n2.f0`, `ml0.c.e` | `pl0.n2.S2/T2/V2/V/E1`, `wl0.b.a` | `ul0.o.a`, `ul0.z.e` | `3e96d0 / 44f76c / 4393cc` |
+| 2.18.0 (6829) | `gp0.n2.g0`, `dp0.c.e` | `gp0.n2.S2/T2/V2/W/E1`, `np0.b.a` | `lp0.o.a`, `lp0.z.e` | `345fe0 / 3e24fc / 3c0fc8` |
+| 2.27.0 (7002) | `tt0.n2.g0`, `qt0.c.e` | `tt0.n2.S2/T2/V2/W/E1`, `au0.b.a` | `yt0.o.a`, `yt0.z.e` | `3fa0a0 / 1848b4 / 47af3c` |
+
+- **Clock.** Each builder allocates seven bytes, writes `33`, and serializes six calendar fields starting with year minus 2000. The date writers convert to offset zero. The offset constants for 1.16.0, 2.17.0 and 2.18.0 are initialized in `classes4.dex` by `du0.q`, `z31.s` and `l71.s`. [Clock encoding](clock-calibration.md#set-the-clock-on-one-brush)
+- **Calibration.** The matrix loaders request `42 00` through `42 02`, skip two reply bytes, then read three little-endian floats per column. The offset getter embeds the literal two-byte array `42 03`. The sensitivity getter sends `43` and skips one byte before reading three floats. The 1.16.0, 2.17.0 and 2.18.0 vector methods (`qe0.c.b`, `jm0.c.b`, `aq0.c.b`) also update X, Y and Z in place in the same order as 2.27.0. [Calibration math](clock-calibration.md#read-a-handles-motion-calibration)
+- **Live stream.** The raw-only control path sets byte 0 to the enable flag, clears byte 1, fixes byte 2 at `32` hex and copies the hand flag into byte 3. Each notification parser reads one unsigned little-endian tick divided by 50, followed by nine signed little-endian 16-bit sensor values. [Sensor layout](#live-motion)
+- **Queued history.** All the compared file clients open with `00 00`, count with `01 01`, select by type with `02 01`, stream with `03`, optionally issue `04` and close with `00 01`. The file count follows the status byte as a signed 16-bit little-endian value. In 1.16.0, `be0.v0.G` conditionally calls the `04` builder `v`. In 2.17.0 and 2.18.0, `ul0.z.t` and `lp0.z.t` conditionally call `n`. One file-type difference lies outside the classic path. The 1.16.x enum `be0.c1` lists BRUSHING, PLAQLESS and GLINT. By 2.17.0, `ul0.i0` adds PULSE_ADOPT as type 04. BRUSHING remains type 01. [File request and response fields](#file-transfer-for-he1-and-hb1)
+
+These comparisons establish what the Android clients send and parse. A given handle's firmware determines which commands it accepts and how its queue changes after each operation.

@@ -88,12 +88,12 @@ class SensorTransport(IsolatedAsyncioTestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "capture.jsonl"
             with self.assertRaisesRegex(TimeoutError, "sensor scale"):
-                await imu(client, SimpleNamespace(out=path, with_scales=True))
+                await imu(client, SimpleNamespace(out=path, with_scales=True, with_calibration=False))
             self.assertFalse(path.exists())
             client.stop_notify.assert_awaited_once()
             path.write_text("existing data", encoding="utf-8")
             with self.assertRaises(FileExistsError):
-                await imu(client, SimpleNamespace(out=path, with_scales=True))
+                await imu(client, SimpleNamespace(out=path, with_scales=True, with_calibration=False))
             self.assertEqual(path.read_text(encoding="utf-8"), "existing data")
             client.write_gatt_char.assert_awaited_once()
 

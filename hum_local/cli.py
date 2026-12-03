@@ -13,12 +13,13 @@ from time import monotonic
 from bleak.exc import BleakError
 
 from . import transport
+from .clock import sync_clock
 from .device_info import inventory_for
 from .history import first_file, records_count
 from .legacy_history import peek_legacy
 from .motor import MotorCoach, decode_motor_status
 from .protocol import CHARACTERISTICS, SERVICES, characteristic
-from .sensors import decode_raw, read_scale_factors, stream_raw
+from .sensors import decode_raw, read_calibration, read_scale_factors, stream_raw
 
 
 def seconds(value: str) -> float:
@@ -112,6 +113,8 @@ def parser():
     scan.add_argument("--seconds", type=seconds, default=12)
     for name, help_text in [
         ("info", "read a selected brush's name, battery, versions and pending count"),
+        ("sync-clock", "set one selected brush's clock to the computer's current UTC time"),
+        ("calibration", "read one selected brush's sensor scale factors, matrix and offsets"),
         ("inspect", "list a selected brush's services and characteristics"),
         ("count", "read the stored brushing count"),
         ("peek", "save the first classic brushing file from a file-service handle"),
@@ -123,6 +126,7 @@ def parser():
         command.add_argument("identifier", help="identifier from scan on this computer")
         if name == "info":
             command.add_argument("--serial", action="store_true", help="also query the device serial number")
+            command.add_argument("--modes", action="store_true", help="also query current and available brushing modes")
         if name in {"peek", "peek-legacy"}:
             command.add_argument("--out", type=Path, required=True, help="new file for the brush data")
         if name == "observe":
@@ -135,17 +139,26 @@ def parser():
             command.add_argument("--hand", choices=["left", "right"], required=True)
             command.add_argument("--out", type=Path, required=True, help="new JSON lines file")
             command.add_argument("--profile", required=True, help="local alias for this brush")
-            command.add_argument("--with-scales", action="store_true",
-                                 help="also read sensor sensitivity and save scaled axes")
+            corrections = command.add_mutually_exclusive_group()
+            corrections.add_argument("--with-scales", action="store_true",
+                                     help="also read sensor sensitivity and save scaled axes")
+            corrections.add_argument("--with-calibration", action="store_true",
+                                     help="read HE1/HB1 calibration and save corrected axes")
     return result
 
 
 async def imu(client, args):
     if args.out.exists():
         raise FileExistsError(f"Choose a new capture path. {args.out} already exists.")
-    scales = await read_scale_factors(client) if args.with_scales else None
+    calibration = await read_calibration(client) if args.with_calibration else None
+    scales = calibration.scales if calibration else None
+    if args.with_scales:
+        scales = await read_scale_factors(client)
     with args.out.open("x", encoding="utf-8") as output:
         counts = Counter()
+        if calibration is not None:
+            print(json.dumps(dict(event="sensor_calibration", profile=args.profile, hand=args.hand,
+                                  utc=stamp(), **asdict(calibration))), file=output, flush=True)
         if scales is not None:
             print(json.dumps(dict(event="sensor_scales", profile=args.profile, hand=args.hand,
                                   utc=stamp(), factors=asdict(scales))), file=output, flush=True)
@@ -159,6 +172,8 @@ async def imu(client, args):
                 row.update(asdict(sample))
                 if scales is not None:
                     row["scaled_axes"] = scales.scale(sample)
+                if calibration is not None:
+                    row["calibrated_axes"] = calibration.apply(sample)
                 counts["samples"] += 1
             except ValueError:
                 counts["unknown_packets"] += 1
@@ -184,10 +199,15 @@ async def run(args):
         print(json.dumps(await transport.discover(args.seconds), indent=2, ensure_ascii=False))
         return
     if args.command == "info":
-        print(json.dumps(await inventory_for(args.identifier, include_serial=args.serial), indent=2))
+        print(json.dumps(await inventory_for(args.identifier, include_serial=args.serial,
+                                              include_modes=args.modes), indent=2))
         return
     async with transport.connect(args.identifier) as client:
-        if args.command == "inspect":
+        if args.command == "sync-clock":
+            print(json.dumps(await sync_clock(client)))
+        elif args.command == "calibration":
+            print(json.dumps(asdict(await read_calibration(client)), indent=2))
+        elif args.command == "inspect":
             print(json.dumps(inventory(client), indent=2))
         elif args.command == "count":
             print(json.dumps(dict(pending_brushings=await records_count(client))))

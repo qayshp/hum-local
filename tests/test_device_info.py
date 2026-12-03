@@ -99,6 +99,16 @@ class DeviceInformation(IsolatedAsyncioTestCase):
             self.assertEqual("serial" in data, include)
             self.assertFalse(callbacks)
 
+    async def test_modes_only_send_the_one_byte_getter(self):
+        client, replies, writes, _ = fixture()
+        args = parser().parse_args(["info", "id", "--modes"])
+        replies[b"\x50"] = bytes.fromhex("50010102030487")
+        data = await read_inventory(client, Advertisement(6, False), include_modes=args.modes)
+        self.assertEqual(writes[-1], b"\x50")
+        self.assertEqual(data["brushing_modes"], {"current": "Slow", "current_code": 1,
+                         "available": ["Regular", "Slow", "Strong"], "available_mask": 0x87,
+                         "last_update_epoch_seconds": 0x04030201})
+
     async def test_optional_failures_do_not_hide_available_fields(self):
         client, replies, _, callbacks = fixture()
         del replies[b"\x38"]

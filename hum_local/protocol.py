@@ -14,22 +14,33 @@ def characteristic(group: int, number: int) -> str:
 
 async def read_parameter(client, opcode: int, *, timeout=5) -> bytes:
     """Send a one-byte parameter getter and await its matching notification."""
+    return await exchange_parameter(client, opcode, bytes, timeout=timeout)
+
+
+async def exchange_parameter(client, opcode: int, make_body, *, reply_prefix=None, timeout=5) -> bytes:
+    """Build the body once subscribed and await a notification with the specified prefix."""
     channel = client.services.get_characteristic(characteristic(4, 2))
     if channel is None or not {"notify", "indicate"}.intersection(channel.properties):
         raise ValueError("The handle has no device-parameter notification channel.")
     if not {"write", "write-without-response"}.intersection(channel.properties):
         raise ValueError("The handle cannot receive a parameter query.")
     request = bytes([opcode])
+    prefix = request if reply_prefix is None else reply_prefix
+    if not prefix.startswith(request):
+        raise ValueError("Expected a reply prefix beginning with the request opcode.")
     reply = asyncio.get_running_loop().create_future()
+    sent = False
 
     def receive(_, data):
-        if data[:1] == request and not reply.done():
+        if sent and data.startswith(prefix) and not reply.done():
             reply.set_result(bytes(data))
 
     async with asyncio.timeout(timeout):
         await client.start_notify(channel, receive)
         try:
-            await client.write_gatt_char(channel, request, response="write" in channel.properties)
+            payload = request + make_body()
+            sent = True
+            await client.write_gatt_char(channel, payload, response="write" in channel.properties)
             return await reply
         finally:
             if client.is_connected:

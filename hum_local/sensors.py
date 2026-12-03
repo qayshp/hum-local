@@ -6,7 +6,7 @@ import math
 import struct
 from time import monotonic
 
-from .protocol import characteristic, read_parameter
+from .protocol import characteristic, exchange_parameter, read_parameter
 
 
 @dataclass(frozen=True)
@@ -50,6 +50,48 @@ async def read_scale_factors(client) -> SensorScales:
     if not all(math.isfinite(value) and value != 0 for value in values):
         raise ValueError("The brush returned invalid sensor scale factors.")
     return SensorScales(*values)
+
+
+@dataclass(frozen=True)
+class HumCalibration:
+    scales: SensorScales
+    magnetometer_rows: tuple[tuple[float, float, float], ...]
+    magnetometer_offsets: tuple[float, float, float]
+
+    @property
+    def has_magnetometer_matrix(self) -> bool:
+        return any(any(row) for row in self.magnetometer_rows)
+
+    def apply(self, sample: ImuSample) -> dict:
+        """Apply the HE1/HB1 Android calibration, in its original row order."""
+        axes = self.scales.scale(sample)
+        if not self.has_magnetometer_matrix:
+            axes["magnetometer"] = None
+            return axes
+        vector = [value - offset for value, offset in
+                  zip(axes["magnetometer"], self.magnetometer_offsets)]
+        # The Android parser updates X before Y, then both before Z.
+        for i, row in enumerate(self.magnetometer_rows):
+            vector[i] = sum(coefficient * value for coefficient, value in zip(row, vector))
+        axes["magnetometer"] = tuple(vector)
+        return axes
+
+
+async def read_calibration(client) -> HumCalibration:
+    """Read sensor sensitivities, magnetometer matrix columns and offsets."""
+    scales = await read_scale_factors(client)
+    triplets = []
+    for index in range(4):
+        selector = bytes([index])
+        data = await exchange_parameter(client, 0x42, lambda: selector,
+                                        reply_prefix=b"\x42" + selector)
+        if len(data) < 14:
+            raise ValueError(f"Truncated calibration reply for selector {index}.")
+        values = struct.unpack_from("<3f", data, 2)
+        if not all(math.isfinite(v) for v in values):
+            raise ValueError(f"Nonfinite calibration value for selector {index}.")
+        triplets.append(values)
+    return HumCalibration(scales, tuple(zip(*triplets[:3])), triplets[3])
 
 
 async def stream_raw(client, seconds, right_handed, receive):
