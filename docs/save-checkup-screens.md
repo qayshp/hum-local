@@ -10,6 +10,8 @@ The emailed Colgate Connect export returned profile details but no brushing sess
 
 You can find the images under **Screenshots** in Photos. To import them to Windows without a cloud upload, connect the unlocked iPhone by USB, allow the Trust prompt, and import the selected screenshots with Microsoft Photos. Apple Devices on Windows supplies device support. If iCloud Photos has only optimized copies on the iPhone, download the originals before using the USB import. Apple also documents exporting unmodified originals from Photos to connected external storage. [Apple's USB transfer guide](https://support.apple.com/en-us/120267) · [Export unmodified originals](https://support.apple.com/en-us/guide/iphone/iph480caa1f3/ios)
 
+If the Colgate Home Screen widget already shows the latest brushing, you can also capture that screen. The signed 2.20.0 widget includes a latest-brushing label and references a surface-progress ring. Its ability to display previous sessions or retain the result after retirement is unverified. [iPhone release inventory](ios-release-history.md)
+
 ## Keep the originals and the displayed values together
 
 In the Windows bundle, open **History.cmd** and choose **Record check-up**. Choose **Create new** for the first session and **Open existing** to add to a saved archive. Select one or more screenshots of the same session. The form previews the first selected PNG. A checkout can open the same window with `python -m hum_local.history_viewer`.

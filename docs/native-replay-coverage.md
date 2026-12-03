@@ -36,3 +36,23 @@ Each fixture retains 32 active intervals and 16 seconds of active time. The yaw 
 | Append six paused samples | The normalized samples and complete model windows match the baseline. |
 
 In the original routine, the yaw computation precedes the stable partition that removes paused samples. An implementation that removes pauses before this processing can discard information that affects the model's inputs. Keep the unmodified file when recovering a session. The five cases establish the input difference on a fixed build. They supply no estimate of what surface the model would select. [Stored-file layout](stored-files.md) · [Packaged model requirements](native-coverage.md#where-the-raw-file-path-still-depends-on-colgate)
+
+## Reproduce how the native routines filter zone scores
+
+```sh
+python tools/verify_native_zone_scores.py /path/to/libkml_jni.so
+```
+
+The verifier supplies its own scores and allowed zones to the original native routines. `getGuessedZonesOfCluster` at `0x2639ac` retains zones present in more than half of the samples in the cluster's half-open interval. The denominator includes samples with no hint. Two zones can both satisfy the test. `updateScores` at `0x263d2c` leaves unrestricted scores unchanged, clears all scores when the allowed list is explicitly empty, and renormalizes the allowed scores otherwise. With an allowed zone whose only input score was zero, this routine returned NaN for that zone and zero for the other 15. Whether a production model can emit that combination remains unverified.
+
+The production `guessMouthZones` path runs the GRU to obtain scores, applies the restrictions, and calls `balanceClusters` at `0x268124`. The balancing routine separately uses a zone-angle processor. The eight synthetic checks reach the hint and score-filter routines. The trained GRU, stock validator values, and downstream balance calculation remain outside those checks.
+
+## Reproduce the timing of assigned passes
+
+```sh
+python tools/verify_native_pass_timing.py /path/to/libkml_jni.so
+```
+
+The verifier supplies sample ranges with made-up zone assignments to `computeProcessedBrushing` at `0x244248`, with empty test angle and speed settings. It reads the result's separate session time and duration and runs the native version-1 JSON writer. The test covers no assigned range, a single sample, a gap and repeat visit, and externally supplied durations.
+
+The repeated-visit fixture has ten half-second samples. Its assigned ranges are `[1, 3)` and `[6, 7)` for the lower-left chewing surface, plus `[3, 5)` for the upper-left chewing surface. The native writer produced pairs of `pass_datetime` and `effective_time` in tenths of a second. The two lower-left pairs were `(5, 10)` and `(30, 5)`. The upper-left pair was `(15, 10)`. The default session duration was 3.5 seconds, reaching the end of the last assigned range. A supplied duration replaced that session field and the saved passes stayed the same. [Export individual passes](native-coverage.md#input-identity-and-time-units)

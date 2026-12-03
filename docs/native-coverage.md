@@ -18,6 +18,14 @@ The native serializer's version-1 root has integer `version`, an array named `ca
 
 `effective_time` uses tenths of a second. The complete session timestamp and duration are separate arguments to the native JSON reader, in Unix seconds and milliseconds. Preserve the raw `pass_datetime` value in an archive. When the test supplied 60, the native pass getter returned 6,000 despite the getter name `getStartTimestampInSeconds`. A separate trial supplied 17,000,000,000, a plausible modern epoch timestamp in deciseconds. The native pass getter returned 1,700,000,000,000, and the writer serialized −179,869,184. Inferring an absolute calendar date from that field alone would be unreliable.
 
+In Android 2.27.0's native pass-construction routine, an assigned range beginning at sample 6 produces `pass_datetime: 30` (3 seconds into the supplied half-second sample sequence). The result carries the session's epoch timestamp separately. The converter assigns durations from the half-open sample ranges. Repeated visits to one zone remain separate passes. The test starts after classification with synthetic assignments. It establishes the origin for this construction path and leaves the origin of older imported payloads and alignment with pauses in the original raw file open. [Native pass timing comparison](native-replay-coverage.md#reproduce-the-timing-of-assigned-passes)
+
+Use `--passes` to keep the saved values from a supported processed session or iPhone Realm row. The CSV groups passes by zone, gives each pass its saved position within that zone, preserves the original integer `pass_datetime`, and converts `effective_time` to milliseconds.
+
+```sh
+python -m hum_local.surfaces private/session.json --passes > private/passes.csv
+```
+
 ## Replaying the calculator
 
 Run the repository's [native comparison tool](native-replay-coverage.md) to repeat all 28 cases and check the exact serialized fixture against your own local copy of the signed release.
@@ -48,6 +56,8 @@ The native calls used the 16-zone constructor at `0x230368`, `ProcessedBrushing1
 The recorded-file reader in `yt0.z$i.d` passes header and payload bytes to `StoredBrushingProcessor.processBrushing`. Factory `ut0.a.b` requires the model-specific RNN weight vector, angle configuration, KPI speed configuration and zone validator. The Android implementations `zu0.l`, `wo0.b`, `zu0.i` and `zu0.s` obtain their inputs through the app's KolibreeGuard and Android context. The application checks for missing providers. Classifier output is available through `ProcessedStoredBrushing.getProcessedBrushing()`, `ProcessedBrushing16.getBrushingPass(MouthZone16)`, and the serializer used above.
 
 The manifest exposes the stock app UI and a system-bound companion-device service. It exposes no supported operation for another app to import an archived brushing file and request a checkup. Practical routes for future work include obtaining an independently licensed vendor SDK and compatible model, or collecting labeled motion trials and validating an independent classifier on held-out sessions. Existing processed pass data can already be scored without either dependency.
+
+In the stock 2.27.0 path, the reader validates the trailing CRC separately, then loads the file header and payload into the `ShortVector` accepted by `processBrushing`. The Java byte-to-short conversion sign-extends each byte. A stock-app interoperability test could reproduce that transfer using an isolated virtual HE1 peripheral and Android's emulator Bluetooth transport. It requires reaching the stock app's ordinary brush setup and sync screen. A successful transfer followed by a uniquely dated check-up would establish that the app can process the synthetic file offline. Establishing anatomical accuracy would require independent observations of a real brushing. [Reader and file framing](stored-files.md) · [Bumble's Android emulator transport](https://google.github.io/bumble/platforms/android.html)
 
 ### Model resources in the Android archives
 

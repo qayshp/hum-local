@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-from hum_local.surfaces import default_checkup, surface_times
+from hum_local.surfaces import SurfacePass, default_checkup, surface_passes, surface_times
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "native-processed-v1.json"
@@ -55,6 +55,21 @@ class SurfaceHistory(unittest.TestCase):
         self.assertEqual((rows[0].effective_ms, rows[0].expected_ms, rows[0].passes), (8400, 7500, 2))
         self.assertIsNone(rows[1].effective_ms)
 
+    def test_individual_passes_keep_raw_time_and_the_saved_order(self):
+        zone = {"expected_time": 75, "passes": [
+            {"pass_datetime": 17000000000, "effective_time": 21},
+            {"pass_datetime": -179869184, "effective_time": 63},
+            {"pass_datetime": 15, "effective_time": 5},
+        ]}
+        rows = surface_passes({"processed_data": json.dumps({"LoMolLeOcc": zone})})
+        self.assertEqual(rows, [
+            SurfacePass("LoMolLeOcc", 1, 17000000000, 2100),
+            SurfacePass("LoMolLeOcc", 2, -179869184, 6300),
+            SurfacePass("LoMolLeOcc", 3, 15, 500),
+        ])
+        with self.assertRaises(ValueError):
+            surface_passes({"motor_on_primary_zone_ms": {"LoMolLeOcc": 42}, "motor_on_ms": 42})
+
     def test_legacy_labeled_and_unassigned_time(self):
         rows = surface_times({"motor_on_ms": 1400, "motor_on_primary_zone_ms": {"UpIncInt": 800}})
         self.assertEqual(rows[-1].effective_ms, 800)
@@ -86,7 +101,7 @@ class IOSRealmSurfaces(unittest.TestCase):
         binary = {"encoding": "base64", "data": base64.b64encode(self.payload.encode("utf-8")).decode("ascii")}
         preferred = self.row(kmlJson=self.payload, jsonData=json.dumps(alternative))
         fallback = self.row(kmlJson="invalid JSON", jsonData=binary)
-        for extract in (surface_times, default_checkup):
+        for extract in (surface_times, surface_passes, default_checkup):
             self.assertNotEqual(extract(self.record), extract(alternative))
             for row in (preferred, fallback, self.row(kmlJson=binary), self.row(jsonData=self.payload)):
                 with self.subTest(extract=extract.__name__, fields=tuple(row["fields"])):
@@ -99,7 +114,7 @@ class IOSRealmSurfaces(unittest.TestCase):
         del incomplete["UpIncInt"]
         for payload in (malformed, incomplete, {**self.record, "version": 2}):
             row = self.row(kmlJson=json.dumps(payload), jsonData=self.payload)
-            for extract in (surface_times, default_checkup):
+            for extract in (surface_times, surface_passes, default_checkup):
                 with self.subTest(extract=extract.__name__):
                     self.assertEqual(extract(row), extract(self.record))
 

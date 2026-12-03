@@ -28,6 +28,14 @@ class SurfaceTime:
         return f"{jaw} {area}, {side}"
 
 
+@dataclass(frozen=True)
+class SurfacePass:
+    zone: str
+    pass_index: int
+    pass_datetime: int
+    effective_ms: int
+
+
 def _duration(value, field):
     if type(value) is not int or value < 0:
         raise ValueError(f"Expected a nonnegative integer for {field}.")
@@ -51,7 +59,7 @@ def _processed_payload(record, *, require_complete=False):
     return payload
 
 
-def _ios_processed_rows(record):
+def _ios_processed_data(record):
     fields = record.get("fields")
     if record.get("table") != "KLBrushing" or not isinstance(fields, dict):
         raise ValueError("Expected one iOS Realm KLBrushing row with a fields object.")
@@ -72,9 +80,9 @@ def _ios_processed_rows(record):
         except ValueError:
             continue
         if all(row.effective_ms is not None for row in rows):
-            return rows
+            return parsed, rows
         if first_partial is None:
-            first_partial = rows
+            first_partial = parsed, rows
     if first_partial is not None:
         return first_partial
     raise ValueError("No supported version 1 surface data in iOS Realm kmlJson or jsonData.")
@@ -86,7 +94,7 @@ def surface_times(record: dict) -> list[SurfaceTime]:
         raise ValueError("Expected one brushing session as a JSON object.")
 
     if record.get("source") == "iOS Realm":
-        return _ios_processed_rows(record)
+        return _ios_processed_data(record)[1]
 
     if "motor_on_primary_zone_ms" in record:
         measured = record["motor_on_primary_zone_ms"]
@@ -102,29 +110,45 @@ def surface_times(record: dict) -> list[SurfaceTime]:
     return _processed_rows(payload)
 
 
-def _processed_rows(payload):
-    rows = []
+def _processed_zones(payload):
     for zone in ZONES:
         if zone not in payload:
-            rows.append(SurfaceTime(zone, None, None, None))
+            yield zone, None, ()
             continue
         data = payload[zone]
         if not isinstance(data, dict) or not isinstance(data.get("passes"), list):
             raise ValueError(f"Missing or invalid passes for {zone}.")
         expected = _duration(data.get("expected_time"), f"{zone}.expected_time")
-        total = 0
+        passes = []
         for item in data["passes"]:
             if not isinstance(item, dict) or type(item.get("pass_datetime")) is not int:
                 raise ValueError(f"Invalid pass for {zone}.")
-            total += _duration(item.get("effective_time"), f"{zone}.effective_time")
-        rows.append(SurfaceTime(zone, total * 100, expected * 100, len(data["passes"])))
-    return rows
+            duration = _duration(item.get("effective_time"), f"{zone}.effective_time")
+            passes.append((item["pass_datetime"], duration * 100))
+        yield zone, expected * 100, passes
+
+
+def _processed_rows(payload):
+    return [SurfaceTime(zone, None, None, None) if expected is None else
+            SurfaceTime(zone, sum(duration for _, duration in passes), expected, len(passes))
+            for zone, expected, passes in _processed_zones(payload)]
+
+
+def surface_passes(record: dict) -> list[SurfacePass]:
+    """Read per-zone passes in their saved order and preserve pass_datetime verbatim."""
+    if isinstance(record, dict) and record.get("source") == "iOS Realm":
+        payload, _ = _ios_processed_data(record)
+    else:
+        payload = _processed_payload(record)
+    return [SurfacePass(zone, index, saved_time, duration)
+            for zone, _, passes in _processed_zones(payload)
+            for index, (saved_time, duration) in enumerate(passes, 1)]
 
 
 def default_checkup(record: dict) -> dict:
     """Reproduce the stock Android native default score for a complete v1 session."""
     if isinstance(record, dict) and record.get("source") == "iOS Realm":
-        rows = _ios_processed_rows(record)
+        _, rows = _ios_processed_data(record)
         if any(row.effective_ms is None for row in rows):
             raise ValueError("Default check-up scoring requires a version 1 session with all 16 zones.")
     else:
@@ -141,8 +165,10 @@ def default_checkup(record: dict) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("session", type=Path, help="one processed brushing, .legacy.json, or iOS Realm export row")
-    parser.add_argument("--checkup", action="store_true",
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--checkup", action="store_true",
                         help="print the native default check-up percentages for a complete v1 session as JSON")
+    output.add_argument("--passes", action="store_true", help="print original passes and their saved timing fields")
     args = parser.parse_args()
     try:
         with args.session.open(encoding="utf-8-sig") as stream:
@@ -150,10 +176,14 @@ def main():
         if args.checkup:
             print(json.dumps(default_checkup(record), indent=2))
             return
-        rows = surface_times(record)
+        rows = surface_passes(record) if args.passes else surface_times(record)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Could not read recorded surfaces: {error}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
+    if args.passes:
+        writer.writerow(("zone", "pass_index", "pass_datetime", "effective_ms"))
+        writer.writerows((row.zone, row.pass_index, row.pass_datetime, row.effective_ms) for row in rows)
+        return
     writer.writerow(("zone", "surface", "recorded_seconds", "expected_seconds", "passes"))
     for row in rows:
         writer.writerow((row.zone, row.surface,
