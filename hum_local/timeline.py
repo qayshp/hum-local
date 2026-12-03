@@ -18,6 +18,7 @@ from .checkups import read_checkups
 from .history_archive import archived_frames
 from .stored_file import UnsupportedStoredFile, decode_stored_file
 from .surfaces import default_checkup, surface_times
+from .watch_history import WATCH_SOURCE, read_brushings as read_watch_brushings
 
 
 FIELDS = ("profile", "start_utc", "active_seconds", "source", "status", "file")
@@ -33,6 +34,11 @@ IOS_DATES = ("ios_created_by_user_at", "ios_assigned_date", "ios_end_date")
 IOS_FIELDS = ("ios_realm_row", "ios_profile_object_id", *IOS_DATES, "ios_reported_timestamp",
               "ios_duration_ms", "ios_reported_duration", "ios_coverage_status",
               "ios_surfaces_with_times", "ios_reported_checkup_average", "ios_profile_object_id_type")
+WATCH_DATES = ("watch_created_by_user_at", "watch_date", "watch_assigned_date", "watch_end_date")
+WATCH_VALUES = ("row_id", "model_version", "date", "created_by_user_at", "end_date", "assigned_date",
+                "profile_local_id", "profile_remote_id", "account_remote_id", "healthkit_uuid",
+                "reported_duration", "reported_goal_duration", "reported_timezone_offset", "saved_payload_bytes")
+WATCH_FIELDS = (*(f"watch_{field}" for field in WATCH_VALUES), "watch_elapsed_seconds")
 CHECKUP_FIELDS = ("checkup_row", "checkup_person", "checkup_recorded_at", "checkup_duration_seconds",
                   "checkup_coverage_percent", "checkup_image", "checkup_image_count")
 
@@ -61,7 +67,7 @@ def _roster(path):
         roster = json.load(stream)
     if not isinstance(roster, dict) or not isinstance(roster.get("people"), list):
         raise ValueError("The roster must contain a people list.")
-    people, owners, room_people, ios_people = set(), {}, {}, {}
+    people, owners, room_people, ios_people, watch_people = set(), {}, {}, {}, {}
     for person in roster["people"]:
         person_id = person.get("id") if isinstance(person, dict) else None
         if not isinstance(person_id, str) or not person_id.strip():
@@ -104,7 +110,19 @@ def _roster(path):
             if key in ios_people:
                 raise ValueError(f"Duplicate iOS Realm profile {profile_id!r} for {export!r}.")
             ios_people[key] = person_id
-    return owners, room_people, ios_people, people
+        watch_profiles = person.get("watch_coredata", [])
+        if not isinstance(watch_profiles, list):
+            raise ValueError(f"Roster person {person_id!r} needs a watch_coredata list.")
+        for entry in watch_profiles:
+            store = entry.get("file") if isinstance(entry, dict) else None
+            remote_id = entry.get("profile_remote_id") if isinstance(entry, dict) else None
+            if not isinstance(store, str) or not store.strip() or type(remote_id) is not int:
+                raise ValueError("Each watch_coredata mapping requires a file path and integer profile_remote_id.")
+            key = ((path.parent / store).resolve(), remote_id)
+            if key in watch_people:
+                raise ValueError(f"Duplicate Apple Watch remote profile {remote_id} for {store!r}.")
+            watch_people[key] = person_id
+    return owners, room_people, ios_people, watch_people, people
 
 
 def roster_handles(path):
@@ -306,19 +324,38 @@ def _checkup_rows(path, with_person):
                entry["coverage_percent"], entry["screenshot_name"], entry["screenshot_count"])
 
 
-def _app_columns(room, health, ios, checkups):
-    if not (room or health or ios or checkups):
+def _watch_rows(path, people, with_person):
+    resolved = path.resolve()
+    try:
+        with closing(read_watch_brushings(path)) as records:
+            for record in records:
+                row = (None, None, None, WATCH_SOURCE, "cached", str(path))
+                if with_person:
+                    row = (*row, people.get((resolved, record["profile_remote_id"])))
+                created, ended = record["created_by_user_at"], record["end_date"]
+                elapsed = None
+                if created is not None and ended is not None:
+                    seconds = (datetime.fromisoformat(ended) - datetime.fromisoformat(created)).total_seconds()
+                    if seconds >= 0:
+                        elapsed = seconds
+                yield (*row, *(record[field] for field in WATCH_VALUES), elapsed)
+    except sqlite3.Error as error:
+        raise ValueError(f"{path}: {error}") from error
+
+
+def _app_columns(room, health, ios, checkups, watch):
+    if not (room or health or ios or checkups or watch):
         return ()
     return (*(ROOM_FIELDS if room else ("source_line",)),
             *(HEALTH_FIELDS if health else ()), *(IOS_FIELDS if ios else ()),
-            *(CHECKUP_FIELDS if checkups else ()))
+            *(CHECKUP_FIELDS if checkups else ()), *(WATCH_FIELDS if watch else ()))
 
 
 def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False, checkups=False,
-                   include_surfaces=False):
+                   watch_coredata=False, include_surfaces=False):
     """Return the exported column order for the sources present in a report."""
     return (*FIELDS, *(("person",) if roster else ()),
-            *_app_columns(android_room, apple_health, ios_realm, checkups),
+            *_app_columns(android_room, apple_health, ios_realm, checkups, watch_coredata),
             *(("surface_times",) if include_surfaces else ()))
 
 
@@ -352,19 +389,22 @@ def _stored_row(profile, frame, file):
 
 
 def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=(), checkups=(),
-             include_surfaces=False):
+             watch_coredata=(), include_surfaces=False):
     """Build a report. The desktop reader can include decoded SurfaceTime rows as the final column."""
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
     rows = []
     seen = set()
-    owners, room_people, ios_people, people = _roster(roster) if roster is not None else (None, {}, {}, set())
+    owners, room_people, ios_people, watch_people, people = (
+        _roster(roster) if roster is not None else (None, {}, {}, {}, set())
+    )
     archive_inputs = list(archives)
     room_inputs = list(android_room)
     health_inputs = list(apple_health)
     ios_inputs = list(ios_realm)
     checkup_inputs = list(checkups)
-    if root is None and not (archive_inputs or room_inputs or health_inputs or ios_inputs or checkup_inputs):
+    watch_inputs = list(watch_coredata)
+    if root is None and not (archive_inputs or room_inputs or health_inputs or ios_inputs or checkup_inputs or watch_inputs):
         raise ValueError("Supply a capture directory, a Hum archive, a check-up archive, or an app export.")
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
@@ -387,6 +427,10 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
     if len(checkup_paths) != len(checkup_inputs) or checkup_paths & imported_paths:
         raise ValueError("A check-up archive was supplied more than once.")
     imported_paths |= checkup_paths
+    watch_paths = {path.resolve() for path in watch_inputs}
+    if len(watch_paths) != len(watch_inputs) or watch_paths & imported_paths:
+        raise ValueError("An Apple Watch database was supplied more than once.")
+    imported_paths |= watch_paths
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
@@ -440,7 +484,7 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
             seen.add(digest)
     if owners is not None:
         rows = [((*row, owners.get(row[0])), times) for row, times in rows]
-    app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs)
+    app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs, watch_inputs)
     if app_fields:
         source_index = len(FIELDS) + int(owners is not None)
         app_padding = (None,) * len(app_fields)
@@ -453,13 +497,15 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                                             for row in _ios_rows(path, ios_people, owners is not None))),
             (CHECKUP_FIELDS, ((row, None) for path in checkup_inputs
                               for row in _checkup_rows(path, owners is not None))),
+            (WATCH_FIELDS, ((row, None) for path in watch_inputs
+                            for row in _watch_rows(path, watch_people, owners is not None))),
         )
         for fields, source_rows in incoming:
             for row, times in source_rows:
                 app_values = dict(zip(fields, row[source_index:], strict=True))
                 report_row = (*row[:source_index], *(app_values.get(field) for field in app_fields))
                 rows.append((report_row, times if include_surfaces else None))
-        saved_dates = (*IOS_DATES, "checkup_recorded_at")
+        saved_dates = (*IOS_DATES, "checkup_recorded_at", *WATCH_DATES)
         saved_date_indexes = tuple(source_index + app_fields.index(field) for field in saved_dates if field in app_fields)
         def report_order(pair):
             row = pair[0]
@@ -494,16 +540,20 @@ def main(argv=None):
                         help="JSON Lines export from tools/ios-realm/read.mjs (repeat to add more)")
     parser.add_argument("--checkups", type=Path, action="append", default=[],
                         help="check-up screenshot archive (repeat to add more)")
+    parser.add_argument("--watch-coredata", type=Path, action="append", default=[],
+                        help="saved Apple Watch Core Data SQLite database (repeat to add more)")
     args = parser.parse_args(argv)
     try:
         health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
         rows = timeline(args.root, args.roster, archives=args.archive, android_room=args.android_room,
-                        apple_health=health_inputs, ios_realm=args.ios_realm, checkups=args.checkups)
+                        apple_health=health_inputs, ios_realm=args.ios_realm, checkups=args.checkups,
+                        watch_coredata=args.watch_coredata)
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
-                                   apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups))
+                                   apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups,
+                                   watch_coredata=args.watch_coredata))
     writer.writerows(rows)
 
 

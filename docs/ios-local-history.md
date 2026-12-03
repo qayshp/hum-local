@@ -135,3 +135,28 @@ To verify SQLite's representation, we loaded each numbered `.mom` from the 2.20.
 - The date attributes are optional `NSDate` values. A date set to 12,345.25 seconds after January 1, 2001 at 00:00 UTC appeared in SQLite as `12345.25`. Adding 978,307,200 converts that number to Unix seconds. `ZASSIGNEDDATE` separately joins to `ZKLCDASSIGNABLEDATE.Z_PK`, whose `ZYEAR`, `ZMONTH` and `ZDAY` give a calendar day. [Apple's reference date](https://developer.apple.com/documentation/foundation/date/timeintervalsincereferencedate-swift.property)
 - `ZPROFILE` joins to `ZKLCDPROFILE.Z_PK`. The synthetic brushing's local relationship key was 1 while its `ZPROFILEREMOTEOBJECTID` was 8765. The separate `ZDURATION` and `ZGOALDURATION` attributes are signed 16-bit integers, and `ZTIMEZONEOFFSET` is a signed 64-bit integer. Their application-level units remain unverified.
 - `ZHEALTHKITUUID` stored the supplied UUID as 16 bytes in canonical order. `ZJSONDATA` is optional binary data. Supplying the two bytes for `{}` produced exactly `7B7D` in the SQLite BLOB. Its encoding and surface fields in a real Watch brushing remain unverified.
+
+### Read a saved Watch store
+
+In Windows, open **History.cmd → Open phone history → Apple Watch database** and select a consistent, saved Watch SQLite database. Keep any matching `-wal` or `-journal` from the same snapshot next to it. The reader checks the model hash and the expected tables and reads a temporary copy. It accepts the three verified numbered models above.
+
+The reader matched all nine synthetic rows created and read back by Apple's Core Data across the three compiled models. Each SQLite file on its own contained one row. The matching write-ahead log supplied two more per model. Source hashes matched before and after reading. A separate test verified that recovering a rollback journal kept the committed value.
+
+Use the first command below to keep a new JSON Lines export or the second to include the database directly in a family timeline.
+
+```sh
+python -m hum_local.watch_history private/watch-store.sqlite private/watch-rows.jsonl
+python -m hum_local.timeline --watch-coredata private/watch-store.sqlite > private/watch-history.csv
+```
+
+The reader preserves the Core Data row number, dates, local and remote profile IDs, reported duration and goal, and HealthKit UUID when present. The JSON Lines export retains the original `jsonData` bytes as base64. The timeline shows the number of saved payload bytes. When model 3 provides both creation and end dates in order, their difference appears as an elapsed interval. The raw duration, goal, and timezone offset remain separate values with unverified units. Coverage still requires interpreting a real Watch payload. Keep the exports private.
+
+Watch sessions appear as **Unassigned** until you add an explicit mapping for that store and its saved remote profile ID. The `file` path is relative to the roster file.
+
+```json
+{"people": [
+  {"id": "person-a", "handles": [], "watch_coredata": [
+    {"file": "watch-store.sqlite", "profile_remote_id": 17}
+  ]}
+]}
+```

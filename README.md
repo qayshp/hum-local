@@ -87,7 +87,7 @@ Open `History.cmd` from the Windows bundle to view local captures saved by the c
 - **Open report** reads a saved Hum Local timeline CSV.
 - **Open captures** reads a folder with one local capture subfolder per handle.
 - **Open archive** reads a SQLite archive created by `hum_local.history_archive`.
-- **Open phone history** offers the iPhone Realm export, the original Apple Health ZIP or XML, and saved Android Room databases or their JSON Lines exports.
+- **Open phone history** offers iPhone Realm exports, original Apple Health ZIP or XML files, saved Apple Watch stores, and Android Room databases or their JSON Lines exports.
 
 Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or saved iPhone and Android history. Use `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
 
@@ -119,6 +119,8 @@ Add `--android-room private/com.kolibree.sdkws.db` or `--android-room private/br
 Add `--apple-health PERSON private/apple-health.zip` to include toothbrushing events from an original Apple Health export. Previously extracted CSV and JSON Lines files also work. The timeline keeps the elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
 
 Add `--ios-realm private/iphone-brushings.jsonl` to include sessions recovered from the Colgate iPhone database. The timeline preserves the database's date fields, duration if available, and coverage status. Review the private profile report, then assign sessions using an explicit roster mapping for that export and profile ID. [Review profile links](docs/ios-local-history.md#review-profile-links-before-assigning-history) · [iPhone rows in the family timeline](docs/ios-local-history.md#combine-iphone-rows-with-local-brush-history)
+
+Add `--watch-coredata private/watch-store.sqlite` to include an owner-supplied Apple Watch database. The reader preserves saved dates and measures the elapsed interval between creation and end dates when both are available. Export to JSON Lines to preserve the original binary payload for further analysis. [Apple Watch store recovery](docs/ios-local-history.md#read-a-saved-watch-store)
 
 Add `--checkups private/colgate-checkups.sqlite3` to include saved Colgate check-up screens. In the desktop viewer, use **Record check-up** to add the displayed date, duration and coverage alongside the original screenshots. Use **Open check-ups** to see the saved rows and retrieve their images. [Capture and save the check-ups](docs/save-checkup-screens.md)
 

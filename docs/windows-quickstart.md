@@ -28,19 +28,21 @@ Use **Open phone history** to select one of these sources.
 
 - **iPhone Realm export** opens the JSON Lines file recovered from a local iPhone backup. [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
 - **Apple Health export** opens the original ZIP or `export.xml` and shows the brushing intervals. The viewer reads the file locally and leaves the person unassigned. [Apple Health export steps](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
+- **Apple Watch database** opens a saved Watch SQLite store and shows its brushing dates and any elapsed interval between saved dates. A private JSON Lines export can retain the original binary payload. [Apple Watch store recovery](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#read-a-saved-watch-store)
 - **Android database or export** opens a consistent saved copy of `com.kolibree.sdkws.db` or its extracted JSON Lines file. Keep the matching `-wal` or `-journal` from the same snapshot beside the database if it was saved with one. Hum Local reads a temporary copy. [Android Room recovery](https://github.com/qayshp/hum-local/blob/main/docs/timeline-android-room.md)
 
 Select a brushing with recorded area data and choose **View surface times**. The table shows the time saved for each surface. A dash means that the source omitted that measurement.
 
 Use **Record check-up** to save the displayed values and one or more original screenshots from Colgate Connect. **Open check-ups** reopens the private archive. [Save check-up screens](https://github.com/qayshp/hum-local/blob/main/docs/save-checkup-screens.md)
 
-Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people and handles in local captures, archives, and saved iPhone or Android history. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline)
+Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people to local captures, archives, or saved phone and Watch history. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline)
 
 ```powershell
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --report "C:\path\family-history.csv"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --captures "$env:LOCALAPPDATA\HumLocal\captures" --roster "C:\path\family-roster.json"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --archive "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --android-room "C:\path\com.kolibree.sdkws.db"
+.\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --watch-coredata "C:\path\watch-store.sqlite"
 ```
 
 ## Capture and export from PowerShell

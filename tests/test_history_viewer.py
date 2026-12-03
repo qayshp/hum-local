@@ -158,6 +158,43 @@ class HistoryWindowIntegration(TestCase):
             self.assertIn("could not decode", self.window.detail.get())
             self.assertFalse(self.window.surface_button.winfo_manager())
 
+    def test_opens_watch_database_and_labels_elapsed_and_reported_duration_separately(self):
+        from hum_local.history_viewer import WATCH_CORE
+        from hum_local.watch_history import WATCH_SOURCE
+        from test_watch_history import HEALTH_UUID, PAYLOAD, make_watch_store
+
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            current = base / "watch3.sqlite"
+            previous = base / "watch1.sqlite"
+            make_watch_store(current, version=3)
+            make_watch_store(previous, version=1)
+            roster = base / "roster.json"
+            roster.write_text(json.dumps({"people": [{"id": "Alex", "handles": [], "watch_coredata": [
+                {"file": current.name, "profile_remote_id": 8765}]}]}), encoding="utf-8")
+            self.window = HistoryWindow(self.root, roster=roster)
+            for path, person, elapsed in ((current, "Alex", "1m 0.25s"), (previous, "Unassigned", "—")):
+                with patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(path)), \
+                     patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError):
+                    self.window.open_watch()
+                    deadline = monotonic() + 5
+                    while self.window.phone_request is not None and monotonic() < deadline:
+                        self.root.update()
+                        sleep(0.01)
+                self.assertEqual(self.window.loaded_input, (path, WATCH_CORE))
+                visible, = self.visible_rows()
+                self.assertEqual(visible[1:], (person, elapsed, WATCH_SOURCE, "—"))
+                self.window.table.selection_set(self.window.table.get_children()[0])
+                self.window.show_detail()
+                detail = self.window.detail.get()
+                self.assertIn("Watch reported duration · 123 (unit unverified)", detail)
+                self.assertIn(f"Saved Watch payload · {len(PAYLOAD)} bytes", detail)
+                self.assertIn("Watch row 1", detail)
+                self.assertNotIn(HEALTH_UUID, detail)
+                self.assertFalse(self.window.surface_button.winfo_manager())
+                if path == current:
+                    self.assertIn("Elapsed interval between saved Watch dates · 60.25 s", detail)
+
     def test_legacy_surface_panel_uses_device_times(self):
         with TemporaryDirectory() as directory:
             captures = Path(directory)

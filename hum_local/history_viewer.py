@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
 from .timeline import FIELDS, UNRECOGNIZED_STORED, report_columns, roster_handles, timeline
+from .watch_history import WATCH_SOURCE
 
 
 PAPER = "#f3faf7"
@@ -27,6 +28,7 @@ HUM_ARCHIVE = "Hum archive"
 HEALTH_EXPORT = "Apple Health export"
 ANDROID_ROOM = "Android Room history"
 IPHONE_EXPORT = "iPhone export"
+WATCH_CORE = "Apple Watch database"
 DB_FILETYPES = [("SQLite archives", "*.sqlite3 *.sqlite *.db"), ("All files", "*")]
 DURATION_FIELDS = (
     ("checkup_duration_seconds", 1, "Displayed check-up duration"),
@@ -68,7 +70,7 @@ def _person(record):
     if person:
         return f"Person · {person}", person
     alias = record.get("profile")
-    if alias:
+    if alias and record.get("source") != WATCH_SOURCE:
         kind = "Profile" if record.get("source") == "Apple Health" else "Handle"
         label = f"{kind} · {alias}"
         return label, label
@@ -80,6 +82,11 @@ def _when(record):
     fields = DATE_FIELDS
     if record.get("source") == "Colgate check-up":
         fields = (("checkup_recorded_at", "Displayed check-up date"),)
+    elif record.get("source") == WATCH_SOURCE:
+        fields = (("watch_date", "Watch saved date"),
+                  ("watch_created_by_user_at", "Watch saved creation date"),
+                  ("watch_assigned_date", "Watch saved calendar date"),
+                  ("watch_end_date", "Watch saved end"))
     for key, label in fields:
         raw = record.get(key)
         if not raw:
@@ -104,7 +111,10 @@ def _when(record):
 
 
 def _duration(record):
-    for key, divisor, label in DURATION_FIELDS:
+    fields = DURATION_FIELDS
+    if record.get("source") == WATCH_SOURCE:
+        fields = (("watch_elapsed_seconds", 1, "Elapsed interval between saved Watch dates"),)
+    for key, divisor, label in fields:
         try:
             seconds = float(record.get(key, "")) / divisor
         except (TypeError, ValueError, OverflowError):
@@ -114,10 +124,15 @@ def _duration(record):
         minutes, remainder = divmod(round(seconds, 3), 60)
         shown = f"{int(minutes)}m {remainder:g}s" if minutes else f"{remainder:g}s"
         return shown, f"{label} · {seconds:g} s"
+    raw = record.get("watch_reported_duration")
+    if record.get("source") == WATCH_SOURCE and raw not in (None, ""):
+        return MISSING, f"Watch reported duration · {raw} (unit unverified)"
     return MISSING, "Duration unavailable"
 
 
 def _coverage(record):
+    if record.get("source") == WATCH_SOURCE:
+        return MISSING, "Watch surface coverage unavailable"
     displayed = record.get("checkup_coverage_percent")
     if displayed not in (None, ""):
         return f"{displayed}%", f"{displayed}% · Displayed check-up coverage"
@@ -142,13 +157,15 @@ def _timeline_records(path, kind, roster):
     include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT}
     columns = report_columns(roster=roster is not None, android_room=kind == ANDROID_ROOM,
                              ios_realm=kind == IPHONE_EXPORT, apple_health=kind == HEALTH_EXPORT,
-                             checkups=kind == CHECKUP_ARCHIVE, include_surfaces=include_surfaces)
+                             checkups=kind == CHECKUP_ARCHIVE, watch_coredata=kind == WATCH_CORE,
+                             include_surfaces=include_surfaces)
     rows = timeline(path if kind == "capture folder" else None, roster,
                     archives=(path,) if kind == HUM_ARCHIVE else (),
                     android_room=(path,) if kind == ANDROID_ROOM else (),
                     ios_realm=(path,) if kind == IPHONE_EXPORT else (),
                     apple_health=((None, path),) if kind == HEALTH_EXPORT else (),
                     checkups=(path,) if kind == CHECKUP_ARCHIVE else (),
+                    watch_coredata=(path,) if kind == WATCH_CORE else (),
                     include_surfaces=include_surfaces)
     return [dict(zip(columns, row, strict=True)) for row in rows]
 
@@ -215,6 +232,7 @@ class HistoryWindow:
         menu = tk.Menu(exports, tearoff=False)
         menu.add_command(label="iPhone Realm export…", command=self.open_iphone)
         menu.add_command(label="Apple Health export…", command=self.open_apple_health)
+        menu.add_command(label="Apple Watch database…", command=self.open_watch)
         menu.add_command(label="Android database or export…", command=self.open_android)
         exports.configure(menu=menu)
         exports.pack(side="left")
@@ -313,7 +331,7 @@ class HistoryWindow:
             self.save_image_button.configure(text="Save original screenshots (.zip)…" if multiple
                                              else "Save original screenshot…")
             self.save_image_button.pack(anchor="w", padx=14, pady=(0, 10))
-        if isinstance(record.get("surface_times"), list) and record["surface_times"]:
+        if source != WATCH_SOURCE and isinstance(record.get("surface_times"), list) and record["surface_times"]:
             self.surface_button.pack(anchor="w", padx=14, pady=(0, 10))
         if self._archive_receipt_id(record) is not None:
             self.save_record_button.pack(anchor="w", padx=14, pady=(0, 10))
@@ -334,6 +352,14 @@ class HistoryWindow:
         metadata_count = str(record.get("apple_health_metadata_count") or "")
         if metadata_count.isdecimal() and int(metadata_count) > 0:
             notes.append(f"Metadata entries in export · {metadata_count}")
+        if source == WATCH_SOURCE:
+            raw_duration = record.get("watch_reported_duration")
+            if record.get("watch_elapsed_seconds") not in (None, "") and raw_duration not in (None, ""):
+                notes.append(f"Watch reported duration · {raw_duration} (unit unverified)")
+            payload_bytes = record.get("watch_saved_payload_bytes")
+            if payload_bytes not in (None, ""):
+                unit = "byte" if str(payload_bytes) == "1" else "bytes"
+                notes.append(f"Saved Watch payload · {payload_bytes} {unit}")
         provenance = record.get("file")
         if provenance:
             line = record.get("source_line")
@@ -346,6 +372,8 @@ class HistoryWindow:
                 location = f"Toothbrushing record {health_record}"
             elif room_row not in (None, ""):
                 location = f"Room row {room_row}"
+            elif source == WATCH_SOURCE and record.get("watch_row_id") not in (None, ""):
+                location = f"Watch row {record['watch_row_id']}"
             notes.append(f"{provenance} · {location}" if location else provenance)
         self.detail.set("\n".join(("   |   ".join(notes[:4]), *notes[4:])))
 
@@ -386,7 +414,7 @@ class HistoryWindow:
 
     def _load(self, path, kind):
         self.phone_request = None
-        if kind in {HEALTH_EXPORT, ANDROID_ROOM}:
+        if kind in {HEALTH_EXPORT, ANDROID_ROOM, WATCH_CORE}:
             self._start_phone_import(path, kind)
             return True
         try:
@@ -526,6 +554,12 @@ class HistoryWindow:
         if filename:
             self._load(Path(filename), ANDROID_ROOM)
 
+    def open_watch(self):
+        filename = filedialog.askopenfilename(parent=self.root, title="Open a saved Apple Watch database",
+                                              filetypes=DB_FILETYPES)
+        if filename:
+            self._load(Path(filename), WATCH_CORE)
+
     def open_apple_health(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open an Apple Health export",
                                               filetypes=[("Apple Health exports", "*.zip *.xml *.csv *.jsonl"),
@@ -545,7 +579,7 @@ class HistoryWindow:
             messagebox.showerror("Could not open family roster", str(error), parent=self.root)
             return
         previous, self.roster = self.roster, path
-        if self.phone_request and self.phone_request[1] == ANDROID_ROOM:
+        if self.phone_request and self.phone_request[1] in {ANDROID_ROOM, WATCH_CORE}:
             self._load(*self.phone_request[:2])
             return
         if self.loaded_input and self.loaded_input[1] not in {"report", HEALTH_EXPORT}:
@@ -682,6 +716,7 @@ def main(argv=None):
     start.add_argument("--checkups", type=Path, help="open a Colgate check-up screenshot archive")
     start.add_argument("--apple-health", type=Path, help="open an Apple Health export and display its brushings")
     start.add_argument("--android-room", type=Path, help="open a saved Android database or brushing export")
+    start.add_argument("--watch-coredata", type=Path, help="open a saved Apple Watch database")
     parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
     root = tk.Tk()
@@ -696,6 +731,8 @@ def main(argv=None):
         root.after_idle(window._load, options.apple_health, HEALTH_EXPORT)
     elif options.android_room:
         root.after_idle(window._load, options.android_room, ANDROID_ROOM)
+    elif options.watch_coredata:
+        root.after_idle(window._load, options.watch_coredata, WATCH_CORE)
     elif options.captures and options.captures.is_dir():
         root.after_idle(window._load, options.captures, "capture folder")
     root.mainloop()
