@@ -39,4 +39,39 @@ A final motor-only run through the same launcher reported 35.011 seconds of moto
 
 Bumble 0.0.236's local relay used the most recent random scan address as the source of data even after BlueZ used a public address to connect. The lab bridge takes the sender address from that virtual connection so the synthetic peripheral can receive the data. The change is confined to the virtual controller.
 
+## Stock Android replay fixture
+
+The separate `HumLabR1` fixture connects only to a loopback Android Netsim endpoint. It advertises a lab name, normal Device service, and manufacturer model code 6 for hum electric. It uses an invented Bluetooth address and serial. The file-sync channels have the notification properties observed on HE1 handles. The fixture accepts the traced bootloader version request, idle status request, clock sync, and selected profile and owner settings. It operates on one synthetic Classic file in memory. The test never uses a physical Bluetooth adapter. [Device commands](device-communication.md) · [Android BLE emulator transport](https://google.github.io/bumble/platforms/android.html)
+
+The 320-byte file contains 37 half-second samples, 16 seconds of active time, and two internal pauses. The default synthetic start is December 2, 2026 at 17:43:26 UTC. Its SHA-256 is `03c6b9d51dd8cd90dfadfbe3229fe6cf61b50fd5d4af361a3f8bf2861c7f4b9b`. The independent decoder and archived 2.27.0 native parser agreed on the timestamp, active timing, and every motion feature. The invented motion provides no anatomical labels. [Fixture generator](../tools/bluetooth-lab/stock_classic_fixture.py)
+
+### Verify the link and file transfer without Android
+
+In a Python environment with Bumble installed, use the command below from the repository root. The default verifier starts its own PacketStreamer endpoint on Linux and exercises a virtual central. On this topology, Bumble 0.0.236 repeats the primary advertising data in its scan-response report. The verifier checks the separate manufacturer data as programmed over HCI. With `--port`, it uses two virtual chips on an already-running loopback Netsim and requires that the receiving central actually obtain the manufacturer data. [Bumble package](https://pypi.org/project/bumble/0.0.236/)
+
+```sh
+python -m pip install 'bumble[android]==0.0.236'
+PYTHONPATH=. python tools/bluetooth-lab/verify_stock_netsim.py
+PYTHONPATH=. python tools/bluetooth-lab/verify_stock_netsim.py --after-setup
+```
+
+The Windows test used `netsimd.exe` from Google's Windows x64 Android Emulator 37.3.10 archive (build 16970787). The daemon reported version `1.0.29+P143620227`. Both modes passed in the official simulator and in Bumble's Linux loopback. Each mode received the exact file twice in 16 notifications per download, reported one queued file on reconnection before erase, and reported zero after erase and another reconnection. The official simulator delivered the model scan response to the central. The Python environment used x64 Python 3.14, `grpcio==1.86.0` and `protobuf==7.36.2`, with the x64 programs running on a Windows ARM64 host. [Official Android Emulator archive](https://developer.android.com/studio/emulator_archive)
+
+```powershell
+.\netsimd.exe --grpc-port 8877 --no-web-ui --no-cli-ui --no-test-beacons
+# In a second terminal at the hum-local checkout.
+$env:PYTHONPATH = (Get-Location).Path
+python tools/bluetooth-lab/verify_stock_netsim.py --port 8877 --after-setup
+```
+
+### Connect an isolated Android guest
+
+Use a disposable emulator and a normally authorized test profile. Enable its virtual Bluetooth controller and find the port for the same Netsim process. Start the fixture with that port. Use `--after-setup` for first-time pairing. The fixture starts with an empty queue and inserts its recording after receiving the stock app's `13` and `11 00` setup writes from the same connection. This describes the simulated queue. The effect of those commands on a physical brush's stored files remains unverified. [Bumble emulator setup](https://google.github.io/bumble/platforms/android.html#connecting-to-netsim) · [Signed-app preflight](native-coverage.md#where-the-raw-file-path-still-depends-on-colgate)
+
+```sh
+PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --port 8877 --after-setup
+```
+
+For a test installation that already paired with the fixture, omit `--after-setup` to start with a pending file. The optional `--timestamp` takes Unix seconds for a synthetic date within the chosen test period. Stop the fixture after the trial to print the supported command counts, completed transfers, erase requests accepted, and any unsupported writes. Verify a newly displayed check-up or a saved brushing row for the fixture's date to establish that the stock app processed the transfer. The Windows Netsim test used two non-Android synthetic Bluetooth clients. Running the signed app through this fixture and validating its check-up output remain pending.
+
 The same fixture compiled on the MacBook. Core Bluetooth reported that Bluetooth permission had yet to be decided, so the app was stopped before it confirmed an advertisement. Physical radio timing, the firmware's effect on the queue after a read, live surface coverage, and iPhone Bluetooth are separate measurements still to be verified. [Bluetooth stack lab source](../tools/bluetooth-lab)
