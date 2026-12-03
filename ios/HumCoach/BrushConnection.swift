@@ -172,6 +172,10 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
         return try await files.subscribe()
     }
 
+    func finishFileData() {
+        files?.finishData()
+    }
+
     func finishFileTransfer() {
         guard let transfer = files else { return }
         // The reader can unwind after a disconnect and a new brush selection.
@@ -487,7 +491,9 @@ private final class BrushFileTransfer {
         let (stream, continuation) = AsyncThrowingStream<Data, Error>.makeStream(
             bufferingPolicy: .bufferingOldest(Self.maxFrameBytes))
         chunks = continuation
-        _ = try await wait(.enableData) { peer.setNotifyValue(true, for: data) }
+        if !data.isNotifying {
+            _ = try await wait(.enableData) { peer.setNotifyValue(true, for: data) }
+        }
         try Task.checkCancellation()
         guard active else { throw FileLinkError("The brush disconnected during file setup.") }
         dataDeadline = Task { [weak self] in
@@ -495,6 +501,10 @@ private final class BrushFileTransfer {
             self?.fail(FileLinkError("The brush did not finish sending its file within 30 seconds."))
         }
         return stream
+    }
+
+    func finishData() {
+        endData()
     }
 
     // Install the waiter before calling Core Bluetooth. A reply and a write-complete callback
@@ -540,6 +550,7 @@ private final class BrushFileTransfer {
 
     private func endData(_ error: Error? = nil) {
         downloadIssued = false
+        receivedBytes = 0
         dataDeadline?.cancel()
         dataDeadline = nil
         chunks?.finish(throwing: error)

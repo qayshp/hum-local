@@ -157,8 +157,8 @@ struct CoachView: View {
                 .buttonStyle(.bordered)
         } else if model.isReadingStored {
             VStack(spacing: 12) {
-                ProgressView("Reading stored brushing…")
-                Button("Cancel", action: model.disconnect).buttonStyle(.bordered)
+                StoredReadControls(model: model)
+                    .buttonStyle(.bordered)
             }
         } else {
             VStack(alignment: .leading, spacing: 12) {
@@ -221,6 +221,28 @@ struct CoachView: View {
 }
 
 @MainActor
+private struct StoredReadControls: View {
+    let model: CoachModel
+
+    var body: some View {
+        switch model.storedReadOperation {
+        case .single:
+            ProgressView("Reading stored brushing…")
+            Button("Cancel", action: model.disconnect)
+        case .queue:
+            ProgressView("Reading queued brushings…")
+            if let message = model.storedMessage { Text(message).foregroundStyle(.secondary) }
+            Button("Stop after current recording", action: model.stopQueuedBrushings)
+                .accessibilityIdentifier("stop-queued-brushings")
+        case .stoppingQueue:
+            ProgressView("Finishing the current recording…")
+        case nil:
+            EmptyView()
+        }
+    }
+}
+
+@MainActor
 private struct HistorySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var exporting = false
@@ -254,14 +276,17 @@ private struct HistorySheet: View {
                 if model.isReadingStored || model.connection.state == .ready || model.storedMessage != nil {
                     Section("On the brush") {
                         if model.isReadingStored {
-                            ProgressView("Reading stored brushing…")
-                            Button("Cancel", action: model.disconnect)
+                            StoredReadControls(model: model)
                         } else if model.canReadStoredBrushing {
                             Button("Save a stored brushing") { Task { await model.saveStoredBrushing() } }
+                            Button("Save queued brushings") { Task { await model.saveQueuedBrushings() } }
+                                .accessibilityIdentifier("save-queued-brushings")
                         } else if model.connection.state == .ready {
                             Text("Stop the brush before saving a stored brushing.").foregroundStyle(.secondary)
                         }
-                        if let message = model.storedMessage { Text(message).foregroundStyle(.secondary) }
+                        if !model.isReadingStored, let message = model.storedMessage {
+                            Text(message).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 if observed.isEmpty && stored.isEmpty {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 enum StoredFileRequest: Equatable {
@@ -20,6 +21,7 @@ protocol StoredFileTransport: AnyObject {
     func prepareFileTransfer() async throws
     func command(_ request: StoredFileRequest) async throws -> Data
     func subscribeFileData() async throws -> AsyncThrowingStream<Data, Error>
+    func finishFileData()
     func finishFileTransfer()
 }
 
@@ -27,6 +29,19 @@ struct StoredFileRead {
     let pendingCount: Int
     let savedNew: Bool?
     let cleanupWarning: String?
+}
+
+enum StoredQueueStop: Equatable {
+    case empty, complete, repeatedFile, countChanged, stopped, interrupted
+}
+
+struct StoredQueueRead {
+    let pendingBefore: Int?
+    let pendingAfter: Int?
+    let distinctFiles: Int
+    let savedNew: Int
+    let stopReason: StoredQueueStop
+    let warning: String?
 }
 
 private struct FileReadError: LocalizedError {
@@ -93,11 +108,11 @@ private func readFrame(_ stream: AsyncThrowingStream<Data, Error>) async throws 
 }
 
 @MainActor
-func readFirstStoredBrushing(
-    from transport: any StoredFileTransport, save: (Data, Int) throws -> Bool
-) async throws -> StoredFileRead {
-    defer { transport.finishFileTransfer() }
-    var reliableReply = true
+private final class StoredFileSession {
+    let transport: any StoredFileTransport
+    private var reliableReply = true
+
+    init(_ transport: any StoredFileTransport) { self.transport = transport }
 
     func checkedCommand(_ request: StoredFileRequest) async throws -> Data {
         try Task.checkCancellation()
@@ -111,47 +126,130 @@ func readFirstStoredBrushing(
         return reply
     }
 
-    try Task.checkCancellation()
-    try await transport.prepareFileTransfer()
-    _ = try await checkedCommand(.open)
-    let count: Int
-    let saved: Bool?
-    do {
+    func count() async throws -> Int {
         let reply = try await checkedCommand(.count)
         guard reply.count >= 4 else { throw FileReadError("The pending file count is incomplete.") }
-        count = Int(Int16(bitPattern: reply.fileUInt16(at: 2)))
+        let count = Int(Int16(bitPattern: reply.fileUInt16(at: 2)))
         guard count >= 0 else { throw FileReadError("The brush reported a negative pending file count.") }
-        if count == 0 {
-            saved = nil
-        } else {
-            _ = try await checkedCommand(.select)
-            let stream = try await transport.subscribeFileData()
-            // The data characteristic can deliver the entire file before the command acknowledgment.
-            _ = try await checkedCommand(.download)
-            let frame = try await readFrame(stream)
-            saved = try save(frame, count)
-        }
-    } catch {
-        if transport.fileLinkAvailable && reliableReply && !Task.isCancelled {
-            _ = try? await transport.command(.close)
-        }
-        throw error
+        return count
     }
 
-    var warning: String?
-    if !transport.fileLinkAvailable {
-        warning = "The connection ended before the file session could be closed."
-    } else if Task.isCancelled {
-        warning = "The read was cancelled before the file session could be closed."
-    } else {
+    func receiveFile() async throws -> Data {
+        _ = try await checkedCommand(.select)
+        defer { transport.finishFileData() }
+        let stream = try await transport.subscribeFileData()
+        // The data characteristic can deliver the entire file before the command acknowledgment.
+        _ = try await checkedCommand(.download)
+        return try await readFrame(stream)
+    }
+
+    func close() async -> String? {
+        guard transport.fileLinkAvailable else {
+            return "The connection ended before the file session could be closed."
+        }
+        guard !Task.isCancelled else {
+            return "The read was cancelled before the file session could be closed."
+        }
+        guard reliableReply else {
+            return "The file session could not be closed after an incomplete acknowledgment."
+        }
         do {
             // An acknowledgment can be empty for close.
             _ = try await transport.command(.close)
+            return nil
         } catch {
-            warning = "Could not confirm the file session closed. \(error.localizedDescription)"
+            return "Could not confirm the file session closed. \(error.localizedDescription)"
         }
     }
-    return StoredFileRead(pendingCount: count, savedNew: saved, cleanupWarning: warning)
+}
+
+@MainActor
+func readFirstStoredBrushing(
+    from transport: any StoredFileTransport, save: (Data, Int) throws -> Bool
+) async throws -> StoredFileRead {
+    defer { transport.finishFileTransfer() }
+    let session = StoredFileSession(transport)
+    try Task.checkCancellation()
+    try await transport.prepareFileTransfer()
+    _ = try await session.checkedCommand(.open)
+    let count: Int
+    let saved: Bool?
+    do {
+        count = try await session.count()
+        if count == 0 {
+            saved = nil
+        } else {
+            let frame = try await session.receiveFile()
+            saved = try save(frame, count)
+        }
+    } catch {
+        _ = await session.close()
+        throw error
+    }
+
+    return StoredFileRead(pendingCount: count, savedNew: saved, cleanupWarning: await session.close())
+}
+
+@MainActor
+func readStoredBrushingQueue(
+    from transport: any StoredFileTransport, shouldStop: () -> Bool, save: (Data, Int) throws -> Bool
+) async throws -> StoredQueueRead {
+    // A stop requested before the operation starts leaves the current connection alone.
+    if shouldStop() {
+        return StoredQueueRead(pendingBefore: nil, pendingAfter: nil, distinctFiles: 0, savedNew: 0,
+                               stopReason: .stopped, warning: nil)
+    }
+    defer { transport.finishFileTransfer() }
+    let session = StoredFileSession(transport)
+    try Task.checkCancellation()
+    try await transport.prepareFileTransfer()
+    _ = try await session.checkedCommand(.open)
+
+    var pendingBefore: Int?
+    var pendingAfter: Int?
+    var seen = Set<SHA256.Digest>()
+    var savedNew = 0
+    var reason = StoredQueueStop.complete
+    var failure: Error?
+    do {
+        let count = try await session.count()
+        pendingBefore = count
+        if count == 0 { reason = .empty }
+        for _ in 0..<count {
+            if shouldStop() {
+                reason = .stopped
+                break
+            }
+            pendingAfter = nil
+            let frame = try await session.receiveFile()
+            let fingerprint = SHA256.hash(data: frame)
+            let repeated = seen.contains(fingerprint)
+            if !repeated {
+                if try save(frame, count) { savedNew += 1 }
+                seen.insert(fingerprint)
+            }
+            // Check even when this was the last file, a repeat, or the user requested a stop.
+            pendingAfter = try await session.count()
+            if pendingAfter != count {
+                reason = .countChanged
+                break
+            }
+            if repeated {
+                reason = .repeatedFile
+                break
+            }
+        }
+    } catch {
+        failure = error
+        reason = .interrupted
+    }
+
+    let cleanup = await session.close()
+    if let failure, seen.isEmpty { throw failure }
+    let warnings = [failure?.localizedDescription, cleanup].compactMap { $0 }
+    return StoredQueueRead(pendingBefore: pendingBefore, pendingAfter: pendingAfter, distinctFiles: seen.count,
+                           savedNew: savedNew, stopReason: reason,
+                           warning: warnings.isEmpty ? nil : warnings.joined(separator: " "))
 }
 
 struct ClassicFileTiming {

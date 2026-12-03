@@ -17,6 +17,10 @@ struct HistoryRestoreResult {
     let checkupsAdded: Int
 }
 
+enum StoredReadOperation {
+    case single, queue, stoppingQueue
+}
+
 private struct HistoryFileIssue: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
@@ -36,7 +40,7 @@ final class CoachModel {
     private(set) var brushDetails: BrushDetails?
     private(set) var detailsMessage: String?
     private(set) var storedMessage: String?
-    private(set) var isReadingStored = false
+    private(set) var storedReadOperation: StoredReadOperation?
     private(set) var isImportingStoredCheckup = false
     private(set) var isPractice = false
     private(set) var isDemoRunning = false
@@ -193,6 +197,8 @@ final class CoachModel {
         !isImportingStoredCheckup && canOperateOnStoppedBrush && detailsOperation == nil && historyFiles != nil
     }
 
+    var isReadingStored: Bool { storedReadOperation != nil }
+
     private var canOperateOnStoppedBrush: Bool {
         !isReadingStored && !isRestoringHistory && connection.state == .ready && !isPractice &&
             timer.phase != .running && timer.phase != .paused
@@ -302,19 +308,44 @@ final class CoachModel {
     }
 
     func saveStoredBrushing() async {
+        await saveStoredBrushings(queued: false)
+    }
+
+    func saveQueuedBrushings() async {
+        await saveStoredBrushings(queued: true)
+    }
+
+    func stopQueuedBrushings() {
+        if storedReadOperation == .queue { storedReadOperation = .stoppingQueue }
+    }
+
+    private func saveStoredBrushings(queued: Bool) async {
         guard canReadStoredBrushing, let brush = connection.connectedBrush,
               let storedArchive = historyFiles?.storedArchive else { return }
-        isReadingStored = true
+        storedReadOperation = queued ? .queue : .single
         motorInterruptedFileRead = false
         storedMessage = nil
-        defer { isReadingStored = false }
+        defer { storedReadOperation = nil }
+
+        var verified = 0
+        let save: (Data, Int) throws -> Bool = { frame, pending in
+            let (record, added) = try storedArchive.save(frame, brush: brush, pendingCount: pending, at: self.wallTime())
+            if added { self.storedHistory.insert(record, at: 0) }
+            if queued {
+                verified += 1
+                self.storedMessage = "Verified \(verified) of \(pending) queued recordings."
+            }
+            return added
+        }
 
         do {
-            let result = try await readFirstStoredBrushing(from: connection) { frame, pending in
-                let (record, added) = try storedArchive.save(frame, brush: brush, pendingCount: pending, at: wallTime())
-                if added { storedHistory.insert(record, at: 0) }
-                return added
+            if queued {
+                let result = try await readStoredBrushingQueue(from: connection,
+                    shouldStop: { self.storedReadOperation == .stoppingQueue }, save: save)
+                storedMessage = queueMessage(result)
+                return
             }
+            let result = try await readFirstStoredBrushing(from: connection, save: save)
             let cleanup = result.cleanupWarning == nil ? "" : " The transfer did not close cleanly."
             if let added = result.savedNew {
                 let outcome = added ? "Saved the selected recording." : "That recording is already saved."
@@ -328,6 +359,35 @@ final class CoachModel {
             storedMessage = motorInterruptedFileRead ? "The brush started running during the recording transfer."
                 : error.localizedDescription
         }
+    }
+
+    private func queueMessage(_ result: StoredQueueRead) -> String {
+        let outcome: String
+        switch result.stopReason {
+        case .empty: outcome = "The brush reports no stored brushings."
+        case .complete: outcome = "Queued read complete."
+        case .repeatedFile: outcome = "Stopped at a repeated recording."
+        case .countChanged: outcome = "Stopped after the queue count changed."
+        case .stopped: outcome = "Queued read stopped."
+        case .interrupted:
+            outcome = motorInterruptedFileRead ? "The brush started running during the recording transfer."
+                : "Queued read interrupted."
+        }
+        var parts = [outcome]
+        if result.distinctFiles > 0 {
+            let verified = formattedRecordings(result.distinctFiles, kind: "distinct")
+            let saved = formattedRecordings(result.savedNew, kind: "new")
+            parts.append("Verified \(verified). Saved \(saved).")
+        }
+        if let before = result.pendingBefore, let after = result.pendingAfter, before != 0 {
+            parts.append("The brush reported \(before) queued before the read and \(after) afterward.")
+        }
+        if let warning = result.warning { parts.append(warning) }
+        return parts.joined(separator: " ")
+    }
+
+    private func formattedRecordings(_ count: Int, kind: String) -> String {
+        "\(count) \(kind) \(count == 1 ? "recording" : "recordings")"
     }
 
     func addFamilyPerson(_ name: String) -> Bool {
