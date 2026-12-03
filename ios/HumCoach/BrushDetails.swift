@@ -98,12 +98,16 @@ struct BrushCalibration: Equatable {
 
     init(sensitivityReply: Data, vectorReplies: [Data]) throws {
         guard vectorReplies.count == 4 else { throw BrushDetailsError.invalidCalibration }
-        sensitivity = try Self.decode(sensitivityReply, matching: [0x43])
+        sensitivity = try Self.decodeSensitivity(sensitivityReply)
         let vectors = try vectorReplies.enumerated().map { index, value in
             try Self.decode(value, matching: [0x42, UInt8(index)])
         }
         matrixColumns = Array(vectors.prefix(3))
         magnetometerOffsets = vectors[3]
+    }
+
+    static func decodeSensitivity(_ reply: Data) throws -> [Float] {
+        try decode(reply, matching: [0x43])
     }
 
     private static func decode(_ data: Data, matching prefix: [UInt8]) throws -> [Float] {

@@ -1,0 +1,121 @@
+import Foundation
+
+/// The original notification values in the order the phone received them.
+struct MotionCapture {
+    static let maximumSampleCount = 9_000
+    static let maximumEventCount = 10_000
+
+    private let startedAtUnixS: Double
+    private let leftHanded: Bool
+    private let sensitivity: [Float]
+    private var events: [Event] = []
+    private(set) var sampleCount = 0
+
+    var isFull: Bool {
+        sampleCount >= Self.maximumSampleCount || events.count >= Self.maximumEventCount
+    }
+
+    init(startedAt: Date, leftHanded: Bool, sensitivityReply: Data) throws {
+        guard startedAt.timeIntervalSince1970.isFinite else { throw CaptureError.invalidStartTime }
+        guard sensitivityReply.count == 13 else { throw CaptureError.invalidSensitivity }
+        let factors = try BrushCalibration.decodeSensitivity(sensitivityReply)
+        guard factors[0] > 0, factors[0] <= 1_000, factors[1] > 0, factors[1] <= 1_000,
+              factors[2] >= 0 else {
+            throw CaptureError.invalidSensitivity
+        }
+        self.startedAtUnixS = startedAt.timeIntervalSince1970
+        self.leftHanded = leftHanded
+        self.sensitivity = factors
+    }
+
+    mutating func recordMotion(_ data: Data, elapsedMS: Int) {
+        guard data.count == 20, canRecord(at: elapsedMS) else { return }
+        events.append(Event(elapsedMS: elapsedMS, kind: .motion, data: data))
+        sampleCount += 1
+    }
+
+    mutating func recordMotor(_ data: Data, elapsedMS: Int) {
+        // The longest possible ATT attribute value is 512 bytes.
+        guard data.count <= 512, MotorStatus.decode(data) != nil, canRecord(at: elapsedMS) else { return }
+        events.append(Event(elapsedMS: elapsedMS, kind: .motor, data: data))
+    }
+
+    func encoded(stopConfirmed: Bool) throws -> Data {
+        guard sampleCount > 0 else { throw CaptureError.noSamples }
+        let transcript = Transcript(startedAtUnixS: startedAtUnixS, leftHanded: leftHanded,
+                                    accelerometerScale: sensitivity[0], gyroscopeScale: sensitivity[1],
+                                    magnetometerScale: sensitivity[2], stopConfirmed: stopConfirmed, events: events)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(transcript)
+    }
+
+    private func canRecord(at elapsedMS: Int) -> Bool {
+        !isFull && elapsedMS >= (events.last?.elapsedMS ?? 0)
+    }
+
+    private enum CaptureError: LocalizedError {
+        case invalidStartTime, invalidSensitivity, noSamples
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidStartTime: return "The capture start time is invalid."
+            case .invalidSensitivity: return "The brush returned unusable motion scale factors."
+            case .noSamples: return "No motion samples were captured."
+            }
+        }
+    }
+
+    private struct Transcript: Encodable {
+        let format = "hum-local-motion-capture"
+        let version = 1
+        let brushModelCode = BrushAdvertisement.he1ModelCode
+        let startedAtUnixS: Double
+        let leftHanded: Bool
+        let accelerometerScale: Float
+        let gyroscopeScale: Float
+        let magnetometerScale: Float
+        let stopConfirmed: Bool
+        let events: [Event]
+
+        enum CodingKeys: String, CodingKey {
+            case format, version, events
+            case brushModelCode = "brush_model_code"
+            case startedAtUnixS = "started_at_unix_s"
+            case leftHanded = "left_handed"
+            case accelerometerScale = "accelerometer_scale"
+            case gyroscopeScale = "gyroscope_scale"
+            case magnetometerScale = "magnetometer_scale"
+            case stopConfirmed = "stop_confirmed"
+        }
+    }
+
+    private struct Event: Encodable {
+        enum Kind: String, Encodable { case motion, motor }
+
+        private static let hexDigits = Array("0123456789abcdef".utf8)
+        let elapsedMS: Int
+        let kind: Kind
+        let data: Data
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case elapsedMS = "elapsed_ms"
+            case rawHex = "raw_hex"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(elapsedMS, forKey: .elapsedMS)
+            try container.encode(kind, forKey: .kind)
+
+            var hex: [UInt8] = []
+            hex.reserveCapacity(data.count * 2)
+            for byte in data {
+                hex.append(Self.hexDigits[Int(byte >> 4)])
+                hex.append(Self.hexDigits[Int(byte & 0x0f)])
+            }
+            try container.encode(String(decoding: hex, as: UTF8.self), forKey: .rawHex)
+        }
+    }
+}

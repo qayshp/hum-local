@@ -50,6 +50,7 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     @ObservationIgnored private var advertisedNames: [UUID: String] = [:]
     @ObservationIgnored private var advertisedModels: [UUID: UInt8] = [:]
     @ObservationIgnored private var files: BrushFileTransfer?
+    @ObservationIgnored private var motion: BrushMotionTransfer?
 
     override init() {
         super.init()
@@ -80,7 +81,7 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     }
 
     @objc private func enteredBackground() {
-        if state == .scanning || files?.active == true || detailRequest != nil { finish(.idle) }
+        if state == .scanning || files?.active == true || detailRequest != nil || motion != nil { finish(.idle) }
     }
 
     var canWriteParameter: Bool {
@@ -114,7 +115,7 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
             try await withCheckedThrowingContinuation { continuation in
                 guard !Task.isCancelled else { continuation.resume(throwing: CancellationError()); return }
                 guard state == .ready, peer === peripheral, peripheral.state == .connected,
-                      files == nil, detailRequest == nil else {
+                      files == nil, detailRequest == nil, motion == nil else {
                     continuation.resume(throwing: BrushLinkError("The brush connection is busy or unavailable."))
                     return
                 }
@@ -145,7 +146,8 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     var fileLinkAvailable: Bool { state == .ready && files?.prepared == true && files?.active == true }
 
     func prepareFileTransfer() async throws {
-        guard state == .ready, let peer, peer.state == .connected, files == nil, detailRequest == nil else {
+        guard state == .ready, let peer, peer.state == .connected,
+              files == nil, detailRequest == nil, motion == nil else {
             throw FileLinkError("Connect to a brush before opening its stored brushings.")
         }
         let transfer = BrushFileTransfer(peer: peer)
@@ -183,6 +185,39 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
         files = nil
     }
 
+    func startMotionCapture(leftHanded: Bool, receive: @escaping (Data) -> Void) async throws {
+        try Task.checkCancellation()
+        guard state == .ready, connectedBrush?.modelCode == BrushAdvertisement.he1ModelCode,
+              let peer, peer.state == .connected, files == nil, detailRequest == nil, motion == nil else {
+            throw BrushLinkError("Connect to an available Hum Electric HE1 before starting motion capture.")
+        }
+        let transfer = BrushMotionTransfer(peer: peer, leftHanded: leftHanded, receive: receive)
+        motion = transfer
+        transfer.onFailure = { [weak self, weak transfer] error in
+            guard let self, let transfer, self.motion === transfer else { return }
+            self.finish(.unavailable(error.localizedDescription), operationError: error)
+        }
+        do {
+            try await transfer.start()
+        } catch {
+            transfer.fail(error)
+            throw error
+        }
+    }
+
+    func stopMotionCapture() async throws {
+        guard let transfer = motion else {
+            throw BrushLinkError("The motion capture connection has ended.")
+        }
+        do {
+            try await transfer.stop()
+            if motion === transfer { motion = nil }
+        } catch {
+            transfer.fail(error)
+            throw error
+        }
+    }
+
     // A fresh central isolates callbacks from a cancelled attempt, even for the same brush UUID.
     private func openCentral() {
         let manager = CBCentralManager(delegate: self, queue: .main,
@@ -213,6 +248,8 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
         }
         completeDetail(.failure(error))
         files?.end(error)
+        motion?.end(error)
+        motion = nil
         timeout?.cancel()
         timeout = nil
         let manager = central
@@ -313,7 +350,11 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
 
     fileprivate func foundServices(_ sender: BrushReceiver, _ peripheral: CBPeripheral, error: Error?) {
         guard receiver === sender, peer === peripheral else { return }
-        if state == .ready { files?.foundServices(error); return }
+        if state == .ready {
+            files?.foundServices(error)
+            motion?.foundServices(error)
+            return
+        }
         guard state == .connecting, service == nil else { return }
         guard error == nil, let device = peripheral.services?.first(where: { $0.uuid == Self.deviceService }) else {
             finish(.unavailable(error?.localizedDescription ?? "The brush has no device service."))
@@ -326,7 +367,11 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     fileprivate func foundCharacteristics(_ sender: BrushReceiver, _ peripheral: CBPeripheral,
                                           _ device: CBService, error: Error?) {
         guard receiver === sender, peer === peripheral else { return }
-        if state == .ready { files?.foundCharacteristics(device, error); return }
+        if state == .ready {
+            files?.foundCharacteristics(device, error)
+            motion?.foundCharacteristics(device, error)
+            return
+        }
         guard service === device, state == .connecting, channel == nil else { return }
         guard error == nil, let parameters = device.characteristics?.first(where: { $0.uuid == Self.parameters }),
               !parameters.properties.intersection([.notify, .indicate]).isEmpty else {
@@ -341,7 +386,11 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     fileprivate func notificationChanged(_ sender: BrushReceiver, _ peripheral: CBPeripheral,
                                          _ characteristic: CBCharacteristic, error: Error?) {
         guard receiver === sender, peer === peripheral else { return }
-        if channel !== characteristic { files?.notificationChanged(characteristic, error); return }
+        if channel !== characteristic {
+            files?.notificationChanged(characteristic, error)
+            motion?.notificationChanged(characteristic, error)
+            return
+        }
         guard error == nil, characteristic.isNotifying else {
             finish(.unavailable(error?.localizedDescription ?? "Brush notifications are unavailable."))
             return
@@ -362,7 +411,11 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
             else { completeDetail(.failure(BrushLinkError("The brush returned no device version bytes."))) }
             return
         }
-        if channel !== characteristic { files?.received(characteristic, error); return }
+        if channel !== characteristic {
+            files?.received(characteristic, error)
+            motion?.received(characteristic, error)
+            return
+        }
         if let error {
             finish(.unavailable(error.localizedDescription), operationError: error)
         } else if let data = characteristic.value {
@@ -380,7 +433,10 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
 
     fileprivate func invalidated(_ sender: BrushReceiver, _ peripheral: CBPeripheral, _ services: [CBService]) {
         guard receiver === sender, peer === peripheral else { return }
-        if services.contains(where: { $0.uuid == Self.deviceService || (files?.active == true && $0.uuid == BrushFileTransfer.uuid) }) {
+        if services.contains(where: {
+            $0.uuid == Self.deviceService || (files?.active == true && $0.uuid == BrushFileTransfer.uuid)
+                || (motion != nil && $0.uuid == BrushMotionTransfer.uuid)
+        }) {
             finish(.unavailable("The brush service changed. Connect again."))
         }
     }
@@ -388,7 +444,11 @@ final class BrushConnection: NSObject, @preconcurrency CBCentralManagerDelegate,
     fileprivate func wrote(_ sender: BrushReceiver, _ peripheral: CBPeripheral,
                            _ characteristic: CBCharacteristic, error: Error?) {
         guard receiver === sender, peer === peripheral else { return }
-        if channel !== characteristic { files?.wrote(characteristic, error); return }
+        if channel !== characteristic {
+            files?.wrote(characteristic, error)
+            motion?.wrote(characteristic, error)
+            return
+        }
         if let error { finish(.unavailable(error.localizedDescription), operationError: error); return }
         guard let request = detailRequest, request.prefix != nil, !request.writeConfirmed else {
             finish(.unavailable("The brush sent an unexpected parameter write confirmation. Connect again."))
@@ -421,6 +481,193 @@ private typealias FileLinkError = BrushLinkError
 private struct BrushLinkError: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
+}
+
+// Service 01 uses acknowledged writes to enable or disable the 50 Hz raw stream.
+@MainActor
+private final class BrushMotionTransfer {
+    static let uuid = CBUUID(string: "01000000-a1d0-4989-b640-cfb64e5c34e0")
+    private static let rawID = CBUUID(string: "01000001-55d0-4989-b640-cfb64e5c34e0")
+    private static let controlID = CBUUID(string: "04000001-55d0-4989-b640-cfb64e5c34e0")
+
+    private enum Step {
+        case discoverService, discoverCharacteristics, subscribe, start, stop, unsubscribe
+    }
+
+    private let peer: CBPeripheral
+    private let hand: UInt8
+    private let receive: (Data) -> Void
+    private var service: CBService?
+    private var raw: CBCharacteristic?
+    private var control: CBCharacteristic?
+    private var active = true
+    private var running = false
+    private var receiveRaw = false
+    private var step: Step?
+    private var ticket: UUID?
+    private var pending: CheckedContinuation<Void, Error>?
+    private var deadline: Task<Void, Never>?
+    var onFailure: ((Error) -> Void)?
+
+    init(peer: CBPeripheral, leftHanded: Bool, receive: @escaping (Data) -> Void) {
+        self.peer = peer
+        hand = leftHanded ? 0 : 1
+        self.receive = receive
+    }
+
+    func start() async throws {
+        try await wait(.discoverService) { peer.discoverServices([Self.uuid]) }
+        guard let service else { throw BrushLinkError("This brush has no motion service.") }
+        try await wait(.discoverCharacteristics) {
+            peer.discoverCharacteristics([Self.rawID, Self.controlID], for: service)
+        }
+        guard let raw, let control, !raw.isNotifying, peer.maximumWriteValueLength(for: .withResponse) >= 4 else {
+            throw BrushLinkError("The brush motion stream is unavailable or already subscribed.")
+        }
+        try await wait(.subscribe) { peer.setNotifyValue(true, for: raw) }
+        try await wait(.start) {
+            // Keep samples delivered before the write ACK without accepting a cached value at subscription time.
+            receiveRaw = true
+            peer.writeValue(command(active: true), for: control, type: .withResponse)
+        }
+        try Task.checkCancellation()
+        guard active else { throw BrushLinkError("The brush disconnected before motion capture could start.") }
+        running = true
+    }
+
+    func stop() async throws {
+        guard running, step == nil, let raw, let control else {
+            throw BrushLinkError("The brush motion stream is not ready to stop.")
+        }
+        running = false
+        try await wait(.stop) { peer.writeValue(command(active: false), for: control, type: .withResponse) }
+        try await wait(.unsubscribe) { peer.setNotifyValue(false, for: raw) }
+        try Task.checkCancellation()
+        guard active else { throw BrushLinkError("The brush disconnected before motion capture could close.") }
+        active = false
+        onFailure = nil
+    }
+
+    private func command(active: Bool) -> Data {
+        Data([active ? 1 : 0, 0, 0x32, hand])
+    }
+
+    private func wait(_ next: Step, start: () -> Void) async throws {
+        guard active, step == nil else { throw BrushLinkError("The brush motion connection is closed or busy.") }
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                step = next
+                ticket = id
+                pending = continuation
+                deadline = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                    guard let self, self.ticket == id else { return }
+                    self.fail(BrushLinkError("The brush did not complete the motion operation within 5 seconds. Connect again."))
+                }
+                start()
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, self.ticket == id else { return }
+                self.fail(CancellationError())
+            }
+        }
+    }
+
+    private func complete(_ result: Result<Void, Error> = .success(())) {
+        deadline?.cancel()
+        deadline = nil
+        let continuation = pending
+        pending = nil
+        step = nil
+        ticket = nil
+        continuation?.resume(with: result)
+    }
+
+    func end(_ error: Error) {
+        guard active else { return }
+        active = false
+        running = false
+        receiveRaw = false
+        onFailure = nil
+        complete(.failure(error))
+    }
+
+    func fail(_ error: Error) {
+        guard active else { return }
+        let notify = onFailure
+        end(error)
+        notify?(error)
+    }
+
+    func foundServices(_ error: Error?) {
+        guard step == .discoverService else { return }
+        if let error { fail(error); return }
+        guard let found = peer.services?.first(where: { $0.uuid == Self.uuid }) else {
+            fail(BrushLinkError("This brush has no motion service."))
+            return
+        }
+        service = found
+        complete()
+    }
+
+    func foundCharacteristics(_ found: CBService, _ error: Error?) {
+        guard step == .discoverCharacteristics, service === found else { return }
+        if let error { fail(error); return }
+        let characteristics = found.characteristics ?? []
+        guard let raw = characteristics.first(where: { $0.uuid == Self.rawID }),
+              !raw.properties.intersection([.notify, .indicate]).isEmpty,
+              let control = characteristics.first(where: { $0.uuid == Self.controlID }),
+              control.properties.contains(.write) else {
+            fail(BrushLinkError("This brush lacks motion notifications or acknowledged motion writes."))
+            return
+        }
+        self.raw = raw
+        self.control = control
+        complete()
+    }
+
+    func notificationChanged(_ characteristic: CBCharacteristic, _ error: Error?) {
+        guard active, characteristic === raw else { return }
+        if let error { fail(error); return }
+        switch step {
+        case .subscribe where characteristic.isNotifying:
+            complete()
+        case .unsubscribe where !characteristic.isNotifying:
+            complete()
+        default:
+            fail(BrushLinkError("The brush sent an unexpected motion notification state. Connect again."))
+        }
+    }
+
+    func received(_ characteristic: CBCharacteristic, _ error: Error?) {
+        guard active, receiveRaw, characteristic === raw else { return }
+        if let error { fail(error); return }
+        guard let bytes = characteristic.value else {
+            fail(BrushLinkError("The brush sent no raw motion bytes."))
+            return
+        }
+        if !bytes.isEmpty { receive(bytes) }
+    }
+
+    func wrote(_ characteristic: CBCharacteristic, _ error: Error?) {
+        guard active, characteristic === control else { return }
+        if let error { fail(error); return }
+        switch step {
+        case .start:
+            complete()
+        case .stop:
+            receiveRaw = false
+            complete()
+        default:
+            fail(BrushLinkError("The brush sent an unexpected motion write confirmation. Connect again."))
+        }
+    }
 }
 
 // One explicit history read on one peripheral. CC01 replies have no reliable request identifier.

@@ -47,6 +47,21 @@ For a supplied input, pass `--motion` with version 1 JSON containing `accelerome
 
 The lab loads the original default HE1 providers and the standard E2 and restricted validators. Its empty personal calibration vector represents a fresh profile. A small callback class compiled against signature declarations receives the live results. The runtime loads the original SDK classes and the lab's callback implementation. It copies the feedback before releasing the native objects. A stock app installation, account and network connection were absent from the verified emulator. [Android in-memory class loader](https://developer.android.com/reference/dalvik/system/InMemoryDexClassLoader)
 
+## Replay an iPhone motion capture
+
+Use **Brush details → Motion trial** in Hum Coach to export a short trial on a single known tooth surface. Give the replay the actual surface used in that trial. For example, `UpIncExt` is the outside of the upper front teeth. Use the offline Android emulator and local XAPK from the scorer setup. [Record a motion trial on iPhone](iphone-coach.md#record-a-motion-trial) · [Offline emulator setup](android-offline-scorer.md#run-in-a-disposable-android-emulator)
+
+```sh
+python3 tools/android-model-lab/live.py /path/to/2.27.0.xapk \
+  --lab-apk private/hum-score-lab.apk --serial emulator-5554 \
+  --iphone-motion private/hum-motion-capture.json --target-zone UpIncExt \
+  --output private/motion-trial-replay.json
+```
+
+The replay uses the original 50 Hz sensor ticks, including wraps and missing-sample gaps. It applies motor notifications in the order the iPhone received them and treats the brush as paused until the capture includes a motor-on notification in an active session. The report records the original capture's SHA-256, the chosen target, and whether the capture confirmed stopping the stream. This compares the archived model's output against a trial with a known target.
+
+The production Swift encoder generated a synthetic capture with 1,200 motion packets, a wrapped sensor tick, one missing tick, and four motor transitions. The archived model in the MacBook's offline Android emulator replayed the file with 70 paused samples and returned 48 callbacks. The capture fingerprint in the replay report matched the original file. A physical HE1-to-iPhone motion trial remains pending.
+
 ## Independent offline implementation
 
 An initial target-conditioned model could return **matches prompt**, **does not match** or **uncertain**. Acquire labeled intervals from an adult deliberately brushing both the prompted zone and selected different zones, with handedness and brush model recorded. Retain sensor ticks, gaps, raw counts and the available scale factors. Start with a smaller region set and split training and evaluation by whole session. Use a held-out person before claiming transfer to other family members. Report confusion between neighboring zones, false credit on deliberately wrong zones, and the fraction of intervals the model abstains on. Separate scheduled seconds from sensor-validated seconds in exports. This evaluates the proposed replacement independently of Colgate's proprietary model or a continued vendor service.

@@ -21,6 +21,10 @@ enum StoredReadOperation {
     case single, queue, stoppingQueue
 }
 
+enum MotionTrialPhase {
+    case starting, recording, stopping
+}
+
 private struct HistoryFileIssue: LocalizedError {
     let errorDescription: String?
     init(_ message: String) { errorDescription = message }
@@ -46,8 +50,13 @@ final class CoachModel {
     private(set) var isDemoRunning = false
     private(set) var isRestoringHistory = false
     private(set) var historyNotices: [String] = []
+    private(set) var motionTrialPhase: MotionTrialPhase?
+    private(set) var motionTrialMessage: String?
+    private(set) var motionSampleCount = 0
+    private(set) var latestMotionCapture: Data?
 
     private let historyStorage: HistoryStorage
+    private let motionCaptureURL: URL
     private var historyFiles: HistoryFiles?
     private let clock: () -> TimeInterval
     private let wallTime: () -> Date
@@ -61,6 +70,10 @@ final class CoachModel {
     private var nextDemoChange = 0
     private enum DetailsOperation { case reading, syncingClock }
     private var detailsOperation: DetailsOperation?
+    @ObservationIgnored private var motionTrialID: UUID?
+    @ObservationIgnored private var motionCapture: MotionCapture?
+    @ObservationIgnored private var motionStart: TimeInterval = 0
+    @ObservationIgnored private var motionDeadline: Task<Void, Never>?
     // Eight times real speed, with a 1.5-second pause after 40 seconds of simulated motor time.
     private let demoChanges: [(TimeInterval, MotorStatus)] = [
         (40, MotorStatus(sessionActive: true, motorOn: false)),
@@ -76,8 +89,10 @@ final class CoachModel {
         self.connection = BrushConnection()
         let location = historyURL ?? URL.applicationSupportDirectory.appending(path: "brushings.json")
         self.historyStorage = HistoryStorage(legacyHistoryURL: location)
+        self.motionCaptureURL = location.deletingLastPathComponent().appending(path: "latest-motion-capture.json")
         self.clock = clock
         self.wallTime = wallTime
+        self.latestMotionCapture = try? Data(contentsOf: motionCaptureURL)
         do {
             let files = try historyStorage.active()
             historyFiles = files
@@ -99,21 +114,25 @@ final class CoachModel {
             self.receive(data, from: brush)
         }
         connection.onDisconnect = { [weak self] in
-            self?.endObservation()
-            self?.brushDetails = nil
-            self?.detailsMessage = nil
+            guard let self else { return }
+            self.endObservation()
+            self.brushDetails = nil
+            self.detailsMessage = nil
+            if let id = self.motionTrialID {
+                self.finishMotionTrial(id, stopConfirmed: false, message: "Brush disconnected during the motion trial.")
+            }
         }
     }
 
     func scan() {
-        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory else { return }
+        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory, motionTrialPhase == nil else { return }
         storedMessage = nil
         resetTiming()
         connection.scan()
     }
 
     func connect(_ id: UUID) {
-        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory else { return }
+        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory, motionTrialPhase == nil else { return }
         storedMessage = nil
         resetTiming()
         connection.connect(id)
@@ -126,6 +145,10 @@ final class CoachModel {
 
     func receive(_ data: Data, from brush: DiscoveredBrush) {
         guard !isPractice, !isRestoringHistory, let status = MotorStatus.decode(data) else { return }
+        if motionCapture != nil {
+            motionCapture?.recordMotor(data, elapsedMS: motionElapsedMS)
+            if motionCapture?.isFull == true { stopMotionTrial() }
+        }
         if isReadingStored {
             if (status.sessionActive || status.motorOn) && !motorInterruptedFileRead {
                 motorInterruptedFileRead = true
@@ -155,7 +178,7 @@ final class CoachModel {
     }
 
     func startDemo() {
-        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory else { return }
+        guard !isReadingStored, detailsOperation == nil, !isRestoringHistory, motionTrialPhase == nil else { return }
         resetTiming()
         isPractice = true
         isDemoRunning = true
@@ -200,8 +223,118 @@ final class CoachModel {
     var isReadingStored: Bool { storedReadOperation != nil }
 
     private var canOperateOnStoppedBrush: Bool {
-        !isReadingStored && !isRestoringHistory && connection.state == .ready && !isPractice &&
+        !isReadingStored && !isRestoringHistory && motionTrialPhase == nil && connection.state == .ready && !isPractice &&
             timer.phase != .running && timer.phase != .paused
+    }
+
+    var canStartMotionTrial: Bool {
+        canOperateOnStoppedBrush && detailsOperation == nil && !isImportingStoredCheckup &&
+            connection.connectedBrush?.modelCode == BrushAdvertisement.he1ModelCode && connection.canWriteParameter
+    }
+
+    func startMotionTrial(leftHanded: Bool) async {
+        guard canStartMotionTrial, let brush = connection.connectedBrush else { return }
+        let id = UUID()
+        motionTrialID = id
+        motionTrialPhase = .starting
+        motionTrialMessage = nil
+        motionSampleCount = 0
+        do {
+            let versions = try await connection.readDeviceVersions()
+            guard motionTrialID == id else { return }
+            guard versions.mode == .normal, readyStoppedMotionBrush(brush) else {
+                finishMotionTrial(id, stopConfirmed: false, message: "Connect a stopped Hum Electric in normal mode.")
+                return
+            }
+            let scaleQuery = Data([0x43])
+            let scales = try await connection.exchangeParameter(scaleQuery, expecting: scaleQuery)
+            guard motionTrialID == id else { return }
+            guard readyStoppedMotionBrush(brush) else {
+                finishMotionTrial(id, stopConfirmed: false, message: "Stop brushing before starting a motion trial.")
+                return
+            }
+            motionCapture = try MotionCapture(startedAt: wallTime(), leftHanded: leftHanded, sensitivityReply: scales)
+            motionStart = clock()
+            try await connection.startMotionCapture(leftHanded: leftHanded) { [weak self] data in
+                self?.receiveMotionTrialSample(data, id: id)
+            }
+            guard motionTrialID == id else { return }
+            motionTrialPhase = .recording
+            if motionCapture?.isFull == true {
+                stopMotionTrial()
+                return
+            }
+            motionDeadline = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(180)) } catch { return }
+                guard self?.motionTrialID == id else { return }
+                self?.stopMotionTrial()
+            }
+        } catch {
+            finishMotionTrial(id, stopConfirmed: false, message: error.localizedDescription)
+        }
+    }
+
+    private func readyStoppedMotionBrush(_ brush: DiscoveredBrush) -> Bool {
+        connection.state == .ready && connection.connectedBrush?.id == brush.id &&
+            timer.phase != .running && timer.phase != .paused
+    }
+
+    private var motionElapsedMS: Int { Int(max(0, (clock() - motionStart) * 1_000)) }
+
+    private func receiveMotionTrialSample(_ data: Data, id: UUID) {
+        guard motionTrialID == id else { return }
+        motionCapture?.recordMotion(data, elapsedMS: motionElapsedMS)
+        if let count = motionCapture?.sampleCount, count != motionSampleCount, count == 1 || count.isMultiple(of: 25) {
+            motionSampleCount = count
+        }
+        if motionCapture?.isFull == true { stopMotionTrial() }
+    }
+
+    func stopMotionTrial() {
+        guard let id = motionTrialID else { return }
+        switch motionTrialPhase {
+        case .starting:
+            connection.disconnect()
+        case .recording:
+            motionTrialPhase = .stopping
+            motionDeadline?.cancel()
+            Task {
+                do {
+                    try await connection.stopMotionCapture()
+                    finishMotionTrial(id, stopConfirmed: true, message: "Motion trial saved.")
+                } catch {
+                    finishMotionTrial(id, stopConfirmed: false, message: error.localizedDescription)
+                }
+            }
+        case .stopping, nil:
+            break
+        }
+    }
+
+    private func finishMotionTrial(_ id: UUID, stopConfirmed: Bool, message: String) {
+        guard motionTrialID == id else { return }
+        let captured = motionCapture
+        motionDeadline?.cancel()
+        motionDeadline = nil
+        motionTrialID = nil
+        motionCapture = nil
+        motionTrialPhase = nil
+        motionSampleCount = captured?.sampleCount ?? 0
+        motionTrialMessage = message
+        guard let captured, captured.sampleCount > 0 else {
+            if stopConfirmed { motionTrialMessage = "No motion samples were received." }
+            return
+        }
+        do {
+            let data = try captured.encoded(stopConfirmed: stopConfirmed)
+            latestMotionCapture = data
+            try FileManager.default.createDirectory(at: motionCaptureURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try data.write(to: motionCaptureURL, options: .atomic)
+            if !stopConfirmed { motionTrialMessage = "\(message) Partial motion saved." }
+        } catch {
+            motionTrialMessage = "Could not save the motion trial. \(error.localizedDescription)"
+        }
     }
 
     var canReadBrushDetails: Bool { canOperateOnStoppedBrush && detailsOperation == nil }
@@ -395,7 +528,7 @@ final class CoachModel {
     }
 
     var canImportStoredCheckup: Bool {
-        historyFiles != nil && !isImportingStoredCheckup && !isRestoringHistory && !isReadingStored
+        historyFiles != nil && !isImportingStoredCheckup && !isRestoringHistory && !isReadingStored && motionTrialPhase == nil
     }
 
     func importStoredCheckup(_ url: URL, for receiptID: String) async throws -> StoredBrushingReceipt {
@@ -437,6 +570,7 @@ final class CoachModel {
 
     var canRestoreHistory: Bool {
         guard historyFiles != nil, !isRestoringHistory, !isImportingStoredCheckup, !isReadingStored, detailsOperation == nil,
+              motionTrialPhase == nil,
               !isDemoRunning, timer.phase != .running, timer.phase != .paused else { return false }
         switch connection.state {
         case .idle, .unavailable: return true

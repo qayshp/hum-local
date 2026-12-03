@@ -32,6 +32,8 @@
 		A0000000000000000000005B /* CoachSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000A /* CoachSpeech.swift */; };
 		A0000000000000000000005C /* CoachSpeechTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000B /* CoachSpeechTests.swift */; };
 		A0000000000000000000005D /* StoredCheckup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000C /* StoredCheckup.swift */; };
+		A0000000000000000000005E /* MotionCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000D /* MotionCapture.swift */; };
+		A0000000000000000000005F /* MotionCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000000E /* MotionCaptureTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -81,6 +83,8 @@
 		A0000000000000000000000A /* CoachSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSpeech.swift; sourceTree = "<group>"; };
 		A0000000000000000000000B /* CoachSpeechTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSpeechTests.swift; sourceTree = "<group>"; };
 		A0000000000000000000000C /* StoredCheckup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredCheckup.swift; sourceTree = "<group>"; };
+		A0000000000000000000000D /* MotionCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionCapture.swift; sourceTree = "<group>"; };
+		A0000000000000000000000E /* MotionCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionCaptureTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -123,6 +127,7 @@
 				A00000000000000000000019 /* CoachGardenView.swift */,
 				A0000000000000000000000A /* CoachSpeech.swift */,
 				A0000000000000000000000C /* StoredCheckup.swift */,
+				A0000000000000000000000D /* MotionCapture.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -139,6 +144,7 @@
 				A00000000000000000000016 /* PortableHistoryTests.swift */,
 				A00000000000000000000018 /* HistoryStorageTests.swift */,
 				A0000000000000000000000B /* CoachSpeechTests.swift */,
+				A0000000000000000000000E /* MotionCaptureTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -248,6 +254,7 @@
 				A0000000000000000000005A /* CoachGardenView.swift in Sources */,
 				A0000000000000000000005B /* CoachSpeech.swift in Sources */,
 				A0000000000000000000005D /* StoredCheckup.swift in Sources */,
+				A0000000000000000000005E /* MotionCapture.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -264,6 +271,7 @@
 				A0000000000000000000004D /* PortableHistoryTests.swift in Sources */,
 				A0000000000000000000004F /* HistoryStorageTests.swift in Sources */,
 				A0000000000000000000005C /* CoachSpeechTests.swift in Sources */,
+				A0000000000000000000005F /* MotionCaptureTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

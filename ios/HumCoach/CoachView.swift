@@ -640,7 +640,7 @@ private struct HistoryExport {
     let name: String
 }
 
-private struct HistoryDocument: FileDocument {
+struct HistoryDocument: FileDocument {
     static let readableContentTypes: [UTType] = [.data, .json]
     let contents: Data
 

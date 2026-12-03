@@ -5,17 +5,25 @@ from hashlib import sha256
 import json
 import math
 from pathlib import Path
+import re
 import struct
 import subprocess
 from zipfile import BadZipFile
 
 from replay import AndroidReplay, archived_code, replay_arguments, write_report
 from hum_local.legacy_history import ZONES
+from hum_local.motor import decode_motor_status
 from hum_local.sensors import decode_raw
 
 
 MAX_INPUT_BYTES = 2_000_000
 MAX_SAMPLES = 15_000
+MAX_ELAPSED_MS = 300_000
+MAX_IPHONE_EVENTS = 10_000
+MAX_IPHONE_SAMPLES = 9_000
+IPHONE_PACKET_HEX_LENGTHS = {"motion": (40, 40), "motor": (6, 1024)}
+MOTION_TICK_MS = 20
+LOWERCASE_HEX = re.compile(r"[0-9a-f]+")
 FIXTURES = ("moving", "retargeted", "stationary", "paused")
 
 
@@ -35,7 +43,7 @@ def synthetic_motion(fixture):
         tick = (65515 + index) & 0xFFFF
         raw = struct.pack("<H9h", tick, *axes, 0, 0, 0)
         samples.append({
-            "elapsed_ms": index * 20,
+            "elapsed_ms": index * MOTION_TICK_MS,
             "target_zone": "LoMolRiExt" if fixture == "retargeted" else targets[segment],
             "paused": fixture == "paused" or 450 <= index < 520,
             "raw_hex": raw.hex(),
@@ -48,15 +56,15 @@ def synthetic_motion(fixture):
     }
 
 
-def load_motion(path, fixture):
-    if path is None:
-        packet = json.dumps(synthetic_motion(fixture), separators=(",", ":")).encode()
-    else:
-        with path.open("rb") as source:
-            packet = source.read(MAX_INPUT_BYTES + 1)
+def read_motion_packet(path):
+    with path.open("rb") as source:
+        packet = source.read(MAX_INPUT_BYTES + 1)
     if len(packet) > MAX_INPUT_BYTES:
         raise ValueError("Motion input exceeds the replay limit.")
-    motion = json.loads(packet)
+    return packet
+
+
+def validate_motion(motion):
     if not isinstance(motion, dict) or type(motion.get("version")) is not int or motion["version"] != 1:
         raise ValueError("Expected version 1 live motion input.")
     for name in ("accelerometer_scale", "gyroscope_scale"):
@@ -72,12 +80,94 @@ def load_motion(path, fixture):
             raise ValueError("Expected a motion sample object.")
         time, target, paused, packet_hex = (sample.get(key) for key in
                                             ("elapsed_ms", "target_zone", "paused", "raw_hex"))
-        if (type(time) is not int or not last < time <= 300_000 or target not in ZONES
+        if (type(time) is not int or not last < time <= MAX_ELAPSED_MS or target not in ZONES
                 or type(paused) is not bool or not isinstance(packet_hex, str) or len(packet_hex) != 40):
             raise ValueError("Invalid live sample time, target, pause or packet size.")
         decode_raw(bytes.fromhex(packet_hex))
         last = time
-    return packet, samples
+    return samples
+
+
+def load_motion(path, fixture):
+    packet = (read_motion_packet(path) if path is not None
+              else json.dumps(synthetic_motion(fixture), separators=(",", ":")).encode())
+    return packet, validate_motion(json.loads(packet))
+
+
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("The iPhone capture repeats a JSON field.")
+    return fields
+
+
+def load_iphone_motion(path, target):
+    """Convert one labeled iPhone trial to the Android replay input format."""
+    if target not in ZONES:
+        raise ValueError("Choose one target surface for the entire iPhone motion trial.")
+    captured_bytes = read_motion_packet(path)
+    capture = json.loads(captured_bytes, object_pairs_hook=unique_fields)
+    if (not isinstance(capture, dict) or capture.get("format") != "hum-local-motion-capture"
+            or type(capture.get("version")) is not int or capture["version"] != 1):
+        raise ValueError("Expected a version 1 Hum Coach iPhone motion capture.")
+    if type(capture.get("brush_model_code")) is not int or capture["brush_model_code"] != 6:
+        raise ValueError("The iPhone capture must identify a Hum Electric HE1 brush.")
+    started_at = capture.get("started_at_unix_s")
+    if (type(started_at) not in (int, float) or (type(started_at) is float and not math.isfinite(started_at))
+            or type(capture.get("left_handed")) is not bool or type(capture.get("stop_confirmed")) is not bool):
+        raise ValueError("Invalid iPhone capture start time, handedness, or stop status.")
+    magnetometer = capture.get("magnetometer_scale")
+    if type(magnetometer) not in (int, float) or not 0 <= magnetometer < math.inf:
+        raise ValueError("Invalid iPhone capture magnetometer scale.")
+    events = capture.get("events")
+    if not isinstance(events, list) or not 1 <= len(events) <= MAX_IPHONE_EVENTS:
+        raise ValueError("The iPhone capture needs a bounded, nonempty event list.")
+
+    samples = []
+    last_arrival = -1
+    last_tick = None
+    elapsed = 0
+    paused = True
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError("Expected an iPhone motion or motor event.")
+        arrival, kind, raw_hex = (event.get(name) for name in ("elapsed_ms", "kind", "raw_hex"))
+        if type(arrival) is not int or arrival < 0 or arrival < last_arrival:
+            raise ValueError("The iPhone capture contains invalid or out-of-order event times.")
+        last_arrival = arrival
+        if not isinstance(kind, str) or kind not in IPHONE_PACKET_HEX_LENGTHS:
+            raise ValueError("Unknown iPhone capture event kind.")
+        minimum, maximum = IPHONE_PACKET_HEX_LENGTHS[kind]
+        if (not isinstance(raw_hex, str) or not minimum <= len(raw_hex) <= maximum
+                or len(raw_hex) % 2 != 0 or not LOWERCASE_HEX.fullmatch(raw_hex)):
+            raise ValueError("The iPhone event needs original packet bytes of the expected size in lowercase hexadecimal.")
+        raw = bytes.fromhex(raw_hex)
+        if kind == "motor":
+            # Keep callback order, including ties in the host elapsed time.
+            motor = decode_motor_status(raw)
+            if motor is None:
+                raise ValueError("The iPhone capture contains an invalid motor notification.")
+            paused = not (motor.session_active and motor.motor_on)
+        else:
+            tick = decode_raw(raw).tick
+            if last_tick is not None:
+                delta = (tick - last_tick) & 0xFFFF
+                if not 0 < delta <= 0x7FFF:
+                    raise ValueError("The iPhone capture contains a duplicate or out-of-order sensor tick.")
+                elapsed += delta * MOTION_TICK_MS
+            last_tick = tick
+            samples.append({"elapsed_ms": elapsed, "target_zone": target, "paused": paused, "raw_hex": raw_hex})
+
+    if len(samples) > MAX_IPHONE_SAMPLES:
+        raise ValueError("The iPhone capture exceeds 9000 motion samples.")
+    motion = {"version": 1, "accelerometer_scale": capture.get("accelerometer_scale"),
+              "gyroscope_scale": capture.get("gyroscope_scale"), "samples": samples}
+    validate_motion(motion)
+    packet = json.dumps(motion, separators=(",", ":"), allow_nan=False).encode()
+    if len(packet) > MAX_INPUT_BYTES:
+        raise ValueError("Converted iPhone motion exceeds the replay limit.")
+    return packet, samples, {"source": "iPhone motion capture", "capture_sha256": sha256(captured_bytes).hexdigest(),
+                             "capture_stop_confirmed": capture["stop_confirmed"], "target_zone": target}
 
 
 def verify_updates(result, source, samples):
@@ -110,25 +200,35 @@ def main():
     replay_arguments(parser)
     input_source = parser.add_mutually_exclusive_group()
     input_source.add_argument("--motion", type=Path, help="version 1 motion JSON")
+    input_source.add_argument("--iphone-motion", type=Path, help="original Hum Coach motion capture from the iPhone")
     input_source.add_argument("--fixture", choices=FIXTURES, default=FIXTURES[0],
                               help="invented motion or control to replay (default is moving)")
+    parser.add_argument("--target-zone", choices=ZONES, help="explicit single-zone trial label for --iphone-motion")
     args = parser.parse_args()
+    if args.iphone_motion is not None and args.target_zone is None:
+        parser.error("--iphone-motion requires --target-zone from the controlled brushing trial")
+    if args.target_zone is not None and args.iphone_motion is None:
+        parser.error("--target-zone requires --iphone-motion")
     try:
         if args.output and args.output.exists():
             raise FileExistsError("Choose a new output file for the replay.")
-        source, samples = load_motion(args.motion, args.fixture)
+        synthetic = args.motion is None and args.iphone_motion is None
+        if args.iphone_motion is not None:
+            source, samples, provenance = load_iphone_motion(args.iphone_motion, args.target_zone)
+        else:
+            source, samples = load_motion(args.motion, args.fixture)
+            provenance = {"source": "synthetic motion" if synthetic else "provided motion"}
+            if synthetic:
+                provenance["fixture"] = args.fixture
         base, library = archived_code(args.xapk)
         guest = AndroidReplay(args.adb, args.adb_port, args.serial)
         result = guest.replay(args.lab_apk, (base, library, source), live=True)
         verify_updates(result, source, samples)
-        if args.motion is None and not any(update["sample_index"] < len(samples) - 1
-                                           for update in result["updates"]):
+        if synthetic and not any(update["sample_index"] < len(samples) - 1 for update in result["updates"]):
             raise ValueError("The synthetic replay produced no feedback before the last sample.")
-        result["source"] = "synthetic motion" if args.motion is None else "provided motion"
-        if args.motion is None:
-            result["fixture"] = args.fixture
+        result.update(provenance)
         write_report(result, args.output)
-    except (OSError, ValueError, KeyError, BadZipFile, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, RecursionError, BadZipFile, subprocess.SubprocessError) as error:
         parser.exit(1, f"Could not replay the live motion. {error}\n")
 
 
