@@ -88,3 +88,24 @@ PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --hci-tcp --port 
 The signed 2.16.0 app in that network-disabled guest opened the account path before brush setup. The Bluetooth pairing and file transfer results establish separate prerequisites for replay. A checkup generated through the stock app remains unverified. [Fresh-install observations](android-retirement-test.md#observed-launches)
 
 The same fixture compiled on the MacBook. Core Bluetooth reported that Bluetooth permission had yet to be decided, so the app was stopped before it confirmed an advertisement. Physical radio timing, the firmware's effect on the queue after a read, live surface coverage, and iPhone Bluetooth are separate measurements still to be verified. [Bluetooth stack lab source](../tools/bluetooth-lab)
+
+## Android queue fixture
+
+The separate queue fixture uses the same synthetic Hum Electric advertisement and file-service characteristics. It creates three invented Classic recordings with different timestamps. Run one behavior at a time on the loopback H4 port of a disposable Android emulator.
+
+```sh
+python tools/bluetooth-lab/queue_virtual_brush.py --port 6501 --hci-tcp --behavior advance
+```
+
+In Hum Local, choose the fixture and tap **Read queued brushings**. The **advance** mode serves each original in order. The **repeat** mode keeps returning the first original. The **count-change** mode reports two pending files after the first transfer instead of three. For a stop-button test, add `--stream-delay 8` to the advancing fixture. At shutdown the fixture prints the sequence of writes, counts, and digests. The fixture represents separate hypothetical queue behaviors. [Queue fixture source](../tools/bluetooth-lab/queue_virtual_brush.py) · [Android controls](android-standalone-coach.md#try-successive-queued-recordings)
+
+The offline Android 16 ARM64 emulator produced the following results. Each connection opened and closed one file session and sent no erase or brush-setting commands.
+
+| Fixture behavior | Files streamed | Distinct files verified | In-session counts |
+| --- | ---: | ---: | --- |
+| Advancing | 3 | 3 | 3, 3, 3, 3 |
+| Repeated head | 2 | 1 | 3, 3, 3 |
+| Count changes | 1 | 1 | 3, 2 |
+| Stop during the first advancing transfer | 1 | 1 | 3, 3 |
+
+The three originals from the advancing run each matched the fixture's SHA-256 and decoded with 16 seconds of recorded motor activity. A repeat, changed count, or user stop preserved the existing receipts. These fixtures exercise the app's handling of different outcomes. They do not establish whether a physical Hum's internal cursor advances when the app checks the count between selections.

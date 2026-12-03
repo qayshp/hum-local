@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -76,6 +78,7 @@ public final class CoachActivity extends Activity {
     private Button find;
     private Button start;
     private Button readStored;
+    private Button readQueue;
     private Button history;
     private Button scoreRecording;
     private Button savedRecordings;
@@ -162,6 +165,8 @@ public final class CoachActivity extends Activity {
         add(page, start, 8);
         readStored = button("Read stored brushing", false, this::readStoredBrushing);
         add(page, readStored, 8);
+        readQueue = button("Read queued brushings", false, this::readStoredQueue);
+        add(page, readQueue, 8);
         recent = text("", 16, MUTED);
         add(page, recent, 18);
         history = button("History", false, this::showHistory);
@@ -183,6 +188,8 @@ public final class CoachActivity extends Activity {
         start.setVisibility(selected == null ? Button.GONE : Button.VISIBLE);
         readStored.setEnabled(!busy && selected != null);
         readStored.setVisibility(selected == null ? Button.GONE : Button.VISIBLE);
+        readQueue.setEnabled(!busy && selected != null);
+        readQueue.setVisibility(selected == null ? Button.GONE : Button.VISIBLE);
         history.setEnabled(!busy);
         scoreRecording.setEnabled(archiveReady && !busy);
         scoreRecording.setAlpha(scoreRecording.isEnabled() ? 1f : 0.5f);
@@ -373,6 +380,87 @@ public final class CoachActivity extends Activity {
             }
             presentOriginal(original, notice, scoreAfterRead);
         });
+    }
+
+    private void readStoredQueue() {
+        if (selected == null || busy) {
+            return;
+        }
+        BrushPicker.Brush brush = selected;
+        Context app = getApplicationContext();
+        stopDiscovery();
+        clearRecording();
+        busy = true;
+        LinearLayout page = page();
+        add(page, text("Reading queued brushings", 30, INK), 14);
+        add(page, text(brush.name, 18, MUTED), 8);
+        TextView status = text("Checking the brush queue…", 18, INK);
+        add(page, status, 12);
+        AtomicBoolean stopping = new AtomicBoolean();
+        AtomicInteger verified = new AtomicInteger();
+        Button stop = button("Stop after current recording", false, () -> {
+            stopping.set(true);
+            status.setText("Finishing the current Bluetooth operation…");
+        });
+        add(page, stop, 20);
+        worker.execute(() -> {
+            try {
+                GattStoredRecording.Result result = GattStoredRecording.readQueue(app, brush.device,
+                        (frame, count) -> {
+                            StoredRecordingStore.save(app, brush.device.getAddress(), brush.name, frame, count);
+                            int total = verified.incrementAndGet();
+                            post(() -> {
+                                if (!stopping.get()) {
+                                    status.setText(verifiedRecordings(total));
+                                }
+                            });
+                        }, stopping::get);
+                post(() -> showQueueResult(result));
+            } catch (Exception error) {
+                String message = error instanceof IOException ? error.getMessage() : null;
+                String detail = message == null ? "Wake the brush, leave its motor off, and try again." : message;
+                int total = verified.get();
+                post(() -> showReadStatus("Could not finish reading the queue",
+                        verifiedRecordings(total) + "\n" + detail));
+            }
+        });
+    }
+
+    private void showQueueResult(GattStoredRecording.Result result) {
+        String title;
+        switch (result.stopReason) {
+            case EMPTY:
+                showReadStatus("No stored brushings", "The brush reported an empty Classic file queue.");
+                return;
+            case REPEATED_FILE:
+                title = "Stopped at a repeated recording";
+                break;
+            case COUNT_CHANGED:
+                title = "Stopped after the queue count changed";
+                break;
+            case STOPPED:
+                title = "Queued read stopped";
+                break;
+            case INTERRUPTED:
+                title = "Queued read interrupted";
+                break;
+            default:
+                title = "Queued read complete";
+                break;
+        }
+        String detail = verifiedRecordings(result.distinctFiles);
+        if (result.pendingBefore >= 0) {
+            detail += "\nPending on brush · " + result.pendingBefore + " before, "
+                    + (result.pendingAfter < 0 ? "after unavailable" : result.pendingAfter + " after");
+        }
+        if (result.warning != null) {
+            detail += "\n" + result.warning;
+        }
+        showReadStatus(title, detail);
+    }
+
+    private static String verifiedRecordings(int count) {
+        return count + (count == 1 ? " distinct recording verified" : " distinct recordings verified");
     }
 
     private void showReadStatus(String title, String detail) {

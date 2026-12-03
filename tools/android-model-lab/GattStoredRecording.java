@@ -16,12 +16,15 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
-/** Read one Classic recording from a selected Hum Electric without sending an erase. */
+/** Read Classic recordings from a selected Hum Electric without sending an erase. */
 final class GattStoredRecording extends BluetoothGattCallback {
     private static final UUID DEVICE = UUID.fromString("04000000-a1d0-4989-b640-cfb64e5c34e0");
     private static final UUID VERSION = UUID.fromString("01000004-55d0-4989-b640-cfb64e5c34e0");
@@ -43,14 +46,20 @@ final class GattStoredRecording extends BluetoothGattCallback {
         void save(byte[] frame, int queueCount) throws IOException;
     }
 
+    enum StopReason { EMPTY, SINGLE_FILE, ALL_DISTINCT, REPEATED_FILE, COUNT_CHANGED, STOPPED, INTERRUPTED }
+
     static final class Result {
         final int pendingBefore;
         final int pendingAfter;
+        final int distinctFiles;
+        final StopReason stopReason;
         final String warning;
 
-        private Result(int pendingBefore, int pendingAfter, String warning) {
+        private Result(int pendingBefore, int pendingAfter, int distinctFiles, StopReason stopReason, String warning) {
             this.pendingBefore = pendingBefore;
             this.pendingAfter = pendingAfter;
+            this.distinctFiles = distinctFiles;
+            this.stopReason = stopReason;
             this.warning = warning;
         }
     }
@@ -82,12 +91,29 @@ final class GattStoredRecording extends BluetoothGattCallback {
 
     /** Call from a worker. Save receives the verified bytes before the brush is queried again. */
     static Result read(Context context, BluetoothDevice device, Save save) throws Exception {
+        return read(context, device, save, false, () -> false);
+    }
+
+    /** Read successive selections up to the reported count. Stop is checked between files. */
+    static Result readQueue(Context context, BluetoothDevice device, Save save, BooleanSupplier stopRequested)
+            throws Exception {
+        return read(context, device, save, true, stopRequested);
+    }
+
+    private static Result read(Context context, BluetoothDevice device, Save save, boolean queue,
+                               BooleanSupplier stopRequested) throws Exception {
+        if (stopRequested.getAsBoolean()) {
+            return new Result(-1, -1, 0, StopReason.STOPPED, null);
+        }
         GattStoredRecording transfer = new GattStoredRecording();
         HandlerThread callbacks = new HandlerThread("hum-stored-gatt");
         callbacks.start();
         try {
             transfer.connect(context, device, new Handler(callbacks.getLooper()));
-            return transfer.fileSession(save);
+            if (stopRequested.getAsBoolean()) {
+                return new Result(-1, -1, 0, StopReason.STOPPED, null);
+            }
+            return transfer.fileSession(save, queue, stopRequested);
         } finally {
             try {
                 transfer.disconnect();
@@ -125,57 +151,105 @@ final class GattStoredRecording extends BluetoothGattCallback {
         subscribe(command);
     }
 
-    private Result fileSession(Save save) throws Exception {
+    private Result fileSession(Save save, boolean queue, BooleanSupplier stopRequested) throws Exception {
         write(OPEN, 2, null);
         int before = -1;
         int after = -1;
-        boolean saved = false;
-        Exception failure = null;
+        int distinct = 0;
+        StopReason reason = StopReason.INTERRUPTED;
+        Exception transferFailure = null;
+        Exception closeFailure = null;
         try {
             before = fileCount();
-            if (before != 0) {
+            if (before == 0) {
+                reason = StopReason.EMPTY;
+            } else {
                 BluetoothGattCharacteristic data = characteristic(FILES, DATA);
-                write(SELECT, 2, null);
-                subscribe(data);
-                Frame frame = new Frame();
-                write(STREAM, 2, frame);
-                byte[] verified = frame.complete();
-                StoredScorer.motorOnMilliseconds(verified);
-                save.save(verified, before);
-                saved = true;
-                after = fileCount();
+                Set<String> seen = new HashSet<>();
+                int target = queue ? before : 1;
+                reason = queue ? StopReason.ALL_DISTINCT : StopReason.SINGLE_FILE;
+                for (int index = 0; index < target; ++index) {
+                    if (stopRequested.getAsBoolean()) {
+                        reason = StopReason.STOPPED;
+                        break;
+                    }
+                    // A selection may change the brush's queue. Require a fresh count before selecting again.
+                    after = -1;
+                    write(SELECT, 2, null);
+                    if (index == 0) {
+                        subscribe(data);
+                    }
+                    Frame frame = new Frame();
+                    write(STREAM, 2, frame);
+                    byte[] verified = frame.complete();
+                    StoredScorer.motorOnMilliseconds(verified);
+                    boolean repeated = !seen.add(StoredRecordingStore.sha256(verified));
+                    if (!repeated) {
+                        save.save(verified, before);
+                        ++distinct;
+                    }
+                    after = fileCount();
+                    if (after != before) {
+                        reason = StopReason.COUNT_CHANGED;
+                        break;
+                    }
+                    if (repeated) {
+                        reason = StopReason.REPEATED_FILE;
+                        break;
+                    }
+                }
             }
         } catch (IOException | SecurityException error) {
-            failure = error;
+            transferFailure = error;
+            reason = StopReason.INTERRUPTED;
         } catch (InterruptedException error) {
             synchronizedCommand = false;
-            throw error;
+            if (distinct == 0) {
+                throw error;
+            }
+            Thread.currentThread().interrupt();
+            transferFailure = error;
+            reason = StopReason.INTERRUPTED;
         } finally {
             if (synchronizedCommand) {
                 try {
                     write(CLOSE, 0, null);
-                } catch (IOException | SecurityException closing) {
-                    if (failure == null) {
-                        failure = closing;
-                    } else {
-                        failure.addSuppressed(closing);
+                } catch (IOException | SecurityException error) {
+                    closeFailure = error;
+                } catch (InterruptedException error) {
+                    if (distinct == 0) {
+                        throw error;
                     }
+                    Thread.currentThread().interrupt();
+                    closeFailure = error;
                 }
             }
         }
-        if (failure != null && !saved) {
-            throw failure;
+        if (distinct == 0) {
+            if (transferFailure != null) {
+                if (closeFailure != null) {
+                    transferFailure.addSuppressed(closeFailure);
+                }
+                throw transferFailure;
+            }
+            if (closeFailure != null) {
+                throw closeFailure;
+            }
         }
         String warning = null;
-        if (failure != null) {
-            warning = after == -1 ? "The brush did not confirm its pending count after the read."
-                    : "The brush did not confirm that the file session closed.";
+        if (transferFailure != null) {
+            warning = transferFailure.getMessage() == null ? "The file transfer was interrupted."
+                    : transferFailure.getMessage();
         }
-        if (after != -1 && before != after) {
+        if (!queue && after != -1 && before != after) {
             String changed = "The pending count changed from " + before + " to " + after + ".";
             warning = warning == null ? changed : changed + " " + warning;
         }
-        return new Result(before, after, warning);
+        if (closeFailure != null) {
+            String unconfirmed = "The brush did not confirm that the file session closed.";
+            warning = warning == null ? unconfirmed : warning + " " + unconfirmed;
+        }
+        return new Result(before, after, distinct, reason, warning);
     }
 
     private int fileCount() throws IOException, InterruptedException {
