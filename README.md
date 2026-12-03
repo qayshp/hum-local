@@ -143,6 +143,8 @@ For app-processed data the CSV preserves time recorded in each area, the expecte
 
 For a version-1 processed session with all 16 zones, add `--checkup` to calculate whole-mouth and per-zone percentages using the Android library's default five-second goal. The example below runs on the included [synthetic session](tests/fixtures/native-processed-v1.json) and returns 8% overall. The stock app can select a different goal. Preserve its original score if it appears in your data. [Native score and 28 reference trials](docs/native-coverage.md)
 
+A saved Classic v2 file from a Hum Electric (HE1) can also be processed with the original 2.27.0 model in a disposable offline ARM64 Android emulator. The tool uses your local app archive and writes the default check-up and per-zone passes to JSON. [Run the offline scorer](docs/android-offline-scorer.md)
+
 ```sh
 python -m hum_local.surfaces tests/fixtures/native-processed-v1.json --checkup
 ```
