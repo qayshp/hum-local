@@ -14,11 +14,14 @@ function createFixture(path, data, profile, date) {
     const [path, data, profile, date] = process.argv.slice(1);
     const database = new Realm({ path, schema: [{
       name: "KLBrushing", properties: { key: "string", createdByUserAt: "date", durationMs: "int",
+        assignedDate: "KLAssignableDate?",
         profileObjectId: "objectId", kmlJson: "string?", jsonData: "data?", extra: "string" },
+    }, { name: "KLAssignableDate", properties: { year: "int", month: "int", day: "int", extra: "string" },
     }, { name: "KLAccount", properties: { email: "string" } }] });
     database.write(() => {
       for (let i = 0; i < 2; i++) database.create("KLBrushing", {
         key: "test-" + i, createdByUserAt: new Date(date), durationMs: 124010,
+        assignedDate: { year: 2028, month: 2, day: i ? 29 : 30, extra: "excluded date property" },
         profileObjectId: new Realm.BSON.ObjectId(profile), kmlJson: i ? data : null,
         jsonData: new TextEncoder().encode(data), extra: "excluded brushing property",
       });
@@ -61,8 +64,13 @@ test("reads a real Realm and saves only brushing fields without modifying the in
   assert.equal(extraction.status, 0, extraction.stderr);
   const exported = readFileSync(output, "utf8");
   assert.deepEqual(JSON.parse(exported), { source: "iOS Realm", table: "KLBrushing", row: 2,
-    fields: { key: "test-1", createdByUserAt: date, durationMs: 124010, profileObjectId: profile,
+    fields: { key: "test-1", createdByUserAt: date, assignedDate: "2028-02-29", durationMs: 124010, profileObjectId: profile,
       kmlJson: data, jsonData: { encoding: "base64", data: Buffer.from(data).toString("base64") } } });
+  const invalidDate = join(directory, "invalid-date.jsonl");
+  const invalidResult = run("--row", "1", "--out", invalidDate);
+  assert.equal(invalidResult.status, 0, invalidResult.stderr);
+  assert.deepEqual(JSON.parse(invalidResult.stdout).unsupported_fields, ["assignedDate"]);
+  assert.equal(JSON.parse(readFileSync(invalidDate, "utf8")).fields.assignedDate, undefined);
   assert.equal(run("--out", output).status, 1);
   assert.equal(readFileSync(output, "utf8"), exported);
   assert.equal(run("--row", "3", "--out", join(directory, "missing.jsonl")).status, 1);
@@ -71,5 +79,5 @@ test("reads a real Realm and saves only brushing fields without modifying the in
   assert.equal(upgraded.status, 0, upgraded.stderr);
   assert.deepEqual(JSON.parse(upgraded.stdout), report);
   assert.deepEqual(readFileSync(path), before);
-  assert.deepEqual(readdirSync(directory), [...initialEntries, "output.jsonl"].sort());
+  assert.deepEqual(readdirSync(directory), [...initialEntries, "invalid-date.jsonl", "output.jsonl"].sort());
 });

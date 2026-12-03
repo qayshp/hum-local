@@ -89,6 +89,8 @@ Add `--android-room private/brushings.jsonl` to include Colgate's cached Android
 
 Add `--apple-health PERSON private/colgate-times.csv` to include an Apple Health export. The timeline keeps its elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
 
+Add `--ios-realm private/iphone-brushings.jsonl` to include sessions recovered from the Colgate iPhone database. The timeline preserves the database's date fields, duration if available, and coverage status. Assign a row to a person with an explicit roster mapping for that export and profile ID. [iPhone rows in the family timeline](docs/ios-local-history.md#combine-iphone-rows-with-local-brush-history)
+
 ## Recover surface times
 
 For a `.legacy.json` record, or a single app session containing Colgate's 16-zone `processed_data`, the following command produces one CSV row per surface. A bare processed object and a session with `processed_data` as either JSON text or an object are supported.

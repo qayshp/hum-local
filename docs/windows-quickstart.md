@@ -41,6 +41,12 @@ New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
 
 [Apple Health export and metadata](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
 
+If you already exported brushing rows from an iPhone's local database on a Mac, the Windows timeline can read the JSON Lines file. It keeps the saved timestamps, duration, and coverage fields alongside any other sources you include. [iPhone database export and roster mapping](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#combine-iphone-rows-with-local-brush-history)
+
+```powershell
+.\runtime\python.exe -I -m hum_local.timeline --ios-realm PATH_TO_IPHONE_BRUSHINGS_JSONL
+```
+
 To record an observer-confirmed motion trial, replace the hand, alias and model if needed. This requires an adult who can mark the actual surface independently. The package contains the collection and labeling tools. The optional classifier uses a separate research environment.
 
 ```powershell

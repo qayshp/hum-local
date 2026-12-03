@@ -33,7 +33,16 @@ function scalar(value, Realm) {
   return undefined;
 }
 
-function exportRows(path, records, fields, row, Realm) {
+function assignedDay(value) {
+  const { year, month, day } = value;
+  if (![year, month, day].every(Number.isInteger) || year < 1 || year > 9999 ||
+      month < 1 || month > 12 || day < 1 || day > 31) return undefined;
+  const text = [String(year).padStart(4, "0"), String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
+  const date = new Date(`${text}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : undefined;
+}
+
+function exportRows(path, records, fields, row, Realm, schema) {
   const first = row === undefined ? 1 : row;
   const last = row === undefined ? records.length : row;
   if (row !== undefined && row > records.length) throw new Error(`Row ${row} is outside the table.`);
@@ -46,7 +55,9 @@ function exportRows(path, records, fields, row, Realm) {
       for (let i = first; i <= last; i++) {
         const fieldsOut = {};
         for (const field of fields) {
-          const value = scalar(records[i - 1][field], Realm);
+          const stored = records[i - 1][field];
+          const value = stored && field === "assignedDate" && schema.properties[field].objectType === "KLAssignableDate"
+            ? assignedDay(stored) : scalar(stored, Realm);
           if (value === undefined) unsupportedFields.add(field);
           else fieldsOut[field] = value;
         }
@@ -127,7 +138,7 @@ async function main() {
                       source_sha256: sourceHash };
     if (values.out) {
       if (!fields.length) throw new Error(`No recognized brushing fields in ${TABLE}.`);
-      Object.assign(summary, exportRows(resolve(values.out), records, fields, row, Realm));
+      Object.assign(summary, exportRows(resolve(values.out), records, fields, row, Realm, schema));
     }
     writeFileSync(1, JSON.stringify(summary, null, 2) + "\n");
   } finally {

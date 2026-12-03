@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import hashlib
 import json
+from math import isfinite
 from pathlib import Path
 import sys
 
@@ -20,6 +21,10 @@ ROOM_FIELDS = ("source_line", "room_row_id", "room_profile_id", "app_duration_se
 HEALTH_FIELDS = ("apple_health_end_utc", "apple_health_elapsed_seconds",
                  "apple_health_source_name", "apple_health_source_version")
 HEALTH_INPUT_FIELDS = {"start", "end", "duration_seconds", "source_name", "source_version"}
+IOS_DATES = ("ios_created_by_user_at", "ios_assigned_date", "ios_end_date")
+IOS_FIELDS = ("ios_realm_row", "ios_profile_object_id", *IOS_DATES, "ios_reported_timestamp",
+              "ios_duration_ms", "ios_reported_duration", "ios_coverage_status",
+              "ios_surfaces_with_times", "ios_reported_checkup_average")
 
 
 def observed(path, profile):
@@ -46,7 +51,7 @@ def _roster(path):
         roster = json.load(stream)
     if not isinstance(roster, dict) or not isinstance(roster.get("people"), list):
         raise ValueError("The roster must contain a people list.")
-    people, owners, room_people = set(), {}, {}
+    people, owners, room_people, ios_people = set(), {}, {}, {}
     for person in roster["people"]:
         person_id = person.get("id") if isinstance(person, dict) else None
         if not isinstance(person_id, str) or not person_id.strip():
@@ -75,7 +80,19 @@ def _roster(path):
             if key in room_people:
                 raise ValueError(f"Duplicate Android Room profile {profile_id} for {export!r}.")
             room_people[key] = person_id
-    return owners, room_people, people
+        ios_profiles = person.get("ios_realm", [])
+        if not isinstance(ios_profiles, list):
+            raise ValueError(f"Roster person {person_id!r} needs an ios_realm list.")
+        for entry in ios_profiles:
+            export = entry.get("file") if isinstance(entry, dict) else None
+            profile_id = entry.get("profile_object_id") if isinstance(entry, dict) else None
+            if not isinstance(export, str) or not export.strip() or _ios_profile(profile_id) is None:
+                raise ValueError("Each ios_realm mapping requires a file path and a text or integer profile_object_id.")
+            key = ((path.parent / export).resolve(), profile_id)
+            if key in ios_people:
+                raise ValueError(f"Duplicate iOS Realm profile {profile_id!r} for {export!r}.")
+            ios_people[key] = person_id
+    return owners, room_people, ios_people, people
 
 
 def roster_handles(path):
@@ -148,7 +165,7 @@ def _health_records(path):
             raise ValueError(f"{path}:{reader.line_num}: {error}") from error
 
 
-def _health_rows(profile, path, owners, people, room_padding):
+def _health_rows(profile, path, owners, people):
     for line_number, record in _health_records(path):
         try:
             if not isinstance(record, dict) or not HEALTH_INPUT_FIELDS.issubset(record):
@@ -177,18 +194,97 @@ def _health_rows(profile, path, owners, people, room_padding):
         if owners is not None:
             person = profile if profile in people else owners.get(profile)
             row = (*row, person)
-        yield (*row, line_number, *room_padding, end.isoformat(), duration, name, version)
+        yield (*row, line_number, end.isoformat(), duration, name, version)
 
 
-def timeline(root, roster=None, *, android_room=(), apple_health=()):
+def _ios_profile(value):
+    if type(value) is int or (isinstance(value, str) and value.strip()):
+        return value
+    return None
+
+
+def _ios_scalar(value):
+    if isinstance(value, str) or type(value) is int or (type(value) is float and isfinite(value)):
+        return value
+    return None
+
+
+def _ios_coverage(record):
+    if all(record["fields"].get(field) is None for field in ("kmlJson", "jsonData")):
+        return "absent", None
+    try:
+        return "decoded", sum(surface.effective_ms is not None for surface in surface_times(record))
+    except ValueError:
+        return "unsupported", None
+
+
+def _ios_rows(path, people, with_person):
+    resolved = path.resolve()
+    with path.open(encoding="utf-8-sig") as stream:
+        for line_number, line in enumerate(stream, 1):
+            try:
+                record = json.loads(line)
+                if (not isinstance(record, dict) or record.get("source") != "iOS Realm" or
+                        record.get("table") != "KLBrushing" or not isinstance(record.get("fields"), dict)):
+                    raise ValueError("Expected an iOS Realm KLBrushing export row.")
+                ordinal = record.get("row")
+                if type(ordinal) is not int or ordinal < 1:
+                    raise ValueError("Expected a positive integer Realm row number.")
+            except ValueError as error:
+                raise ValueError(f"{path}:{line_number}: {error}") from error
+
+            fields = record["fields"]
+            profile = _ios_profile(fields.get("profileObjectId"))
+            dates = tuple(_ios_scalar(fields.get(field)) for field in ("createdByUserAt", "assignedDate", "endDate"))
+            timestamp = _ios_scalar(fields.get("timestamp"))
+            duration_ms = _ios_scalar(fields.get("durationMs"))
+            if type(duration_ms) not in (int, float) or duration_ms < 0:
+                duration_ms = None
+            reported_duration = _ios_scalar(fields.get("duration"))
+            coverage = _ios_coverage(record)
+            average = _ios_scalar(fields.get("checkupAverage"))
+            row = (None, None, None, "iOS Realm", "cached", str(path))
+            if with_person:
+                row = (*row, people.get((resolved, profile)))
+            yield (*row, line_number, ordinal, profile, *dates, timestamp, duration_ms, reported_duration,
+                   *coverage, average)
+
+
+def _app_columns(room, health, ios):
+    if not (room or health or ios):
+        return ()
+    return (*(ROOM_FIELDS if room else ("source_line",)),
+            *(HEALTH_FIELDS if health else ()), *(IOS_FIELDS if ios else ()))
+
+
+def _chronological_date(row, ios_indexes):
+    if row[1] is not None:
+        date = datetime.fromisoformat(row[1])
+        if date.utcoffset() is None:
+            raise ValueError("Combined timelines require timestamps with an explicit time zone.")
+        return date
+    for index in ios_indexes:
+        value = row[index]
+        if isinstance(value, str):
+            try:
+                date = datetime.fromisoformat(value)
+            except ValueError:
+                continue
+            if date.utcoffset() is not None:
+                return date
+    return datetime.max.replace(tzinfo=timezone.utc)
+
+
+def timeline(root, roster=None, *, android_room=(), apple_health=(), ios_realm=()):
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
     rows = []
     seen = set()
-    owners, room_people, people = _roster(roster) if roster is not None else (None, {}, set())
+    owners, room_people, ios_people, people = _roster(roster) if roster is not None else (None, {}, {}, set())
     room_inputs = list(android_room)
     health_inputs = list(apple_health)
-    if root is None and not room_inputs and not health_inputs:
+    ios_inputs = list(ios_realm)
+    if root is None and not (room_inputs or health_inputs or ios_inputs):
         raise ValueError("Supply a capture directory or at least one app export.")
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
@@ -198,7 +294,10 @@ def timeline(root, roster=None, *, android_room=(), apple_health=()):
     health_paths = {path.resolve() for _, path in health_inputs}
     if len(health_paths) != len(health_inputs) or health_paths & room_paths:
         raise ValueError("An Apple Health export was supplied more than once.")
-    imported_paths = room_paths | health_paths
+    ios_paths = {path.resolve() for path in ios_inputs}
+    if len(ios_paths) != len(ios_inputs) or ios_paths & (room_paths | health_paths):
+        raise ValueError("An iOS Realm export was supplied more than once.")
+    imported_paths = room_paths | health_paths | ios_paths
     capture_paths = sorted(root.glob("*/*")) if root is not None else ()
     for path in capture_paths:
         legacy = path.name.lower().endswith(".legacy.json")
@@ -239,18 +338,24 @@ def timeline(root, roster=None, *, android_room=(), apple_health=()):
             raise ValueError(f"{path}: {exc}") from exc
     if owners is not None:
         rows = [(*row, owners[row[0]]) for row in rows]
-    if room_inputs or health_inputs:
+    app_fields = _app_columns(room_inputs, health_inputs, ios_inputs)
+    if app_fields:
         source_index = len(FIELDS) + int(owners is not None)
-        room_padding = (None,) * (len(ROOM_FIELDS) - 1) if room_inputs else ()
-        health_padding = (None,) * len(HEALTH_FIELDS) if health_inputs else ()
-        rows = [(*row, None, *room_padding, *health_padding) for row in rows]
-        for path in room_inputs:
-            rows.extend((*row, *health_padding) for row in _room_rows(path, room_people, owners is not None))
-        for profile, path in health_inputs:
-            rows.extend(_health_rows(profile, path, owners, people, room_padding))
-        if any(datetime.fromisoformat(row[1]).utcoffset() is None for row in rows):
-            raise ValueError("Combined timelines require timestamps with an explicit time zone.")
-        rows.sort(key=lambda row: (datetime.fromisoformat(row[1]), row[3], row[5], row[source_index] or 0))
+        app_padding = (None,) * len(app_fields)
+        rows = [(*row, *app_padding) for row in rows]
+        incoming = (
+            (ROOM_FIELDS, (row for path in room_inputs for row in _room_rows(path, room_people, owners is not None))),
+            (("source_line", *HEALTH_FIELDS), (row for profile, path in health_inputs
+                                               for row in _health_rows(profile, path, owners, people))),
+            (("source_line", *IOS_FIELDS), (row for path in ios_inputs
+                                            for row in _ios_rows(path, ios_people, owners is not None))),
+        )
+        for fields, source_rows in incoming:
+            for row in source_rows:
+                app_values = dict(zip(fields, row[source_index:], strict=True))
+                rows.append((*row[:source_index], *(app_values.get(field) for field in app_fields)))
+        ios_indexes = tuple(source_index + app_fields.index(field) for field in IOS_DATES if field in app_fields)
+        rows.sort(key=lambda row: (_chronological_date(row, ios_indexes), row[3], row[5], row[source_index] or 0))
     else:
         rows.sort(key=lambda row: (row[0], datetime.fromisoformat(row[1]), row[3]))
     return rows
@@ -269,17 +374,18 @@ def main(argv=None):
                         help="JSON Lines export from hum_local.android_room (repeat to add more)")
     parser.add_argument("--apple-health", nargs=2, metavar=("PROFILE", "FILE"), action="append", default=[],
                         help="profile alias and CSV or JSONL from tools/apple_health_brushings.py (repeat to add more)")
+    parser.add_argument("--ios-realm", type=Path, action="append", default=[],
+                        help="JSON Lines export from tools/ios-realm/read.mjs (repeat to add more)")
     args = parser.parse_args(argv)
     try:
         health_inputs = [(profile, Path(path)) for profile, path in args.apple_health]
-        rows = timeline(args.root, args.roster, android_room=args.android_room, apple_health=health_inputs)
+        rows = timeline(args.root, args.roster, android_room=args.android_room, apple_health=health_inputs,
+                        ios_realm=args.ios_realm)
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     base_fields = (*FIELDS, "person") if args.roster is not None else FIELDS
-    app_fields = ROOM_FIELDS if args.android_room else ("source_line",) if args.apple_health else ()
-    if args.apple_health:
-        app_fields = (*app_fields, *HEALTH_FIELDS)
+    app_fields = _app_columns(args.android_room, args.apple_health, args.ios_realm)
     writer.writerow((*base_fields, *app_fields))
     writer.writerows(rows)
 
