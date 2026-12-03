@@ -34,6 +34,8 @@ python -m hum_local imu BRUSH_ID --hand right --profile blue --seconds 15 --out 
 
 Add `--with-scales` to query the handle's three sensor sensitivities before starting the stream. The log then includes the factors, handedness, raw counts and sensitivity-scaled axes for later comparisons. Offsets and magnetometer rotation remain separate calibration steps. [Live zone scoring and inputs](docs/live-zones.md)
 
+For an adult calibration trial, the project can learn from observer-labeled Hum recordings and print experimental surface estimates during replay or a live Bluetooth stream. A cross-study test of a model trained on a different brush setup achieved only 0.42% balanced accuracy on exact surfaces. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
+
 ## Read stored brushings
 
 `count` uses the file service if present, otherwise it reads the older record-count characteristic. On hum electric and hum battery, the file-service count selects the classic brushing file type. Run an initial history trial with a disposable brushing **after saving the account export**. The first-file reader omits the app's separate command that can advance the queue. The behavior of a particular firmware still needs a before-and-after check.
@@ -83,6 +85,8 @@ Save the emailed archive outside Git, for example in the checkout's ignored `pri
 - [Verified Android release inventory and reproduction commands](docs/android-releases.md)
 - [Android GATT commands and model-specific driver evidence](docs/android-ble.md)
 - [Motor state and the local coach](docs/motor.md)
+- [Independent brush-motion benchmark and held-out accuracy](docs/independent-zones.md)
+- [Label and evaluate an adult trial on a real Hum](docs/labeled-trials.md)
 - [Legacy record structure and primary zones](docs/legacy-history.md)
 - [Stored file formats and native decoder evidence](docs/stored-files.md)
 - [Recover a duration timeline from Apple Health](docs/apple-health.md)

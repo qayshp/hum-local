@@ -1,0 +1,175 @@
+{
+  "dataset_doi": "10.5281/zenodo.4118900",
+  "source_revision": "9bf87cec21ae2bb15baeb56366261b250dc28b74",
+  "cohorts": {
+    "electric": {
+      "subjects": 3,
+      "sessions": 14,
+      "windows": 1508,
+      "mean_person_balanced_accuracy": 0.4895461016027956,
+      "mean_person_majority_balanced_accuracy": 0.0625,
+      "uniform_guess_expected_balanced_accuracy": 0.0625,
+      "extraction": {
+        "selected_labeled_sessions": 14,
+        "discarded_whole_seconds": {
+          "unlabeled_boundary_or_ambiguous": 644
+        },
+        "recording_mean_rate_hz_range": {
+          "accel": [
+            77.49027544578259,
+            199.8052984588514
+          ],
+          "gyro": [
+            77.4571168883073,
+            199.80383312929115
+          ]
+        }
+      },
+      "person_balanced_accuracy_sorted": [
+        0.43542554772533526,
+        0.44538608069332,
+        0.5878266763897317
+      ]
+    },
+    "manual": {
+      "subjects": 12,
+      "sessions": 30,
+      "windows": 3256,
+      "mean_person_balanced_accuracy": 0.3871423512020468,
+      "mean_person_majority_balanced_accuracy": 0.06284722222222222,
+      "uniform_guess_expected_balanced_accuracy": 0.0625,
+      "extraction": {
+        "selected_labeled_sessions": 30,
+        "discarded_whole_seconds": {
+          "unlabeled_boundary_or_ambiguous": 1310
+        },
+        "recording_mean_rate_hz_range": {
+          "accel": [
+            59.46798801328737,
+            199.81648448097025
+          ],
+          "gyro": [
+            59.20371903269674,
+            199.81485323927026
+          ]
+        }
+      },
+      "person_balanced_accuracy_sorted": [
+        0.2131222943722944,
+        0.27671714519140994,
+        0.2769856090425534,
+        0.3056099985264735,
+        0.3309336399037256,
+        0.38541666666666663,
+        0.3950892857142857,
+        0.3958333333333333,
+        0.4343038131023901,
+        0.49999999999999994,
+        0.5604166666666667,
+        0.5712797619047619
+      ]
+    },
+    "all": {
+      "subjects": 15,
+      "sessions": 44,
+      "windows": 4764,
+      "mean_person_balanced_accuracy": 0.41622029626034907,
+      "mean_person_majority_balanced_accuracy": 0.06277777777777778,
+      "uniform_guess_expected_balanced_accuracy": 0.0625,
+      "extraction": {
+        "selected_labeled_sessions": 44,
+        "discarded_whole_seconds": {
+          "unlabeled_boundary_or_ambiguous": 1954
+        },
+        "recording_mean_rate_hz_range": {
+          "accel": [
+            59.46798801328737,
+            199.81648448097025
+          ],
+          "gyro": [
+            59.20371903269674,
+            199.81485323927026
+          ]
+        }
+      },
+      "person_balanced_accuracy_sorted": [
+        0.2394119769119769,
+        0.2641153688729243,
+        0.30051505477641427,
+        0.36904761904761907,
+        0.3818673352978554,
+        0.3914673765776707,
+        0.41666666666666663,
+        0.43515919852131685,
+        0.44653769455245884,
+        0.4614583333333333,
+        0.475,
+        0.4846645580938652,
+        0.5111111111111111,
+        0.521875,
+        0.5444071501420242
+      ]
+    }
+  },
+  "model": {
+    "name": "ExtraTreesClassifier",
+    "n_estimators": 96,
+    "max_features": "sqrt",
+    "min_samples_leaf": 3,
+    "class_weight": "balanced",
+    "random_state": 21,
+    "n_jobs": 1
+  },
+  "python": "3.12.10",
+  "numpy": "2.5.5",
+  "sklearn": "1.8.0",
+  "validation": "Leave one participant out; balanced accuracy averages recall of zones represented in that participant",
+  "electric_resolution": {
+    "people": 3,
+    "windows": 1508,
+    "resolution": {
+      "whole_zone": {
+        "mean_person_macro_recall": 0.48954610160279566,
+        "lowest_person_macro_recall": 0.4354255477253352,
+        "highest_person_macro_recall": 0.5878266763897319
+      },
+      "jaw": {
+        "mean_person_macro_recall": 0.8586976787441791,
+        "lowest_person_macro_recall": 0.8235830143976672,
+        "highest_person_macro_recall": 0.8854215918045705
+      },
+      "surface_type": {
+        "mean_person_macro_recall": 0.7341590799538887,
+        "lowest_person_macro_recall": 0.7087768440709616,
+        "highest_person_macro_recall": 0.7818308583759206
+      }
+    },
+    "most_frequent_errors": [
+      {
+        "actual": "UpMolRiExt",
+        "predicted": "LoMolRiExt",
+        "windows": 39
+      },
+      {
+        "actual": "UpMolLeExt",
+        "predicted": "LoMolLeExt",
+        "windows": 36
+      },
+      {
+        "actual": "UpMolLeInt",
+        "predicted": "UpIncInt",
+        "windows": 33
+      },
+      {
+        "actual": "LoMolLeInt",
+        "predicted": "LoMolRiOcc",
+        "windows": 30
+      },
+      {
+        "actual": "LoMolRiExt",
+        "predicted": "LoMolLeInt",
+        "windows": 25
+      }
+    ]
+  }
+}

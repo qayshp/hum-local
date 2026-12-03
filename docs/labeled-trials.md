@@ -1,0 +1,65 @@
+# Label a real motion capture
+
+Record which surface an adult actually brushes during a short observed session. An observer can keep a stopwatch aligned to the start of the IMU capture, or record recognizable markers and establish their offset to the capture's host clock. Use a separate, stable session ID for each original brushing. Begin with a few easy-to-distinguish regions. Include some deliberately different prompted and brushed surfaces if the trial will evaluate target matching.
+
+```text
+python -m hum_local imu BRUSH_ID --seconds 60 --hand right --profile blue --with-scales --out trial.jsonl
+```
+
+The annotation CSV uses seconds from the capture's `elapsed_s` field. Each interval includes its start and excludes its end. Keep intervals in time order with no overlap. Omit uncertain observations and leave gaps for transitions. Enter the observer-confirmed surface under `actual_zone`. The optional `prompted_zone` records what the person was asked to brush. In this example the observer saw the person brush the lower front while prompted to brush the upper front.
+
+```csv
+start_s,end_s,actual_zone,prompted_zone
+4.20,8.60,UpIncExt,UpIncExt
+11.40,15.80,LoIncExt,UpIncExt
+```
+
+| Region | Upper codes | Lower codes |
+| --- | --- | --- |
+| Left molars | UpMolLeOcc, UpMolLeExt, UpMolLeInt | LoMolLeOcc, LoMolLeExt, LoMolLeInt |
+| Right molars | UpMolRiOcc, UpMolRiExt, UpMolRiInt | LoMolRiOcc, LoMolRiExt, LoMolRiInt |
+| Front teeth | UpIncExt, UpIncInt | LoIncExt, LoIncInt |
+
+`Occ` means chewing surface, `Ext` outer and `Int` inner. Left and right refer to the person brushing.
+
+```text
+python -m hum_local.labels trial.jsonl observer.csv --session blue-trial-01 --out trial-labeled.jsonl
+```
+
+The new JSONL contains one `sample` row per valid 20-byte packet inside a confirmed interval. Each row carries profile, session, interval number, segment number, host time, brush tick, and the three raw XYZ vectors. Source packet bytes determine the numeric values. If the capture includes scale metadata, a leading `sensor_scales` row preserves the factors and hand. Multiplying counts by sensitivity omits offset and orientation corrections. Captures without scale metadata still support labeling.
+
+Build motion windows only within one `(profile, session, interval, segment)`. A new segment starts at each interval, brush-tick discontinuity, intervening unknown packet, or host delay over 250 milliseconds. A normal 16-bit tick wrap preserves the segment. Host delays can reflect batched delivery. The tool neither interpolates samples nor counts the annotated span as measured brushing time. An `interval_summary` row lists the observed sample count, segment count, unknown packets, and first and last observed times. Empty intervals are recorded if at least one other interval has samples. If all intervals are empty, the command reports the mismatch and produces no labeled file.
+
+For accuracy estimates, hold out entire sessions. To assess transfer between people, hold out the person as well. Use only sensor-derived features as classifier inputs and use `actual_zone` for evaluation. Compare results with `prompted_zone` separately to see whether a model grants false credit on mismatched trials.
+
+## Evaluate the household recordings
+
+The local evaluator learns and tests on the selected Hum recordings. It takes the sensitivity-scaled accelerometer and gyro readings from `--with-scales` captures, forms non-overlapping windows of 50 consecutive samples, and discards partial windows at a gap or label boundary. Only the six motion axes supply classifier features. It uses the same statistical features and classifier as the [public-data benchmark](independent-zones.md), with a freshly trained model in each fold. A Hum's scale factors and axis orientation may differ from a research sensor's.
+
+Use Python 3.12 for these optional research tools. Make a CSV manifest in a private folder. Each row refers to one **original** brushing, with the path to its labeled file relative to the manifest. Give each person a stable alias, even if they use another brush for a trial. Keep one handle model in a study. All groups must include each surface you choose to compare. You can start with two surfaces.
+
+```csv
+subject,model,file
+adult-a,HE1,a-first-labeled.jsonl
+adult-a,HE1,a-second-labeled.jsonl
+adult-b,HE1,b-first-labeled.jsonl
+adult-b,HE1,b-second-labeled.jsonl
+```
+
+```sh
+python -m pip install numpy==2.5.5 scikit-learn==1.8.0
+python tools/evaluate_hum_zones.py private/study.csv
+```
+
+This holds out each person's complete set of recordings. For a pilot with **one** adult and at least two separate brushings, use a one-person manifest and add `--personal` to hold out each whole brushing in turn. Vary the order of the observed surfaces between trials. The evaluator checks for repeated raw motion. Cropping the same brushing into multiple files can still leak samples across folds, so keep every original brushing together. Both modes print the number of complete windows, held-out results, a majority-class comparison, and counts of one-second windows that correctly or incorrectly matched the prompt. A zero denominator means that kind of trial was absent. The output is an offline evaluation of an anatomical prediction against an observer's label. Family accuracy and useful feedback for a child require evidence on the intended users and their actual brushes.
+
+## Try a locally trained model
+
+After evaluating an adult's recordings, select their labeled calibration sessions in a private manifest. The experimental tool fits a fresh model from those recordings. Use a separate original `imu --with-scales` capture for replay or select a known handle for a bounded live test. Run these commands in the same environment as the local evaluator, with the hum-local package installed.
+
+```sh
+python tools/try_hum_zone_model.py private/calibration.csv --personal --replay private/new-brushing.jsonl
+python tools/try_hum_zone_model.py private/calibration.csv --personal --identifier BRUSH_ID --hand right --seconds 30
+```
+
+Each complete 50-sample window produces an experimental zone estimate. The model can choose only among surfaces represented in its calibration. Holding the brush still, moving it between teeth or brushing an untrained surface can produce a plausible-looking label. Interpret guesses only during independently observed brushing. The tool writes to the terminal, discards partial windows at packet gaps, and keeps the timed children's coach independent of these estimates.

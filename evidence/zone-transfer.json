@@ -1,0 +1,88 @@
+{
+  "train": {
+    "source": "https://doi.org/10.5281/zenodo.4118900",
+    "sessions": 14,
+    "windows": 1508,
+    "people": 3,
+    "window_selection": {
+      "selected_labeled_sessions": 14,
+      "discarded_whole_seconds": {
+        "unlabeled_boundary_or_ambiguous": 644
+      },
+      "recording_mean_rate_hz_range": {
+        "accel": [
+          77.49027544578259,
+          199.8052984588514
+        ],
+        "gyro": [
+          77.4571168883073,
+          199.80383312929115
+        ]
+      }
+    }
+  },
+  "target": {
+    "source": "https://github.com/ROBAS-UCLA/Toothbrushing-region-detection",
+    "reference_revision": "43b2cb1887bb605a527a460cc666b94b5385dbd5",
+    "selected_sessions": 107,
+    "selected_people": 12,
+    "sessions_with_windows": 107,
+    "people_with_windows": 12,
+    "counts": {
+      "rows": 442335,
+      "partial_run_rows": 36840,
+      "windows": 14298,
+      "inactive_rows": 48045
+    }
+  },
+  "selection": "All explicitly Electronic target sessions. Consecutive 25-row windows start at each active run. Each window uses a single label and segment ID. CSVs have no timestamps.",
+  "features": "Both studies at nominal 25 Hz. Mean, population SD, p10 and p90 of each accel and gyro axis. Source pairs of adjacent 20 ms means. Target axes 1,2,3 used as X,Y,Z with original signs. Physical frame correspondence unverified. No target fitting.",
+  "model": {
+    "name": "ExtraTreesClassifier",
+    "n_estimators": 96,
+    "max_features": "sqrt",
+    "min_samples_leaf": 3,
+    "class_weight": "balanced",
+    "random_state": 21,
+    "n_jobs": 1
+  },
+  "target_resolution": {
+    "whole_zone": {
+      "mean_person_macro_recall": 0.004153167745917489,
+      "lowest_person_macro_recall": 0.0,
+      "highest_person_macro_recall": 0.031462224108658746
+    },
+    "jaw": {
+      "mean_person_macro_recall": 0.11045605261773113,
+      "lowest_person_macro_recall": 0.020658883022235442,
+      "highest_person_macro_recall": 0.2732121176659889
+    },
+    "surface_type": {
+      "mean_person_macro_recall": 0.5634008717251116,
+      "lowest_person_macro_recall": 0.43401081126605223,
+      "highest_person_macro_recall": 0.7002799114669565
+    }
+  },
+  "baselines": {
+    "whole_zone": {
+      "source_majority_class": "UpMolLeInt",
+      "mean_person_macro_recall": 0.06284722222222222,
+      "uniform_target_class_guess_expected_macro_recall": 0.0625
+    },
+    "jaw": {
+      "source_majority_class": "Up",
+      "mean_person_macro_recall": 0.5,
+      "uniform_target_class_guess_expected_macro_recall": 0.5
+    },
+    "surface_type": {
+      "source_majority_class": "Ext",
+      "mean_person_macro_recall": 0.3333333333333333,
+      "uniform_target_class_guess_expected_macro_recall": 0.3333333333333333
+    }
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "sklearn": "1.8.0"
+  }
+}
