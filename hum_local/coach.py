@@ -7,12 +7,14 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from secrets import token_hex
+from sys import platform
 from time import monotonic
 import tkinter as tk
 from tkinter import font, ttk
 from types import SimpleNamespace
 
 from .cli import observe
+from .coach_audio import COMPLETE_PROMPT, WindowsSpeech, quadrant_prompt
 from .motor import MotorCoach, MotorStatus, QUADRANTS, QUADRANT_SECONDS, TARGET_SECONDS
 from .transport import connect, connect_device, discover_devices, handle_alias
 
@@ -30,7 +32,7 @@ def choices_for(scans):
 
 
 class CoachWindow:
-    def __init__(self, root, demo, interactive=False, calibrating=False, garden=False):
+    def __init__(self, root, demo, interactive=False, calibrating=False, garden=False, speak=False):
         self.root = root
         self.closed = False
         self.running_since = None
@@ -38,6 +40,8 @@ class CoachWindow:
         self.seen_motor = False
         self.speed = 8 if demo else 1
         self.cells = {}
+        self.area = None
+        self.speech = None
         available = set(font.families(root))
         family = next((f for f in ("Atkinson Hyperlegible Next", "Inter", "Roboto") if f in available),
                       font.nametofont("TkDefaultFont").actual("family"))
@@ -69,6 +73,17 @@ class CoachWindow:
                      bg="#f3faf7", fg="#12372d").pack(pady=(18, 6))
             self.calibration = CalibrationPanel(root)
             return
+        if platform == "win32":
+            self.speech = WindowsSpeech()
+            self.spoken_cues = tk.BooleanVar(value=speak)
+            self.speech_status = tk.StringVar()
+            controls = ttk.Frame(root, padding=(6, 0))
+            controls.pack(pady=(6, 0))
+            ttk.Checkbutton(controls, text="Spoken cues", variable=self.spoken_cues,
+                            command=self.toggle_speech).pack(side="left")
+            ttk.Label(controls, textvariable=self.speech_status, wraplength=300).pack(side="left", padx=8)
+            if speak:
+                self.toggle_speech()
         for variable, style in [(self.heading, (family, 19)), (self.clock, (family, 52, "bold"))]:
             tk.Label(root, textvariable=variable, font=style, wraplength=425,
                      bg="#f3faf7", fg="#12372d").pack(pady=6)
@@ -92,8 +107,23 @@ class CoachWindow:
 
     def close(self):
         self.closed = True
+        if self.speech is not None:
+            self.speech.stop()
+
+    def toggle_speech(self):
+        self.speech_status.set("")
+        if self.spoken_cues.get():
+            self.speech.start()
+            if self.running_since is not None and self.area is not None:
+                self.speech.say(quadrant_prompt(self.area))
+        else:
+            self.speech.stop()
 
     def refresh(self):
+        if self.speech is not None and self.spoken_cues.get() and (error := self.speech.poll()):
+            self.speech.stop()
+            self.spoken_cues.set(False)
+            self.speech_status.set(error)
         elapsed = self.elapsed
         if self.running_since is not None:
             elapsed += (monotonic() - self.running_since) * self.speed
@@ -107,8 +137,9 @@ class CoachWindow:
         self.running_since = None
         self.elapsed = 0
         self.seen_motor = False
-        for cell in self.cells.values():
-            cell.configure(bg="#dce9e3", fg="#26453b")
+        self.show_area(None)
+        if self.speech is not None:
+            self.speech.stop()
         self.heading.set(message)
         self.refresh()
 
@@ -119,6 +150,14 @@ class CoachWindow:
         self.selected.set(default or (labels[0] if labels else ""))
         self.heading.set("Choose a brush" if labels else "No brush found • Wake it and try again")
 
+    def show_area(self, area):
+        self.area = area
+        for name, cell in self.cells.items():
+            active = name == area
+            cell.configure(bg="#085647" if active else "#dce9e3", fg="white" if active else "#26453b")
+        if area is not None:
+            self.heading.set("Brush your " + area.lower())
+
     def receive(self, row):
         if row["event"] == "begin":
             if not self.seen_motor:
@@ -127,6 +166,9 @@ class CoachWindow:
         if row["event"] == "end":
             self.heading.set("Monitoring finished" if row["connected"] else "Brush disconnected")
             self.running_since = None
+            self.show_area(None)
+            if self.speech is not None:
+                self.speech.stop()
             return
         if row["event"] != "coach":
             return
@@ -135,16 +177,19 @@ class CoachWindow:
         self.elapsed = row["elapsed_seconds"]
         self.running_since = monotonic() if kind in {"started", "resumed", "prompt", "target_reached"} else None
         if kind in {"started", "ended", "interrupted", "target_reached"}:
-            for cell in self.cells.values():
-                cell.configure(bg="#dce9e3", fg="#26453b")
+            self.show_area(None)
+        if self.speech is not None and not self.closed and self.spoken_cues.get():
+            if kind == "prompt":
+                self.speech.say(quadrant_prompt(row["prompt"]))
+            elif kind == "target_reached":
+                self.speech.say(COMPLETE_PROMPT)
+            elif kind in {"started", "interrupted"} or (kind in {"paused", "ended"} and self.elapsed < TARGET_SECONDS):
+                self.speech.stop()
         if kind == "prompt":
-            for name, cell in self.cells.items():
-                active = name == row["prompt"]
-                cell.configure(bg="#085647" if active else "#dce9e3", fg="white" if active else "#26453b")
-            self.heading.set("Brush your " + row["prompt"].lower())
-        elif kind == "resumed" and self.garden is not None and self.elapsed < TARGET_SECONDS:
+            self.show_area(row["prompt"])
+        elif kind == "resumed" and self.elapsed < TARGET_SECONDS:
             area = QUADRANTS[int(self.elapsed // QUADRANT_SECONDS)]
-            self.heading.set("Brush your " + area.lower())
+            self.show_area(area)
         elif kind in {"paused", "ended", "interrupted", "target_reached", "resumed"}:
             self.heading.set({"paused": "Paused",
                               "ended": "Two minutes complete!" if self.elapsed >= TARGET_SECONDS else "Brushing finished",
@@ -172,7 +217,7 @@ async def display(args):
     interactive = not (args.demo or args.identifier)
     hand = getattr(args, "calibrate", None)
     window = CoachWindow(root, args.demo, interactive, calibrating=hand is not None,
-                         garden=getattr(args, "garden", False))
+                         garden=getattr(args, "garden", False), speak=getattr(args, "speak", False))
     choices = {}
     task = None
 
@@ -253,8 +298,12 @@ async def display(args):
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
         finally:
-            with suppress(tk.TclError):
-                root.destroy()
+            try:
+                if window.speech is not None:
+                    window.speech.close()
+            finally:
+                with suppress(tk.TclError):
+                    root.destroy()
 
 
 async def calibration_session(client, window, args, profile):
@@ -311,6 +360,7 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--garden", action="store_true", help="grow a garden as you follow the timed prompts")
     mode.add_argument("--calibrate", choices=("left", "right"), help="record an observer-guided motion trial")
+    parser.add_argument("--speak", action="store_true", help="start with spoken cues on Windows")
     parser.add_argument("--person", help="private person alias for the calibration manifest")
     parser.add_argument("--model", choices=("HE1", "HB1"), help="brush model for calibration")
     destination = parser.add_mutually_exclusive_group()
@@ -321,6 +371,8 @@ def main(argv=None):
         parser.error("--profile and --out require --identifier")
     if args.archive and args.demo:
         parser.error("--archive captures live observations")
+    if args.speak and (platform != "win32" or args.calibrate):
+        parser.error("--speak is available for the Windows coach and garden")
     if args.calibrate and (not args.archive or not args.person or not args.person.strip() or not args.model):
         parser.error("--calibrate requires --archive, --person, and --model")
     if (args.person or args.model) and not args.calibrate:

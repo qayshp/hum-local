@@ -10,6 +10,8 @@ Choose the ZIP matching your computer's system type. Windows lists it in **Setti
 
 The coach requires Bluetooth on the Windows PC. It uses the included Python runtime and runs offline without admin access, a system Python installation, or a Colgate account. A brushing with the motor running moves the timer and timed prompts. A full hardware coaching session on the family's handles is still pending.
 
+Check **Spoken cues** in the coach or garden to hear each area and the two-minute cue using an installed Windows voice. Cues start off each time you open the window. To try the spoken demo, run `.\runtime\python.exe -I -m hum_local.coach --demo --speak` from PowerShell in the extracted folder.
+
 The garden grows one of four flowers during each 30-second brushing prompt. Growth pauses when the motor stops, and the next brushing starts a fresh garden. Flowers reflect observed motor time only. Saving garden observations is optional. To save them, run the following from PowerShell in the extracted folder.
 
 ```powershell

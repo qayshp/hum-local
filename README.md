@@ -20,6 +20,8 @@ Open the desktop coach with `python -m hum_local.coach`. Choose a nearby brush, 
 
 For a garden activity, run `python -m hum_local.coach --garden` and connect through the same brush chooser. One of four flowers grows during each 30-second brushing prompt. The garden pauses when the motor stops and starts fresh for the next session. Flowers reward observed motor time only. Use `python -m hum_local.coach --garden --demo` to try it before connecting a brush.
 
+In either Windows view, check **Spoken cues** to hear which area to brush and when you reach two minutes. The voice runs offline and follows the same timer as the screen. Try `python -m hum_local.coach --demo --speak` to hear the full routine without connecting a brush.
+
 Run `python -m hum_local.coach --archive captures` to save the observations into one private folder per handle. The chooser assigns a stable folder alias from that computer's Bluetooth identifier. Use these aliases in the optional family roster below. An explicit handle and alias also work with `python -m hum_local.coach --identifier BRUSH_ID --profile blue --archive captures`.
 
 The demo replays synthetic motor notifications through the same coach used with a brush. For a live check, close Colgate Connect, bring **one known handle** within range and wake it. Replace `BRUSH_ID` with its identifier from the scan. Windows and Linux typically return a Bluetooth address. macOS uses a local device UUID.

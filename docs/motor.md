@@ -28,6 +28,10 @@ The first observed motor-on starts a timer at zero. Motor-off pauses it when the
 
 The local coach suggests upper right, upper left, lower left, and lower right in 30-second intervals of observed motor time, then emits a two-minute target event. The order is a local UI choice. No packet in this decoder identifies a mouth zone, and these timed prompts provide no measurement of where the user brushed. Colgate's Connect FAQ also specifically describes the **Smart Rhythm** model as providing guided brushing without live position feedback. [Colgate Connect FAQ](https://shop.colgate.com/pages/colgate-connect)
 
+Colgate Connect 2.27.0 labels two guided-brushing options “Transition sounds” (`profileSettings_gbSettings_transitionSounds`) and “Highlight next zone” in the signed base APK's `resources.arsc`. In 2.13.0 `classes3.dex`, `CoachPlusViewModel.W8` (offset `0x24bc64`) calls the interface from `SoundInteractor.kt` and supplies a separate music URI. [Android feature matrix](android-feature-matrix.md)
+
+The Windows coach and garden can speak the same area changes and the two-minute target with an installed system voice. Pausing holds the timer and stops a spoken prompt in progress. If the timer reaches an area boundary on the pause packet, its next prompt plays when brushing resumes. A lost connection ends the observation and cancels any pending cue. [Windows quick start](windows-quickstart.md)
+
 For a first hardware check, subscribe to Device Parameters on one known handle, start and stop it by hand, and compare the received values and local timer against a stopwatch. Repeat with a pause, then disconnect during a run and verify it ends as interrupted. This test requires no command to operate the motor from the computer.
 
 The desktop chooser on Windows was exercised against two simulated brushes with the same name. It connected to the selected handle using the platform's discovered Bluetooth object, then displayed start, pause, resume and finish. The two sessions produced separate per-handle files and both appeared in the family timeline. A real HE1 motor session is still needed to confirm the timing and notification sequence.
