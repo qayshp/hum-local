@@ -119,3 +119,19 @@ After verifying the profile against your own records, add it to the correspondin
   ]
 }
 ```
+
+## Apple Watch brushing history in Core Data
+
+The Watch companion ships a separate Core Data model with a `KLCDBrushing` entity. An owner who already has a consistent copy of a Watch SQLite store can identify the model by reading the binary property list in `Z_METADATA.Z_PLIST` and comparing `NSStoreModelVersionHashes["KLCDBrushing"]` with the table below. These hashes match the selected model in each of the 61 Watch-bearing iPhone archives. Whether an iPhone backup includes a Watch store with brushing records, and under which domain or path, remains unverified. [Model properties by archive](../evidence/ios-features.tsv) · [Watch model history](ios-features.md#how-the-phone-and-watch-represent-a-brushing)
+
+| Current Watch model | Archives | Columns in `ZKLCDBRUSHING` | Brushing entity version hash (hex) |
+| --- | ---: | --- | --- |
+| `WebServicesSDKLite_1` | 16 | `ZDATE` | `a60b28a51343f4a8b38036af9c4e641504822f02d2df2409ccefd8a06ae3bbf1` |
+| `WebServicesSDKLite_2` | 28 | `ZDATE` plus `ZTOOTHBRUSHMODEL`, `ZTOOTHBRUSHSERIAL` and `ZTOOTHBRUSHMACADDRESS` | `c4e48221994b65b33210f115b67415197234a987692404e049c4c8ffb3963c32` |
+| `WebServicesSDKLite_3` | 17 | `ZCREATEDBYUSERAT` and `ZENDDATE` plus the three handle fields | `9f0ee7f511d6d0e55172d4830707ed527f883032f1a944bb754b86c81beec749` |
+
+To verify SQLite's representation, we loaded each numbered `.mom` from the 2.20.0 Watch extension's `KLWebServices.framework/WebServicesSDKLite.momd` into an Apple `NSManagedObjectModel`. On macOS we created a fresh `NSSQLiteStoreType` with `NSPersistentStoreCoordinator`, saved a synthetic brushing with linked date and profile objects, closed the store, and queried it with SQLite. The resulting columns and values were consistent across the three models.
+
+- The date attributes are optional `NSDate` values. A date set to 12,345.25 seconds after January 1, 2001 at 00:00 UTC appeared in SQLite as `12345.25`. Adding 978,307,200 converts that number to Unix seconds. `ZASSIGNEDDATE` separately joins to `ZKLCDASSIGNABLEDATE.Z_PK`, whose `ZYEAR`, `ZMONTH` and `ZDAY` give a calendar day. [Apple's reference date](https://developer.apple.com/documentation/foundation/date/timeintervalsincereferencedate-swift.property)
+- `ZPROFILE` joins to `ZKLCDPROFILE.Z_PK`. The synthetic brushing's local relationship key was 1 while its `ZPROFILEREMOTEOBJECTID` was 8765. The separate `ZDURATION` and `ZGOALDURATION` attributes are signed 16-bit integers, and `ZTIMEZONEOFFSET` is a signed 64-bit integer. Their application-level units remain unverified.
+- `ZHEALTHKITUUID` stored the supplied UUID as 16 bytes in canonical order. `ZJSONDATA` is optional binary data. Supplying the two bytes for `{}` produced exactly `7B7D` in the SQLite BLOB. Its encoding and surface fields in a real Watch brushing remain unverified.
