@@ -2,7 +2,7 @@
 
 Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop can listen for a handle, time brushing from motor notifications, give a child timed quadrant prompts, and capture motion samples. The history tools cover the two storage protocols found in Colgate Connect for Android. The software runs without a Colgate account.
 
-**Save your data before December 11, 2026.** The tested Colgate Connect email export contains shared-account and profile details. It omits brushing sessions. Save important check-up screens from the app and check Apple Health for any intervals already shared there. The separate camera-based hum kids app has its own export path. [Retirement and export details](docs/retirement.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+**Save your data before December 11, 2026.** The tested Colgate Connect email export contains shared-account and profile details. It omits brushing sessions. Save important check-up screens from the app and check Apple Health for any intervals already shared there. In an offline emulator test, Android 2.27.0 cleared its app data when the retirement screen was closed. The separate camera-based hum kids app has its own export path. [Retirement and export details](docs/retirement.md) · [Android test](docs/android-retirement-test.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
 
 ## Try the local coach
 

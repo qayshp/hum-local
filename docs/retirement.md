@@ -4,6 +4,8 @@ Verified December 2, 2026. The two US retirement FAQs set **Friday, December 11,
 
 In the signed Android bases for 2.24.1, 2.25.0 and 2.27.0, the default English resource `appRetirement_popUp_body_text` gives the same December 11, 2026 date. Only 2.27.0 among the retrieved builds contains the dedicated final-screen component. Its Android date check starts on December 12 in the phone's local time zone. [Android release comparison](android-releases.md) · [Complete feature matrix](android-feature-matrix.md)
 
+**Android 2.27.0 can clear its local app data.** In a disposable Android 16 emulator with no network connection, the app showed **App Retirement** on the simulated December 12. Backing out caused Android to report `PACKAGE_DATA_CLEARED` for Colgate Connect. This operation affects local private data, including a brushing database stored in the app. The latest iPhone build links a retirement check and a local-data wipe routine. Its runtime trigger and effect remain unverified. [Android test and cleanup code](android-retirement-test.md) · [iPhone executable evidence](ios-features.md#retirement-and-retrieving-history)
+
 | App on the phone | How to request personal data | What continues |
 | --- | --- | --- |
 | **Colgate Connect** (formerly hum by Colgate) | Open the three-bar menu beside your name, select **Settings**, then **Email me my data**. Open the emailed link within **10 minutes** and save your data. Repeat for each separate account. | Colgate confirms standalone powered brushing. Its FAQ describes guided brushing as available “until December.” It gives December 1, 2026 as the last day to redeem rewards. [Connect retirement FAQ](https://shop.colgate.com/pages/colgate-connect-retirement) |

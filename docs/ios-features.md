@@ -8,6 +8,8 @@ The 71 US iPhone archives for `com.colgate.hum` contain three generations of App
 
 Every package has an English settings key for requesting data. Its label changes from **Get my data** to **Email Me My Data** in 2.0.2 (41097). The 2.20.0 English table also explains that the emailed link lasts ten minutes. Colgate instructs US users to request their history before December 11, 2026. Anyone preserving their own history should follow that export procedure while account access is available. An experiment that launches 2.20.0 after retirement should use disposable data. [Official export instructions and deadline](retirement.md)
 
+The signed 2.20.0 main executable imports `BrushingSessionInfoProvider.checkupBrushingSession(withKey:)`, `KLProfile.dateOrderedBrushingsUntilNow`, and a 3D checkup view. `KLCore` exports the provider's initializer taking an `RLMRealmConfiguration` and `CheckupBrushingSession.surfacePerZone`. `KLKML` separately exports `computeZone16Checkups`. These interfaces establish a local data path for a saved checkup. The main executable and relevant frameworks have encrypted code segments in the delivered IPA. They supply no verified route from launch to the checkup without an account or after retirement. Android's observed cleanup behavior applies to the tested Android release. [Local iPhone database recovery](ios-local-history.md) · [Android retirement test](android-retirement-test.md)
+
 ## Apple Health, Apple Watch and the widget
 
 | First inspected version and build | Package evidence | What can be established |
