@@ -36,6 +36,8 @@ Apple's Objective-C class metadata identifies `NRFToothbrushConnection` as the s
 
 Use a known handle with an empty queue and record one disposable phone-free brushing. Verify the count first, disconnect the existing local reader, then let the official iPhone app sync. Capture service discovery, notification subscriptions, command bytes and the timing of any pop or erase. Read the count again after the phone disconnects. Comparing the count and the first queued item before and after a sync tests whether firmware retained the record. Keep the capture and radio identifiers private. A separate guided trial can compare the raw-data subscription and stream-control writes with the Android motion trace. [Existing count and file readers](bluetooth.md) · [Android live scoring](live-zones.md)
 
+Use the offline trace reader to identify file commands, match a captured transfer with a saved file by digest, and separate motor state from raw motion packet counts. [PacketLogger and Android snoop log workflow](att-trace.md)
+
 ## Reproduce the survey
 
 This survey used Python 3.9.6 and the command-line tools from Xcode 27.2 (27B52) on macOS. Supply the locally acquired iPhone IPAs. The analyzer reads the external version ID from the archive’s Store metadata and the version and build from the main app’s `Info.plist`. Different Store IDs can identify packages with identical version and build labels. [Bluetooth inspection script](../tools/inspect_ios_bluetooth.py)

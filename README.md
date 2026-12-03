@@ -125,6 +125,7 @@ The iPhone app has a Realm-backed brushing model. The backup inspector can locat
 
 ## Research and verification
 
+- [Review a saved iPhone or Android Bluetooth trace](docs/att-trace.md)
 - [Air interface, advertising and hardware test](docs/bluetooth.md)
 - [Verified Android release inventory and reproduction commands](docs/android-releases.md)
 - [Android GATT commands and model-specific driver evidence](docs/android-ble.md)
