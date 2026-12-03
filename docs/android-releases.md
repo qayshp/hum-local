@@ -31,6 +31,10 @@ jadx --no-res -d local-java com.colgate.hum.apk
 
 The 2.27.0 default English string `appRetirement_popUp_body_text` gives December 11, 2026 as the date the app becomes inaccessible. The final retirement screen uses `appRetirement_finalNote_body_text` and points to Colgate's FAQ. [Colgate retirement FAQ](https://shop.colgate.com/pages/colgate-connect-retirement)
 
+Android 2.27.0 also implements retirement on the phone. `v00.c.b` checks whether the phone's local calendar date is December 12, 2026 or later. `v00.k.a` also considers a stored Android component state. The manifest's `DecommissionedAppComponentFactory` routes Colgate and Kolibree activities to a retirement screen when that state is active. `v00.e` checks the cutoff while the app is running. This is evidence from that Android build alone. Colgate asks customers to export data before December 11 and gives no service shutdown hour.
+
+A scan of the four DEX files, manifest, and compiled resources of 2.11.0 and 2.13.0 found none of those retirement class names, preference keys, resource keys, or the December 12 literal. The same search found them in 2.27.0. This comparison establishes a change in the sampled builds. Continued use of older builds after the service closes remains unverified.
+
 ## Version comparison
 
 Disassembly locates the service definition, file parser and live sensor parser in all three signed releases. Obfuscated class names changed. The labels and functions below give stable search anchors. Detailed command and field tracing used 2.27.0.
@@ -41,5 +45,13 @@ Disassembly locates the service definition, file parser and live sensor parser i
 | File command transport | `xk0.x.A0` | `hl0.x.A0` | `wt0.x.v0` |
 | Generic file header | `zk0.m1` | `jl0.m1` | `yt0.o0` |
 | Raw motion parser with magnetometer rotation matrix | `bl0.b.a` | `ll0.b.a` | `au0.b.a` |
+
+All three declare the same current Android Room `brushing` table in `com.kolibree.sdkws.db`, including the nullable `processed_data` field. [Export and local cache evidence](export-fields.md)
+
+### Native library and coverage model
+
+- The 32-bit ARM `libkml_jni.so` is byte-identical in 2.11.0 and 2.13.0, with SHA-256 `2ede2f52225521529d28882762a2fdb23fdb54978ea90eb98770a9f711cd6570`.
+- The 64-bit ARM `libkml_jni.so` differs between 2.11.0 and 2.27.0. Its 11,229 defined dynamic symbol names match across those two builds. The executable code differs, including the Classic parser. Timing, decoding and coverage comparisons in this project used the 2.27.0 binary.
+- Sixteen shared protected assets and accompanying metadata entries match by SHA-256 across all three bases. These include the CE2 and CB1 model resources, brushing angle and speed configuration, and zone-validator resources. The `StoredBrushingProcessor` factory takes the same four categories of inputs in all three app versions. The factory locators are `vk0.a.b`, `fl0.a.b` and `ut0.a.b`, respectively. The Android providers load the model resources through the app's KolibreeGuard. Across these versions the parser and the check-up arithmetic remain separable from the model that turns measured motion into zone assignments. [Stored-file decoder](stored-files.md) · [Native coverage comparison](native-coverage.md)
 
 Source artifacts are local research inputs. The implementation uses independently written code, synthetic fixtures and protocol descriptions.

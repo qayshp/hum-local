@@ -33,7 +33,15 @@ All commands below go to service 06 / CC01. The app awaits a characteristic noti
 
 Subscribe to CC02 before starting the stream and allow data to arrive before the command callback finishes. `yt0.z$e` iterates from index zero to the end of each notification, concatenating every byte. The first six bytes form a generic header with a 32-bit little-endian payload length at offset 2. A maximum of 10,240 payload bytes is enforced by `yt0.r0$c`. The following four bytes after the payload are a little-endian CRC32 over the entire header and payload (`yt0.j0`, `yt0.l0$a`, `ts0.d.a`, `yt0.m0`). These checks allow transport code to detect truncation or corrupt data before storing a record.
 
-The SDK's ordinary extraction path opts into `04` after the file has been assembled and before native processing. The app has separate commands for selection, streaming and this final action. That distinction suggests a way to retain the selected record by omitting `04`. Static analysis cannot establish whether a particular brush firmware advances or removes an item on selection, streaming, session close or disconnect. Test on a fresh test brushing, compare the queue size and repeat the identical selection before claiming repeatable non-consuming retrieval. A no-advance client may keep receiving the same file while older entries remain behind it.
+All three archived Android releases select a brushing by file **type**. The request contains no record number. Their ordinary extraction path receives and validates the file, stages its bytes in a temporary file, then sends the one-byte `04` command and waits for success before native processing. In 2.27.0 the staging directory is named `kml_corrupted`. It stores the header and payload after transport CRC validation. Normal completion or disposal requests deletion of the temporary file. Durable history storage before `04` remains unverified.
+
+| Android release | Staging and sequencing in `classes3.dex` | Final command |
+| --- | --- | --- |
+| 2.11.0 | `zk0.g.k` at `0x491568`, `zk0.v0.J/K` | `zk0.v0.x` at `0x492d10` |
+| 2.13.0 | `jl0.g.k` at `0x33f8fc`, `jl0.v0.J/K` | `jl0.v0.x` at `0x341318` |
+| 2.27.0 | `yt0.g.k` at `0x479098`, `yt0.z.u` and `yt0.z$i.c` | `yt0.z.n` at `0x47acb4` |
+
+Treat `04` as potentially consuming. The Android code shows the order of requests. A physical handle determines whether it advances a cursor, marks an item as read, or removes it, and whether selection, streaming, closing, or disconnecting can change the queue even without that command. The local first-file reader omits `04`. Test it on a fresh test brushing, compare the queue size, and repeat the identical selection before claiming repeatable non-consuming retrieval. An unchanged first file can keep earlier entries inaccessible.
 
 ## Legacy record service
 
