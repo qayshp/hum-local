@@ -27,4 +27,6 @@ Choose **Export JSON** in History and save the file in Android's file picker to 
 
 On an offline ARM64 Android 16 emulator, the app imported the original model through the file picker, scanned for a synthetic Hum Electric, and coached a short session using the left-handed stream. The fixture sent 525 notifications and acknowledged stream shutdown. The app saved 9,011 milliseconds of observed motor time and three movement feedback events. After a force-stop and relaunch, the app still showed the imported model and saved session. The JSON selected in Android's save dialog contained that same record.
 
+Two more sessions ran consecutively in the same app process. Switching from right-handed to left-handed coaching sent the corresponding stream controls, and the export contained all three sessions with distinct start times. The diagnostic build also still returned 15% default coverage for the synthetic Classic recording and 48 updates for the 1,200-sample live replay.
+
 A separate diagnostic test completed the two-minute, 16-area sequence, including two motor pauses. Connection and movement feedback on a physical Hum Electric still require verification. [Bluetooth lab results](android-bluetooth-coach.md#verified-behavior)
