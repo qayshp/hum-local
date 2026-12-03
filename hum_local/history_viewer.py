@@ -24,6 +24,8 @@ ALL_PEOPLE = "All people"
 ALL_SOURCES = "All sources"
 CHECKUP_ARCHIVE = "check-up archive"
 HEALTH_EXPORT = "Apple Health export"
+ANDROID_ROOM = "Android Room history"
+IPHONE_EXPORT = "iPhone export"
 DB_FILETYPES = [("SQLite archives", "*.sqlite3 *.sqlite *.db"), ("All files", "*")]
 DURATION_FIELDS = (
     ("checkup_duration_seconds", 1, "Displayed check-up duration"),
@@ -123,12 +125,38 @@ def _coverage(record):
     percent = record.get("default_checkup_percent")
     if percent not in (None, ""):
         return f"{percent}%", f"{percent}% · Recomputed with the default Android scoring rule"
-    surfaces = record.get("ios_surfaces_with_times") or record.get("surfaces_with_times")
+    surfaces = record.get("ios_surfaces_with_times")
+    if surfaces in (None, ""):
+        surfaces = record.get("surfaces_with_times")
     if surfaces not in (None, ""):
         return f"{surfaces} surfaces", f"{surfaces} surfaces have saved time data"
+    if record.get("source") == "stored legacy" and record.get("surface_times"):
+        return "Surface times", "Times assigned to the device's primary zones"
     if "unsupported" in (record.get("ios_coverage_status"), record.get("coverage_status")):
         return "Unreadable", "This record contains a coverage format the reader could not decode"
     return MISSING, "Coverage unavailable"
+
+
+def _timeline_records(path, kind, roster):
+    include_surfaces = kind in {"capture folder", ANDROID_ROOM, IPHONE_EXPORT}
+    columns = report_columns(roster=roster is not None, android_room=kind == ANDROID_ROOM,
+                             ios_realm=kind == IPHONE_EXPORT, apple_health=kind == HEALTH_EXPORT,
+                             checkups=kind == CHECKUP_ARCHIVE, include_surfaces=include_surfaces)
+    rows = timeline(path if kind == "capture folder" else None, roster,
+                    archives=(path,) if kind == "Hum archive" else (),
+                    android_room=(path,) if kind == ANDROID_ROOM else (),
+                    ios_realm=(path,) if kind == IPHONE_EXPORT else (),
+                    apple_health=((None, path),) if kind == HEALTH_EXPORT else (),
+                    checkups=(path,) if kind == CHECKUP_ARCHIVE else (),
+                    include_surfaces=include_surfaces)
+    return [dict(zip(columns, row, strict=True)) for row in rows]
+
+
+def _read_phone_records(path, kind, roster, request):
+    try:
+        request.put((_timeline_records(path, kind, roster), None))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        request.put((None, str(error)))
 
 
 class HistoryWindow:
@@ -139,7 +167,7 @@ class HistoryWindow:
         self.visible = {}
         self.report_title = ""
         self.loaded_input = None
-        self.health_request = None
+        self.phone_request = None
         self.person_filter = tk.StringVar(value=ALL_PEOPLE)
         self.source_filter = tk.StringVar(value=ALL_SOURCES)
         self.status = tk.StringVar(value="Open a report or choose a folder of saved brush captures.")
@@ -180,10 +208,15 @@ class HistoryWindow:
             ("Open report…", self.open_report, "History.Open.TButton"),
             ("Open captures…", self.open_captures, "History.TButton"),
             ("Open archive…", self.open_archive, "History.TButton"),
-            ("Open iPhone export…", self.open_iphone, "History.TButton"),
-            ("Open Apple Health…", self.open_apple_health, "History.TButton"),
         ):
             ttk.Button(actions, text=text, style=button_style, command=command).pack(side="left", padx=(0, 6))
+        exports = ttk.Menubutton(actions, text="Open phone history", padding=(10, 7))
+        menu = tk.Menu(exports, tearoff=False)
+        menu.add_command(label="iPhone Realm export…", command=self.open_iphone)
+        menu.add_command(label="Apple Health export…", command=self.open_apple_health)
+        menu.add_command(label="Android database or export…", command=self.open_android)
+        exports.configure(menu=menu)
+        exports.pack(side="left")
 
         filters = tk.Frame(root, bg=PAPER)
         filters.pack(fill="x", padx=24, pady=(0, 10))
@@ -223,6 +256,8 @@ class HistoryWindow:
         detail.pack(fill="x")
         self.save_image_button = ttk.Button(panel, text="Save original screenshot…",
                                             command=self.export_screenshot, style="History.TButton")
+        self.surface_button = ttk.Button(panel, text="View surface times…",
+                                         command=self.show_surfaces, style="History.TButton")
         panel.bind("<Configure>", lambda event: detail.configure(wraplength=max(1, event.width - 28)))
 
     def load_records(self, records, title):
@@ -255,6 +290,7 @@ class HistoryWindow:
 
     def show_detail(self, event=None):
         self.save_image_button.pack_forget()
+        self.surface_button.pack_forget()
         selection = self.table.selection()
         if not selection or selection[0] not in self.visible:
             self.detail.set("Select a session to see its details." if self.visible else "No sessions to show.")
@@ -273,14 +309,16 @@ class HistoryWindow:
             self.save_image_button.configure(text="Save original screenshots (.zip)…" if multiple
                                              else "Save original screenshot…")
             self.save_image_button.pack(anchor="w", padx=14, pady=(0, 10))
+        if isinstance(record.get("surface_times"), list) and record["surface_times"]:
+            self.surface_button.pack(anchor="w", padx=14, pady=(0, 10))
         status = record.get("status")
         if status == "interrupted":
             notes.append("The motor observation was interrupted.")
         elif status == "capture ended without a stop":
             notes.append("The capture ended before the motor stop was observed.")
-        if record.get("room_locally_deleted") == "1":
+        if str(record.get("room_locally_deleted")) == "1":
             notes.append("Marked deleted in the app cache")
-        if record.get("room_fake_brushing") == "1":
+        if str(record.get("room_fake_brushing")) == "1":
             notes.append("Marked as a test session")
         if record.get("apple_health_source_name"):
             name, version = record["apple_health_source_name"], record.get("apple_health_source_version")
@@ -292,29 +330,59 @@ class HistoryWindow:
         if provenance:
             line = record.get("source_line")
             health_record = record.get("apple_health_record")
-            location = f"Line {line}" if line else (f"Toothbrushing record {health_record}" if health_record else "")
+            room_row = record.get("room_row_id")
+            location = ""
+            if line:
+                location = f"Line {line}"
+            elif health_record:
+                location = f"Toothbrushing record {health_record}"
+            elif room_row not in (None, ""):
+                location = f"Room row {room_row}"
             notes.append(f"{provenance} · {location}" if location else provenance)
         self.detail.set("\n".join(("   |   ".join(notes[:4]), *notes[4:])))
 
+    def show_surfaces(self):
+        selection = self.table.selection()
+        record = self.visible.get(selection[0], {}) if selection else {}
+        times = record.get("surface_times")
+        if not isinstance(times, list) or not times:
+            return
+        window = tk.Toplevel(self.root)
+        window.title("Brushing surface times")
+        window.transient(self.root)
+        window.bind("<Escape>", lambda event: window.destroy())
+        window.minsize(425, 300)
+        ttk.Label(window, text=f"{_person(record)[1]}   ·   {_when(record)[2]}   ·   {record['source']}",
+                  padding=(12, 10)).pack(fill="x")
+        panel = ttk.Frame(window, padding=(12, 0, 12, 12))
+        panel.pack(fill="both", expand=True)
+        columns = ("surface", "time")
+        if record["source"] != "stored legacy":
+            columns += ("expected", "passes")
+        table = ttk.Treeview(panel, columns=columns, show="headings", height=12, style="History.Treeview")
+        scroll = ttk.Scrollbar(panel, orient="vertical", command=table.yview)
+        table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        table.pack(side="left", expand=True, fill="both")
+        headings = (("Surface", 230), ("Recorded time", 120), ("Saved goal", 115), ("Passes", 75))
+        for column, (label, width) in zip(columns, headings):
+            table.heading(column, text=label)
+            table.column(column, anchor="w" if column == "surface" else "e", width=width, stretch=column == "surface")
+        for row in times:
+            recorded = f"{row.effective_ms / 1000:g} s" if row.effective_ms is not None else MISSING
+            expected = f"{row.expected_ms / 1000:g} s" if row.expected_ms is not None else MISSING
+            passes = row.passes if row.passes is not None else MISSING
+            values = (row.surface, recorded, expected, passes)
+            table.insert("", "end", values=values[:len(columns)])
+        return table
+
     def _load(self, path, kind):
-        self.health_request = None
-        if kind == HEALTH_EXPORT:
-            self._start_health_import(path)
+        self.phone_request = None
+        if kind in {HEALTH_EXPORT, ANDROID_ROOM}:
+            self._start_phone_import(path, kind)
             return True
         try:
-            if kind == "report":
-                records = read_report(path)
-            elif kind == CHECKUP_ARCHIVE:
-                columns = report_columns(roster=self.roster is not None, checkups=True)
-                rows = timeline(None, self.roster, checkups=(path,))
-                records = [dict(zip(columns, row, strict=True)) for row in rows]
-            else:
-                ios = kind == "iPhone export"
-                archive = kind == "Hum archive"
-                rows = timeline(path if kind == "capture folder" else None, self.roster,
-                                archives=(path,) if archive else (), ios_realm=(path,) if ios else ())
-                columns = report_columns(roster=self.roster is not None, ios_realm=ios)
-                records = [dict(zip(columns, row, strict=True)) for row in rows]
+            records = read_report(path) if kind == "report" else _timeline_records(path, kind, self.roster)
             self.load_records(records, path.name)
             self.loaded_input = path, kind
             return True
@@ -322,39 +390,29 @@ class HistoryWindow:
             messagebox.showerror("Could not open brushing history", str(error), parent=self.root)
             return False
 
-    def _start_health_import(self, path):
+    def _start_phone_import(self, path, kind):
         request = SimpleQueue()
-        self.health_request = request
-        roster = self.roster
+        self.phone_request = path, kind, request
         self.status.set(f"Reading toothbrushing records from {path.name}…")
+        Thread(target=_read_phone_records, args=(path, kind, self.roster, request), daemon=True).start()
+        self._finish_phone_import(request)
 
-        def read_records():
-            try:
-                columns = report_columns(roster=roster is not None, apple_health=True)
-                rows = timeline(None, roster, apple_health=((None, path),))
-                records = [dict(zip(columns, row, strict=True)) for row in rows]
-                request.put((records, None))
-            except (OSError, ValueError) as error:
-                request.put((None, str(error)))
-
-        def finish_when_ready():
-            if self.health_request is not request:
-                return  # A newer file was selected while this export was being read.
-            try:
-                records, error = request.get_nowait()
-            except Empty:
-                self.root.after(60, finish_when_ready)
-                return
-            self.health_request = None
-            if error is not None:
-                self.status.set(f"Could not open {path.name}")
-                messagebox.showerror("Could not open Apple Health export", error, parent=self.root)
-                return
-            self.load_records(records, path.name)
-            self.loaded_input = path, HEALTH_EXPORT
-
-        Thread(target=read_records, daemon=True).start()
-        finish_when_ready()
+    def _finish_phone_import(self, request):
+        if not self.phone_request or self.phone_request[2] is not request:
+            return  # A newer file was selected while this export was being read.
+        try:
+            records, error = request.get_nowait()
+        except Empty:
+            self.root.after(60, self._finish_phone_import, request)
+            return
+        path, kind, _ = self.phone_request
+        self.phone_request = None
+        if error is not None:
+            self.status.set(f"Could not open {path.name}")
+            messagebox.showerror(f"Could not open {kind}", error, parent=self.root)
+            return
+        self.load_records(records, path.name)
+        self.loaded_input = path, kind
 
     def open_report(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a Hum Local report",
@@ -420,7 +478,14 @@ class HistoryWindow:
         filename = filedialog.askopenfilename(parent=self.root, title="Open a saved iPhone brushing export",
                                               filetypes=[("iPhone brushing rows", "*.jsonl"), ("All files", "*")])
         if filename:
-            self._load(Path(filename), "iPhone export")
+            self._load(Path(filename), IPHONE_EXPORT)
+
+    def open_android(self):
+        filename = filedialog.askopenfilename(parent=self.root, title="Open a saved Android database or export",
+                                              filetypes=[("Android history", "*.db *.sqlite *.sqlite3 *.jsonl"),
+                                                         ("All files", "*")])
+        if filename:
+            self._load(Path(filename), ANDROID_ROOM)
 
     def open_apple_health(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open an Apple Health export",
@@ -441,6 +506,9 @@ class HistoryWindow:
             messagebox.showerror("Could not open family roster", str(error), parent=self.root)
             return
         previous, self.roster = self.roster, path
+        if self.phone_request and self.phone_request[1] == ANDROID_ROOM:
+            self._load(*self.phone_request[:2])
+            return
         if self.loaded_input and self.loaded_input[1] not in {"report", HEALTH_EXPORT}:
             if not self._load(*self.loaded_input):
                 self.roster = previous
@@ -574,6 +642,7 @@ def main(argv=None):
     start.add_argument("--archive", type=Path, help="open a Hum Local brushing archive database")
     start.add_argument("--checkups", type=Path, help="open a Colgate check-up screenshot archive")
     start.add_argument("--apple-health", type=Path, help="open an Apple Health export and display its brushings")
+    start.add_argument("--android-room", type=Path, help="open a saved Android database or brushing export")
     parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
     root = tk.Tk()
@@ -586,6 +655,8 @@ def main(argv=None):
         root.after_idle(window._load, options.checkups, CHECKUP_ARCHIVE)
     elif options.apple_health:
         root.after_idle(window._load, options.apple_health, HEALTH_EXPORT)
+    elif options.android_room:
+        root.after_idle(window._load, options.android_room, ANDROID_ROOM)
     elif options.captures and options.captures.is_dir():
         root.after_idle(window._load, options.captures, "capture folder")
     root.mainloop()

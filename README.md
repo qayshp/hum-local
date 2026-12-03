@@ -87,10 +87,11 @@ Open `History.cmd` from the Windows bundle to view local captures saved by the c
 - **Open report** reads a saved Hum Local timeline CSV.
 - **Open captures** reads a folder with one local capture subfolder per handle.
 - **Open archive** reads a SQLite archive created by `hum_local.history_archive`.
-- **Open iPhone export** reads the JSON Lines file produced by the iPhone Realm reader.
-- **Open Apple Health** shows the brushing intervals in an original Apple Health ZIP or XML.
+- **Open phone history** offers the iPhone Realm export, the original Apple Health ZIP or XML, and saved Android Room databases or their JSON Lines exports.
 
-Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or iPhone exports. Use `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
+Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or saved iPhone and Android history. Use `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
+
+Choose **View surface times** on a session with decoded area measurements from an iPhone Realm export, Android history, or a legacy brush capture. The table shows recorded time by surface and includes saved goals and pass counts when available. A dash represents a missing measurement. An explicit zero appears as **0 s**.
 
 Create one folder per handle alias in a private directory, for example `captures/blue` and `captures/green`. Save each handle's `.brush` and `.legacy.json` files there, along with `observe` logs whose `--profile` matches the folder name. To generate the family CSV, run
 
@@ -113,7 +114,7 @@ If a person has used multiple handles, give each physical handle its own capture
 
 Run `python -m hum_local.timeline captures --roster private/family-roster.json > family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
 
-Add `--android-room private/brushings.jsonl` to include Colgate's cached Android sessions with local captures. The CSV preserves app duration, available processed coverage, and the source of each row. [Android Room in the family timeline](docs/timeline-android-room.md)
+Add `--android-room private/com.kolibree.sdkws.db` or `--android-room private/brushings.jsonl` to include Colgate's cached Android sessions with local captures. The CSV preserves app duration, available processed coverage, and the source of each row. [Android Room in the family timeline](docs/timeline-android-room.md)
 
 Add `--apple-health PERSON private/apple-health.zip` to include toothbrushing events from an original Apple Health export. Previously extracted CSV and JSON Lines files also work. The timeline keeps the elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
 

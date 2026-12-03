@@ -20,18 +20,25 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 
 ## View brushing history
 
-**History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open archive** for a Hum Local brushing database, **Open report** for a saved Hum Local timeline CSV, or **Open iPhone export** for brushing rows recovered from an iPhone Realm database.
+**History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open archive** for a Hum Local brushing database, or **Open report** for a saved Hum Local timeline CSV.
 
-Use **Open Apple Health** to select an original Health export ZIP or `export.xml` and see its brushing intervals. The viewer reads the file locally and leaves the person unassigned. [Apple Health export steps](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
+Use **Open phone history** to select one of these sources.
+
+- **iPhone Realm export** opens the JSON Lines file recovered from a local iPhone backup. [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
+- **Apple Health export** opens the original ZIP or `export.xml` and shows the brushing intervals. The viewer reads the file locally and leaves the person unassigned. [Apple Health export steps](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
+- **Android database or export** opens a consistent saved copy of `com.kolibree.sdkws.db` or its extracted JSON Lines file. Keep the matching `-wal` or `-journal` from the same snapshot beside the database if it was saved with one. Hum Local reads a temporary copy. [Android Room recovery](https://github.com/qayshp/hum-local/blob/main/docs/timeline-android-room.md)
+
+Select a brushing with recorded area data and choose **View surface times**. The table shows the time saved for each surface. A dash means that the source omitted that measurement.
 
 Use **Record check-up** to save the displayed values and one or more original screenshots from Colgate Connect. **Open check-ups** reopens the private archive. [Save check-up screens](https://github.com/qayshp/hum-local/blob/main/docs/save-checkup-screens.md)
 
-Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people and handles in local captures, archives, or iPhone exports. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline) · [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
+Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people and handles in local captures, archives, and saved iPhone or Android history. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline)
 
 ```powershell
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --report "C:\path\family-history.csv"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --captures "$env:LOCALAPPDATA\HumLocal\captures" --roster "C:\path\family-roster.json"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --archive "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
+.\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --android-room "C:\path\com.kolibree.sdkws.db"
 ```
 
 ## Capture and export from PowerShell

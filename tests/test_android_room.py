@@ -5,8 +5,9 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from hum_local.android_room import extract_brushings
+from hum_local.android_room import extract_brushings, read_brushings
 from hum_local.surfaces import default_checkup, surface_times
 
 
@@ -47,6 +48,8 @@ class AndroidRoom(unittest.TestCase):
         self.assertEqual([r["processed_data"] for r in rows], [raw, None, "unrecognized data"])
         self.assertEqual(rows[2]["is_deleted_locally"], 1)
         self.assertEqual(rows[0]["timestampZoneOffset"], "-08:00")
+        self.assertEqual(list(read_brushings(self.database)), rows)
+        self.assertEqual(list(read_brushings(self.database, row_id=7)), [rows[1]])
         one = self.root / "one.json"
         self.assertEqual(extract_brushings(self.database, one, row_id=5), 1)
         record = json.loads(one.read_text(encoding="utf-8"))
@@ -70,6 +73,11 @@ class AndroidRoom(unittest.TestCase):
             for suffix in ("", "-wal"):
                 shutil.copyfile(str(original) + suffix, str(self.database) + suffix)
         snapshots = {s: Path(str(self.database) + s).read_bytes() for s in ("", "-wal")}
+        without_wal = self.root / "without-sidecar.db"
+        shutil.copyfile(self.database, without_wal)
+        self.assertEqual(list(read_brushings(without_wal)), [])
+        row, = read_brushings(self.database)
+        self.assertEqual((row["uuid"], row["profile_id"]), ("wal", 2))
         self.assertEqual(extract_brushings(self.database, self.output), 1)
         self.assertEqual(json.loads(self.output.read_text(encoding="utf-8"))["uuid"], "wal")
         self.assertFalse(Path(str(self.database) + "-shm").exists())
@@ -83,6 +91,7 @@ class AndroidRoom(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No brushing with"):
             extract_brushings(self.database, self.output, row_id=8)
         self.assertFalse(self.output.exists())
+        self.assertEqual(list(read_brushings(self.database)), [])
         self.assertEqual(extract_brushings(self.database, self.output), 0)
         self.assertEqual(self.output.read_bytes(), b"")
         with closing(sqlite3.connect(self.database)) as db:
@@ -92,3 +101,31 @@ class AndroidRoom(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "supported Android Room schema"):
             extract_brushings(self.database, self.root / "wrong.jsonl")
         self.assertFalse((self.root / "wrong.jsonl").exists())
+
+    def test_closing_an_iterator_early_releases_its_snapshot(self):
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute(TABLE)
+            db.executemany(INSERT, [(1, 2, None, 0, "first"), (2, 2, None, 0, "second")])
+            db.commit()
+
+        with patch("hum_local.android_room.shutil.copyfile", wraps=shutil.copyfile) as copy:
+            with closing(read_brushings(self.database)) as rows:
+                self.assertEqual(next(rows)["uuid"], "first")
+                working_file = copy.call_args.args[1]
+                self.assertTrue(working_file.is_file())
+            self.assertFalse(working_file.parent.exists())
+        self.assertTrue(self.database.is_file())
+
+    def test_iterator_keeps_sqlite_values_and_failed_json_output_is_removed(self):
+        native_blob = b"\x00\x01\xff"
+        with closing(sqlite3.connect(self.database)) as db:
+            db.execute(TABLE)
+            db.executemany(INSERT, [(1, 2, None, 0, "first"), (2, 2, native_blob, 0, "second")])
+            db.commit()
+
+        first, second = read_brushings(self.database)
+        self.assertIsNone(first["processed_data"])
+        self.assertEqual(second["processed_data"], native_blob)
+        with self.assertRaises(TypeError):
+            extract_brushings(self.database, self.output)
+        self.assertFalse(self.output.exists())

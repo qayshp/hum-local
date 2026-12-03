@@ -1,6 +1,10 @@
 import csv
+from contextlib import closing
+import gc
 import json
 from pathlib import Path
+from shutil import copyfile
+import sqlite3
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from unittest import SkipTest, TestCase
@@ -61,6 +65,7 @@ class HistoryReportReader(TestCase):
 
 class HistoryWindowIntegration(TestCase):
     def setUp(self):
+        gc.collect()  # Finalize old Tk test windows on the main thread before starting a file reader.
         try:
             self.root = tk.Tk()
         except tk.TclError as exc:
@@ -75,6 +80,104 @@ class HistoryWindowIntegration(TestCase):
         self.window.person_filter.set(person)
         self.window.source_filter.set(source)
         self.window.refresh()
+
+    def test_opens_saved_android_database_and_wal_with_surface_times(self):
+        from test_android_room import FIXTURE, INSERT, TABLE
+
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            source = base / "source.db"
+            database = base / "com.kolibree.sdkws.db"
+            wal = database.with_name(database.name + "-wal")
+            roster = base / "roster.json"
+            processed = json.loads(FIXTURE.read_text(encoding="utf-8"))
+            processed.pop("UpIncInt")
+            with closing(sqlite3.connect(source)) as db:
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("PRAGMA wal_autocheckpoint=0")
+                db.execute(TABLE)
+                db.commit()
+                db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                db.execute(INSERT, (5, 17, json.dumps(processed), 1, "synthetic-session"))
+                db.commit()
+                copyfile(source, database)
+                copyfile(source.with_name(source.name + "-wal"), wal)
+            original = tuple(path.read_bytes() for path in (database, wal))
+            roster.write_text(json.dumps({"people": [{"id": "Alex", "handles": [], "android_room": [
+                {"file": database.name, "profile_id": 17}]}]}), encoding="utf-8")
+            self.window = HistoryWindow(self.root, roster=roster)
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(database)),
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                self.window.open_android()
+                deadline = monotonic() + 5
+                while self.window.phone_request is not None and monotonic() < deadline:
+                    self.root.update()
+                    sleep(0.01)
+            self.assertIsNotNone(self.window.loaded_input)
+            visible, = self.visible_rows()
+            self.assertTrue({"Alex", "Android Room", "1m 30s", "15 surfaces"}.issubset(visible))
+            self.window.table.selection_set(self.window.table.get_children()[0])
+            self.window.show_detail()
+            self.assertIn("Room row 5", self.window.detail.get())
+            self.assertIn("Marked deleted in the app cache", self.window.detail.get())
+            self.assertEqual(self.window.surface_button.winfo_manager(), "pack")
+            table = self.window.show_surfaces()
+            self.addCleanup(table.winfo_toplevel().destroy)
+            timings = {row[0]: row[1:] for item in table.get_children() if (row := table.item(item, "values"))}
+            self.assertEqual(len(timings), 16)
+            self.assertEqual(timings["Lower left molars, chewing"], ("2.5 s", "5 s", "1"))
+            self.assertEqual(timings["Lower left molars, outer"], ("0 s", "5 s", "0"))
+            self.assertEqual(timings["Upper front teeth, inner"], ("—", "—", "—"))
+            self.assertEqual(tuple(path.read_bytes() for path in (database, wal)), original)
+            self.assertFalse(database.with_name(database.name + "-shm").exists())
+
+    def test_shows_saved_iphone_surfaces_and_hides_panel_for_undecoded_row(self):
+        from test_android_room import FIXTURE
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "iphone.jsonl"
+            partial = json.loads(FIXTURE.read_text(encoding="utf-8"))
+            partial.pop("UpIncInt")
+            rows = (
+                dict(source="iOS Realm", table="KLBrushing", row=1, fields={"kmlJson": json.dumps(partial)}),
+                dict(source="iOS Realm", table="KLBrushing", row=2, fields={"kmlJson": "unverified format"}),
+            )
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            self.window = HistoryWindow(self.root)
+            with patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(path)):
+                self.window.open_iphone()
+            covered = {row["ios_realm_row"]: item for item, row in self.window.visible.items()}
+            self.window.table.selection_set(covered[1])
+            self.window.show_detail()
+            self.assertIn("15 surfaces have saved time data", self.window.detail.get())
+            self.assertEqual(self.window.surface_button.winfo_manager(), "pack")
+            self.window.table.selection_set(covered[2])
+            self.window.show_detail()
+            self.assertIn("could not decode", self.window.detail.get())
+            self.assertFalse(self.window.surface_button.winfo_manager())
+
+    def test_legacy_surface_panel_uses_device_times(self):
+        with TemporaryDirectory() as directory:
+            captures = Path(directory)
+            brush = captures / "teal"
+            brush.mkdir()
+            legacy = dict(timestamp_utc=START, motor_on_ms=900, motor_on_primary_zone_ms={"LoMolLeOcc": 600},
+                          pending_count_before=1, pending_count_after=1)
+            (brush / "first.legacy.json").write_text(json.dumps(legacy), encoding="utf-8")
+            self.window = HistoryWindow(self.root)
+            with patch("hum_local.history_viewer.filedialog.askdirectory", return_value=str(captures)):
+                self.window.open_captures()
+            visible, = self.visible_rows()
+            self.assertTrue({"stored legacy", "0.9s", "Surface times"}.issubset(visible))
+            self.window.table.selection_set(self.window.table.get_children()[0])
+            self.window.show_detail()
+            table = self.window.show_surfaces()
+            self.addCleanup(table.winfo_toplevel().destroy)
+            self.assertEqual(table.cget("columns"), ("surface", "time"))
+            self.assertIn(("Lower left molars, chewing", "0.6 s"),
+                          [table.item(item, "values") for item in table.get_children()])
 
     def test_opens_original_apple_health_archive_without_exposing_other_health_data(self):
         with TemporaryDirectory() as directory:
@@ -123,11 +226,11 @@ class HistoryWindowIntegration(TestCase):
                 patch.object(self.root, "after") as after,
             ):
                 self.window._load(root / "health.zip", "Apple Health export")
-                worker = thread.call_args.kwargs["target"]
-                check_for_result = after.call_args.args[1]
+                worker = thread.call_args.kwargs
+                _, check_for_result, request = after.call_args.args
                 self.window._load(report, "report")
-                worker()
-                check_for_result()
+                worker["target"](*worker["args"])
+                check_for_result(request)
             self.assertEqual(self.window.loaded_input, (report, "report"))
             visible, = self.visible_rows()
             self.assertIn("observed motor", visible)

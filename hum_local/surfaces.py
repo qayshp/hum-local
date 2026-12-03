@@ -55,6 +55,7 @@ def _ios_processed_rows(record):
     fields = record.get("fields")
     if record.get("table") != "KLBrushing" or not isinstance(fields, dict):
         raise ValueError("Expected one iOS Realm KLBrushing row with a fields object.")
+    first_partial = None
     for name in ("kmlJson", "jsonData"):
         payload = fields.get(name)
         try:
@@ -62,11 +63,21 @@ def _ios_processed_rows(record):
                 data = payload.get("data")
                 if isinstance(data, str):
                     payload = base64.b64decode(data, validate=True).decode("utf-8")
-            if isinstance(payload, str):
-                return _processed_rows(_processed_payload({"processed_data": payload}, require_complete=True))
+            if not isinstance(payload, str):
+                continue
+            parsed = _processed_payload({"processed_data": payload})
+            if parsed.get("version") != 1:
+                continue
+            rows = _processed_rows(parsed)
         except ValueError:
             continue
-    raise ValueError("No complete version 1 payload with all 16 zones in iOS Realm kmlJson or jsonData.")
+        if all(row.effective_ms is not None for row in rows):
+            return rows
+        if first_partial is None:
+            first_partial = rows
+    if first_partial is not None:
+        return first_partial
+    raise ValueError("No supported version 1 surface data in iOS Realm kmlJson or jsonData.")
 
 
 def surface_times(record: dict) -> list[SurfaceTime]:
@@ -114,6 +125,8 @@ def default_checkup(record: dict) -> dict:
     """Reproduce the stock Android native default score for a complete v1 session."""
     if isinstance(record, dict) and record.get("source") == "iOS Realm":
         rows = _ios_processed_rows(record)
+        if any(row.effective_ms is None for row in rows):
+            raise ValueError("Default check-up scoring requires a version 1 session with all 16 zones.")
     else:
         rows = _processed_rows(_processed_payload(record, require_complete=True))
     goal_ms = 5000

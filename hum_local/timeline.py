@@ -1,6 +1,7 @@
 """Combine local brush captures and app exports as a family timeline CSV."""
 
 import argparse
+from contextlib import closing
 import csv
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -8,8 +9,10 @@ import hashlib
 import json
 from math import isfinite
 from pathlib import Path
+import sqlite3
 import sys
 
+from .android_room import read_brushings
 from .apple_health import read_health_export
 from .checkups import read_checkups
 from .history_archive import archived_frames
@@ -109,41 +112,60 @@ def roster_handles(path):
 
 def _coverage(record):
     if record["processed_data"] is None:
-        return "absent", None, None
+        return ("absent", None, None), None
     try:
-        measured = sum(surface.effective_ms is not None for surface in surface_times(record))
+        times = surface_times(record)
     except ValueError:
-        return "unsupported", None, None
+        return ("unsupported", None, None), None
     try:
         percent = default_checkup(record)["coverage_percent"]
     except ValueError:
         percent = None
-    return "decoded", measured, percent
+    measured = sum(surface.effective_ms is not None for surface in times)
+    return ("decoded", measured, percent), times
+
+
+def _room_records(path):
+    with path.open("rb") as stream:
+        is_database = stream.read(16) == b"SQLite format 3\x00"
+    if is_database:
+        try:
+            with closing(read_brushings(path)) as records:
+                for record in records:
+                    yield None, record
+        except (sqlite3.Error, ValueError, OSError) as error:
+            raise ValueError(f"{path}: {error}") from error
+        return
+    with path.open(encoding="utf-8-sig") as stream:
+        for line_number, line in enumerate(stream, 1):
+            try:
+                yield line_number, json.loads(line)
+            except ValueError as error:
+                raise ValueError(f"{path}:{line_number}: {error}") from error
 
 
 def _room_rows(path, people, with_person):
     resolved = path.resolve()
-    with path.open(encoding="utf-8-sig") as stream:
-        for line_number, line in enumerate(stream, 1):
-            try:
-                record = json.loads(line)
-                row_id, timestamp, duration = (record[field] for field in ("id", "timestamp", "duration"))
-                profile_id = record.get("profile_id", record.get("profileid"))
-                if any(type(value) is not int for value in (row_id, profile_id, timestamp, duration)):
-                    raise ValueError("Expected integer Room row ID, profile ID, timestamp and duration.")
-                if duration < 0:
-                    raise ValueError("Expected a nonnegative duration in seconds.")
-                start = datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
-                flags = tuple(record.get(field) for field in ("is_deleted_locally", "is_fake_brushing"))
-                if any(flag is not None and (type(flag) is not int or flag not in (0, 1)) for flag in flags):
-                    raise ValueError("Expected Android Room flags of 0, 1 or null.")
-                coverage = _coverage(record)
-            except (KeyError, TypeError, ValueError, OverflowError, OSError) as error:
-                raise ValueError(f"{path}:{line_number}: {error}") from error
-            row = (None, start, None, "Android Room", "cached", str(path))
-            if with_person:
-                row = (*row, people.get((resolved, profile_id)))
-            yield (*row, line_number, row_id, profile_id, duration, *flags, *coverage)
+    for line_number, record in _room_records(path):
+        try:
+            row_id, timestamp, duration = (record[field] for field in ("id", "timestamp", "duration"))
+            profile_id = record.get("profile_id", record.get("profileid"))
+            if any(type(value) is not int for value in (row_id, profile_id, timestamp, duration)):
+                raise ValueError("Expected integer Room row ID, profile ID, timestamp and duration.")
+            if duration < 0:
+                raise ValueError("Expected a nonnegative duration in seconds.")
+            start = datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
+            flags = tuple(record.get(field) for field in ("is_deleted_locally", "is_fake_brushing"))
+            if any(flag is not None and (type(flag) is not int or flag not in (0, 1)) for flag in flags):
+                raise ValueError("Expected Android Room flags of 0, 1 or null.")
+            coverage, times = _coverage(record)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError) as error:
+            location = line_number if line_number is not None else f"Room row {record.get('id', 'unknown')}"
+            raise ValueError(f"{path}:{location}: {error}") from error
+        row = (None, start, None, "Android Room", "cached", str(path))
+        if with_person:
+            row = (*row, people.get((resolved, profile_id)))
+        yield (*row, line_number, row_id, profile_id, duration, *flags, *coverage), times
 
 
 def _health_records(path):
@@ -231,11 +253,12 @@ def _ios_scalar(value):
 
 def _ios_coverage(record):
     if all(record["fields"].get(field) is None for field in ("kmlJson", "jsonData")):
-        return "absent", None
+        return ("absent", None), None
     try:
-        return "decoded", sum(surface.effective_ms is not None for surface in surface_times(record))
+        times = surface_times(record)
     except ValueError:
-        return "unsupported", None
+        return ("unsupported", None), None
+    return ("decoded", sum(surface.effective_ms is not None for surface in times)), times
 
 
 def _ios_rows(path, people, with_person):
@@ -263,13 +286,13 @@ def _ios_rows(path, people, with_person):
             if type(duration_ms) not in (int, float) or duration_ms < 0:
                 duration_ms = None
             reported_duration = _ios_scalar(fields.get("duration"))
-            coverage = _ios_coverage(record)
+            coverage, times = _ios_coverage(record)
             average = _ios_scalar(fields.get("checkupAverage"))
             row = (None, None, None, "iOS Realm", "cached", str(path))
             if with_person:
                 row = (*row, people.get((resolved, *profile_key)) if profile_key is not None else None)
             yield (*row, line_number, ordinal, profile, *dates, timestamp, duration_ms, reported_duration,
-                   *coverage, average, kind)
+                   *coverage, average, kind), times
 
 
 def _checkup_rows(path, with_person):
@@ -290,10 +313,12 @@ def _app_columns(room, health, ios, checkups):
             *(CHECKUP_FIELDS if checkups else ()))
 
 
-def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False, checkups=False):
+def report_columns(*, roster=False, android_room=False, apple_health=False, ios_realm=False, checkups=False,
+                   include_surfaces=False):
     """Return the exported column order for the sources present in a report."""
     return (*FIELDS, *(("person",) if roster else ()),
-            *_app_columns(android_room, apple_health, ios_realm, checkups))
+            *_app_columns(android_room, apple_health, ios_realm, checkups),
+            *(("surface_times",) if include_surfaces else ()))
 
 
 def _chronological_date(row, saved_date_indexes):
@@ -322,7 +347,9 @@ def _stored_row(profile, frame, file):
             f"device status {record.header_status}", file)
 
 
-def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=(), checkups=()):
+def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=(), ios_realm=(), checkups=(),
+             include_surfaces=False):
+    """Build a report. The desktop reader can include decoded SurfaceTime rows as the final column."""
     if root is not None and not root.is_dir():
         raise ValueError(f"Missing archive directory: {root}")
     rows = []
@@ -337,7 +364,7 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
         raise ValueError("Supply a capture directory, a Hum archive, a check-up archive, or an app export.")
     room_paths = {path.resolve() for path in room_inputs}
     if len(room_paths) != len(room_inputs):
-        raise ValueError("An Android Room export was supplied more than once.")
+        raise ValueError("An Android Room input was supplied more than once.")
     if any(profile is not None and (not isinstance(profile, str) or not profile.strip())
            for profile, _ in health_inputs):
         raise ValueError("When supplied, an Apple Health profile alias must be nonempty.")
@@ -380,14 +407,20 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                 continue
             seen.add(digest)
             if legacy:
-                rows.append((profile, record["timestamp_utc"], record["motor_on_ms"] / 1000,
-                             "stored legacy", "verified queue head", path.name))
+                times = None
+                if include_surfaces and "motor_on_primary_zone_ms" in record:
+                    try:
+                        times = surface_times(record)
+                    except ValueError:
+                        pass  # Older captures can still provide a start time and duration.
+                rows.append(((profile, record["timestamp_utc"], record["motor_on_ms"] / 1000,
+                              "stored legacy", "verified queue head", path.name), times))
                 continue
             if path.suffix.lower() == ".jsonl":
-                rows.extend(observed(path, profile))
+                rows.extend((row, None) for row in observed(path, profile))
                 continue
             with path.open("rb") as stream:
-                rows.append(_stored_row(profile, stream.read(10251), path.name))
+                rows.append((_stored_row(profile, stream.read(10251), path.name), None))
         except (ValueError, OSError, KeyError, TypeError) as exc:
             raise ValueError(f"{path}: {exc}") from exc
     for path in archive_inputs:
@@ -397,36 +430,41 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                 continue
             file = f"{path} (receipt {receipt_id})"
             try:
-                rows.append(_stored_row(profile, frame, file))
+                rows.append((_stored_row(profile, frame, file), None))
             except (ValueError, OSError) as exc:
                 raise ValueError(f"{file}: {exc}") from exc
             seen.add(digest)
     if owners is not None:
-        rows = [(*row, owners.get(row[0])) for row in rows]
+        rows = [((*row, owners.get(row[0])), times) for row, times in rows]
     app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs)
     if app_fields:
         source_index = len(FIELDS) + int(owners is not None)
         app_padding = (None,) * len(app_fields)
-        rows = [(*row, *app_padding) for row in rows]
+        rows = [((*row, *app_padding), times) for row, times in rows]
         incoming = (
             (ROOM_FIELDS, (row for path in room_inputs for row in _room_rows(path, room_people, owners is not None))),
-            (("source_line", *HEALTH_FIELDS), (row for profile, path in health_inputs
+            (("source_line", *HEALTH_FIELDS), ((row, None) for profile, path in health_inputs
                                                for row in _health_rows(profile, path, owners, people))),
             (("source_line", *IOS_FIELDS), (row for path in ios_inputs
                                             for row in _ios_rows(path, ios_people, owners is not None))),
-            (CHECKUP_FIELDS, (row for path in checkup_inputs
+            (CHECKUP_FIELDS, ((row, None) for path in checkup_inputs
                               for row in _checkup_rows(path, owners is not None))),
         )
         for fields, source_rows in incoming:
-            for row in source_rows:
+            for row, times in source_rows:
                 app_values = dict(zip(fields, row[source_index:], strict=True))
-                rows.append((*row[:source_index], *(app_values.get(field) for field in app_fields)))
+                report_row = (*row[:source_index], *(app_values.get(field) for field in app_fields))
+                rows.append((report_row, times if include_surfaces else None))
         saved_dates = (*IOS_DATES, "checkup_recorded_at")
         saved_date_indexes = tuple(source_index + app_fields.index(field) for field in saved_dates if field in app_fields)
-        rows.sort(key=lambda row: (_chronological_date(row, saved_date_indexes), row[3], row[5], row[source_index] or 0))
+        def report_order(pair):
+            row = pair[0]
+            return _chronological_date(row, saved_date_indexes), row[3], row[5], row[source_index] or 0
+
+        rows.sort(key=report_order)
     else:
-        rows.sort(key=lambda row: (row[0], datetime.fromisoformat(row[1]), row[3]))
-    return rows
+        rows.sort(key=lambda pair: (pair[0][0], datetime.fromisoformat(pair[0][1]), pair[0][3]))
+    return [(*row, times) if include_surfaces else row for row, times in rows]
 
 
 def _hash(path):
@@ -441,7 +479,7 @@ def main(argv=None):
     parser.add_argument("--archive", type=Path, action="append", default=[],
                         help="Hum Local brushing archive database (repeat to add more)")
     parser.add_argument("--android-room", type=Path, action="append", default=[],
-                        help="JSON Lines export from hum_local.android_room (repeat to add more)")
+                        help="saved Android Room database or extracted JSON Lines (repeat to add more)")
     parser.add_argument("--apple-health", nargs=2, metavar=("PROFILE", "FILE"), action="append", default=[],
                         help="profile alias and Apple Health ZIP, XML, or extracted CSV/JSONL (repeat to add more)")
     parser.add_argument("--ios-realm", type=Path, action="append", default=[],

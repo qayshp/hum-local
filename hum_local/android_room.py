@@ -1,7 +1,9 @@
 """Extract brushing sessions from an owner's saved Colgate Connect Android database."""
 
 import argparse
+from collections.abc import Generator
 from contextlib import closing
+from itertools import chain
 import json
 from pathlib import Path
 import shutil
@@ -9,8 +11,8 @@ import sqlite3
 import tempfile
 
 
-def extract_brushings(database: Path, output: Path, row_id: int | None = None) -> int:
-    """Write all rows as JSON Lines or one selected row as a JSON object."""
+def read_brushings(database: Path, row_id: int | None = None) -> Generator[dict, None, None]:
+    """Yield original brushing rows by local ID from a private copy of a saved snapshot."""
     with tempfile.TemporaryDirectory(prefix="hum-room-") as directory:
         snapshot = Path(directory) / "brush.db"
         shutil.copyfile(database, snapshot)
@@ -36,25 +38,31 @@ def extract_brushings(database: Path, output: Path, row_id: int | None = None) -
                 raise ValueError("The brushing table does not match a supported Android Room schema.")
 
             if row_id is None:
-                rows = connection.execute("SELECT * FROM brushing ORDER BY id")
+                for row in connection.execute("SELECT * FROM brushing ORDER BY id"):
+                    yield dict(row)
             else:
-                result = connection.execute("SELECT * FROM brushing WHERE id = ?", (row_id,)).fetchone()
-                if result is None:
+                row = connection.execute("SELECT * FROM brushing WHERE id = ?", (row_id,)).fetchone()
+                if row is None:
                     raise ValueError(f"No brushing with local row ID {row_id}.")
-                rows = (result,)
+                yield dict(row)
 
-            stream = output.open("x", encoding="utf-8", newline="\n")
-            try:
-                count = 0
-                with stream:
-                    for row in rows:
-                        json.dump(dict(row), stream, ensure_ascii=False, allow_nan=False)
-                        stream.write("\n")
-                        count += 1
-                return count
-            except BaseException:
-                output.unlink(missing_ok=True)
-                raise
+
+def extract_brushings(database: Path, output: Path, row_id: int | None = None) -> int:
+    """Write all rows as JSON Lines or one selected row as a JSON object."""
+    with closing(read_brushings(database, row_id)) as rows:
+        first = next(rows, None)
+        records = () if first is None else chain((first,), rows)
+        stream = output.open("x", encoding="utf-8", newline="\n")
+        try:
+            count = 0
+            with stream:
+                for count, row in enumerate(records, start=1):
+                    json.dump(row, stream, ensure_ascii=False, allow_nan=False)
+                    stream.write("\n")
+            return count
+        except BaseException:
+            output.unlink(missing_ok=True)
+            raise
 
 
 def main():

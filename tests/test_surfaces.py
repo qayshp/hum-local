@@ -103,6 +103,29 @@ class IOSRealmSurfaces(unittest.TestCase):
                 with self.subTest(extract=extract.__name__):
                     self.assertEqual(extract(row), extract(self.record))
 
+    def test_partial_payload_preserves_reported_zero_and_missing_surfaces(self):
+        partial = dict(self.record)
+        del partial["UpIncInt"]
+        binary = {"encoding": "base64", "data": base64.b64encode(json.dumps(partial).encode()).decode()}
+        row = self.row(kmlJson="invalid JSON", jsonData=binary)
+        rows = surface_times(row)
+        self.assertEqual(rows, surface_times(partial))
+        self.assertEqual(sum(zone.effective_ms is not None for zone in rows), 15)
+        self.assertEqual((rows[0].effective_ms, rows[1].effective_ms, rows[1].passes), (2500, 0, 0))
+        self.assertEqual((rows[-1].effective_ms, rows[-1].expected_ms, rows[-1].passes), (None, None, None))
+        with self.assertRaisesRegex(ValueError, "all 16 zones"):
+            default_checkup(row)
+
+    def test_partial_fields_keep_precedence_without_merging(self):
+        preferred = {"version": 1, "LoMolLeOcc": self.record["LoMolLeOcc"]}
+        alternative = {"version": 1, "LoMolLeOcc": {"expected_time": 50, "passes": []},
+                       "UpIncInt": self.record["UpIncInt"]}
+        row = self.row(kmlJson=json.dumps(preferred), jsonData=json.dumps(alternative))
+        self.assertEqual(surface_times(row), surface_times(preferred))
+        self.assertIsNone(surface_times(row)[-1].effective_ms)
+        with self.assertRaisesRegex(ValueError, "all 16 zones"):
+            default_checkup(row)
+
     def test_rejects_unrecognized_or_malformed_payloads(self):
         truncated = json.loads(self.payload)
         del truncated["version"]
@@ -117,7 +140,7 @@ class IOSRealmSurfaces(unittest.TestCase):
         ):
             for extract in (surface_times, default_checkup):
                 with self.subTest(extract=extract.__name__), self.assertRaisesRegex(
-                        ValueError, "all 16 zones in iOS Realm kmlJson or jsonData"):
+                        ValueError, "version 1 surface data in iOS Realm kmlJson or jsonData"):
                     extract(self.row(kmlJson=payload))
 
     def test_rejects_unrecognized_row_structure(self):
