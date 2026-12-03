@@ -32,6 +32,8 @@ To record raw accelerometer, gyroscope and magnetometer counts for that comparis
 python -m hum_local imu BRUSH_ID --hand right --profile blue --seconds 15 --out blue-imu.jsonl
 ```
 
+Add `--with-scales` to query the handle's three sensor sensitivities before starting the stream. The log then includes the factors, handedness, raw counts and sensitivity-scaled axes for later comparisons. Offsets and magnetometer rotation remain separate calibration steps. [Live zone scoring and inputs](docs/live-zones.md)
+
 ## Read stored brushings
 
 `count` uses the file service if present, otherwise it reads the older record-count characteristic. On hum electric and hum battery, the file-service count selects the classic brushing file type. Run an initial history trial with a disposable brushing **after saving the account export**. The first-file reader omits the app's separate command that can advance the queue. The behavior of a particular firmware still needs a before-and-after check.
@@ -55,7 +57,25 @@ Create one folder per handle alias in a private directory, for example `captures
 python -m hum_local.timeline captures > family-history.csv
 ```
 
-The CSV keeps the start time, active seconds, alias, original filename and source of each observation. Repeated copies with identical bytes within the same alias count once. A live observation and a separately saved device file can describe the same brushing. They appear as separate source rows for comparison.
+The CSV keeps the start time, active seconds, alias, original filename and source of each observation. Within each alias, identical device files or observation logs count once. Repeated legacy peeks also count once when the queue grows and the saved session content matches. A live observation and a separately saved device file can describe the same brushing. They appear as separate source rows for comparison.
+
+## Recover surface times
+
+For a `.legacy.json` record, or a single app session containing Colgate's 16-zone `processed_data`, the following command produces one CSV row per surface. A bare processed object and a session with `processed_data` as either JSON text or an object are supported.
+
+```sh
+python -m hum_local.surfaces private/session.json > private/surfaces.csv
+```
+
+For app-processed data the CSV preserves time recorded in each area, the expected time saved by the app, and the number of passes. An explicit empty pass list yields zero. A missing surface has blank measurements. For a legacy capture, the tool reports motor-on time assigned to each primary zone. Unassigned time belongs to no zone. The raw Classic file from `peek` has motion features and requires classification before it can produce these results.
+
+For a version-1 processed session with all 16 zones, add `--checkup` to calculate whole-mouth and per-zone percentages using the Android library's default five-second goal. The example below runs on the included [synthetic session](tests/fixtures/native-processed-v1.json) and returns 8% overall. The stock app can select a different goal. Preserve its original score if it appears in your data. [Native score and 28 reference trials](docs/native-coverage.md)
+
+```sh
+python -m hum_local.surfaces tests/fixtures/native-processed-v1.json --checkup
+```
+
+Save the emailed archive outside Git, for example in the checkout's ignored `private/` folder. Check a familiar session for zone fields. The app requests the archive by email and its published instructions do not list the fields in it. [What the export evidence establishes](docs/export-fields.md)
 
 ## Research and verification
 

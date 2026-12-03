@@ -1,11 +1,15 @@
 import asyncio
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock, patch
 
+from hum_local.cli import imu
 from hum_local.history import decode_records_count
 from hum_local.protocol import characteristic, parse_advertisement, service
-from hum_local.sensors import decode_raw, stream_raw
+from hum_local.sensors import decode_raw, read_scale_factors, stream_raw
 from hum_local.transport import discover
 
 
@@ -50,6 +54,48 @@ class SensorTransport(IsolatedAsyncioTestCase):
         frames = [call.args[1] for call in client.write_gatt_char.await_args_list]
         self.assertEqual(frames, [bytes.fromhex("01003201"), bytes.fromhex("00003201")])
         client.stop_notify.assert_awaited_once()
+
+    async def test_read_scale_factors_alongside_motor_notifications(self):
+        client = self.client()
+        client.services.get_characteristic = {characteristic(4, 2):
+            SimpleNamespace(properties=["notify", "write"])}.get
+        async def respond(channel, request, *, response):
+            self.assertEqual(request, b"\x43")
+            callback = client.start_notify.await_args.args[1]
+            callback(channel, b"\x21\x01\x01")
+            callback(channel, request + struct.pack("<3f", 0.25, 0.5, 2))
+        client.write_gatt_char.side_effect = respond
+        scales = await read_scale_factors(client)
+        raw = decode_raw(struct.pack("<H9h", 200, *range(1, 10)))
+        self.assertEqual(scales.scale(raw), {"accel": (.25, .5, .75), "gyro": (2, 2.5, 3),
+                                             "magnetometer": (14, 16, 18)})
+        client.stop_notify.assert_awaited_once()
+
+    async def test_reject_truncated_scales(self):
+        client = self.client()
+        client.services.get_characteristic = lambda _: SimpleNamespace(properties=["notify", "write"])
+        async def respond(channel, *args, **kwargs):
+            client.start_notify.await_args.args[1](channel, b"\x43\x00")
+        client.write_gatt_char.side_effect = respond
+        with self.assertRaisesRegex(ValueError, "Truncated"):
+            await read_scale_factors(client)
+        client.stop_notify.assert_awaited_once()
+
+    async def test_scale_timeout_leaves_capture_path_available_for_retry(self):
+        client = self.client()
+        client.services.get_characteristic = lambda _: SimpleNamespace(properties=["indicate", "write"])
+        client.write_gatt_char.side_effect = TimeoutError()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "capture.jsonl"
+            with self.assertRaisesRegex(TimeoutError, "sensor scale"):
+                await imu(client, SimpleNamespace(out=path, with_scales=True))
+            self.assertFalse(path.exists())
+            client.stop_notify.assert_awaited_once()
+            path.write_text("existing data", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                await imu(client, SimpleNamespace(out=path, with_scales=True))
+            self.assertEqual(path.read_text(encoding="utf-8"), "existing data")
+            client.write_gatt_char.assert_awaited_once()
 
     async def test_discovery_combines_partial_advertisements(self):
         class Scanner:

@@ -1,0 +1,127 @@
+"""Recover recorded brushing time for each of the 16 mouth surfaces."""
+
+import argparse
+import csv
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import sys
+
+from .legacy_history import ZONES
+
+
+@dataclass(frozen=True)
+class SurfaceTime:
+    zone: str
+    effective_ms: int | None
+    expected_ms: int | None
+    passes: int | None
+
+    @property
+    def surface(self) -> str:
+        jaw = "Lower" if self.zone.startswith("Lo") else "Upper"
+        area = "front teeth"
+        if "Mol" in self.zone:
+            area = ("left" if "Le" in self.zone else "right") + " molars"
+        side = {"Occ": "chewing", "Ext": "outer", "Int": "inner"}[self.zone[-3:]]
+        return f"{jaw} {area}, {side}"
+
+
+def _duration(value, field):
+    if type(value) is not int or value < 0:
+        raise ValueError(f"Expected a nonnegative integer for {field}.")
+    return value
+
+
+def _processed_payload(record):
+    if not isinstance(record, dict):
+        raise ValueError("Expected one brushing session as a JSON object.")
+    payload = record.get("processed_data", record)
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    if not isinstance(payload, dict) or not set(ZONES).intersection(payload):
+        raise ValueError("No supported 16-zone processed_data object in this session.")
+    if "version" in payload and (type(payload["version"]) is not int or payload["version"] != 1):
+        raise ValueError(f"Unsupported processed brushing version {payload['version']!r}.")
+    if any(key.startswith(("Lo", "Up")) and key not in ZONES for key in payload):
+        raise ValueError("The session contains an unsupported zone scheme.")
+    return payload
+
+
+def surface_times(record: dict) -> list[SurfaceTime]:
+    """Decode a hum-local legacy record or an app-produced 16-zone session object."""
+    if not isinstance(record, dict):
+        raise ValueError("Expected one brushing session as a JSON object.")
+
+    if "motor_on_primary_zone_ms" in record:
+        measured = record["motor_on_primary_zone_ms"]
+        if not isinstance(measured, dict) or set(measured).difference(ZONES):
+            raise ValueError("Unexpected legacy zone map.")
+        rows = [SurfaceTime(zone, _duration(measured.get(zone, 0), zone), None, None)
+                for zone in ZONES]
+        if sum(row.effective_ms for row in rows) > _duration(record.get("motor_on_ms"), "motor_on_ms"):
+            raise ValueError("Zone time exceeds observed motor time.")
+        return rows
+
+    payload = _processed_payload(record)
+    return _processed_rows(payload)
+
+
+def _processed_rows(payload):
+    rows = []
+    for zone in ZONES:
+        if zone not in payload:
+            rows.append(SurfaceTime(zone, None, None, None))
+            continue
+        data = payload[zone]
+        if not isinstance(data, dict) or not isinstance(data.get("passes"), list):
+            raise ValueError(f"Missing or invalid passes for {zone}.")
+        expected = _duration(data.get("expected_time"), f"{zone}.expected_time")
+        total = 0
+        for item in data["passes"]:
+            if not isinstance(item, dict) or type(item.get("pass_datetime")) is not int:
+                raise ValueError(f"Invalid pass for {zone}.")
+            total += _duration(item.get("effective_time"), f"{zone}.effective_time")
+        rows.append(SurfaceTime(zone, total * 100, expected * 100, len(data["passes"])))
+    return rows
+
+
+def default_checkup(record: dict) -> dict:
+    """Reproduce the stock Android native default score for a complete v1 session."""
+    payload = _processed_payload(record)
+    if payload.get("version") != 1 or not all(zone in payload for zone in ZONES):
+        raise ValueError("Default check-up scoring requires a version 1 session with all 16 zones.")
+    goal_ms = 5000
+    per_zone = {}
+    for row in _processed_rows(payload):
+        percent = (row.effective_ms * 100 + goal_ms // 2) // goal_ms
+        per_zone[row.zone] = min(100, percent)
+    total = (sum(per_zone.values()) + len(ZONES) // 2) // len(ZONES)
+    return {"zone_goal_ms": goal_ms, "coverage_percent": total, "zone_percent": per_zone}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("session", type=Path, help="one processed brushing or .legacy.json record")
+    parser.add_argument("--checkup", action="store_true",
+                        help="print the native default check-up percentages for a complete v1 session as JSON")
+    args = parser.parse_args()
+    try:
+        with args.session.open(encoding="utf-8-sig") as stream:
+            record = json.load(stream)
+        if args.checkup:
+            print(json.dumps(default_checkup(record), indent=2))
+            return
+        rows = surface_times(record)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"Could not read recorded surfaces: {error}\n")
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(("zone", "surface", "recorded_seconds", "expected_seconds", "passes"))
+    for row in rows:
+        writer.writerow((row.zone, row.surface,
+                         row.effective_ms / 1000 if row.effective_ms is not None else None,
+                         row.expected_ms / 1000 if row.expected_ms is not None else None, row.passes))
+
+
+if __name__ == "__main__":
+    main()

@@ -44,14 +44,19 @@ def timeline(root):
             continue
         profile = path.parent.name
         try:
-            digest = (profile, path.suffix.lower(), _hash(path))
+            if legacy:
+                record = json.loads(path.read_text(encoding="utf-8"))
+                if record.pop("pending_count_before") != record.pop("pending_count_after"):
+                    raise ValueError("Legacy count changed during acquisition.")
+                canonical = json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                content_hash = hashlib.sha256(canonical).digest()
+            else:
+                content_hash = _hash(path)
+            digest = (profile, path.suffix.lower(), content_hash)
             if digest in seen:
                 continue
             seen.add(digest)
             if legacy:
-                record = json.loads(path.read_text(encoding="utf-8"))
-                if record["pending_count_before"] != record["pending_count_after"]:
-                    raise ValueError("Legacy count changed during acquisition.")
                 rows.append((profile, record["timestamp_utc"], record["motor_on_ms"] / 1000,
                              "stored legacy", "verified queue head", path.name))
                 continue

@@ -17,7 +17,7 @@ from .history import first_file, records_count
 from .legacy_history import peek_legacy
 from .motor import MotorCoach, decode_motor_status
 from .protocol import CHARACTERISTICS, SERVICES, characteristic
-from .sensors import decode_raw, stream_raw
+from .sensors import decode_raw, read_scale_factors, stream_raw
 
 
 def seconds(value: str) -> float:
@@ -131,19 +131,30 @@ def parser():
             command.add_argument("--hand", choices=["left", "right"], required=True)
             command.add_argument("--out", type=Path, required=True, help="new JSON lines file")
             command.add_argument("--profile", required=True, help="local alias for this brush")
+            command.add_argument("--with-scales", action="store_true",
+                                 help="also read sensor sensitivity and save scaled axes")
     return result
 
 
 async def imu(client, args):
+    if args.out.exists():
+        raise FileExistsError(f"Choose a new capture path. {args.out} already exists.")
+    scales = await read_scale_factors(client) if args.with_scales else None
     with args.out.open("x", encoding="utf-8") as output:
         counts = Counter()
+        if scales is not None:
+            print(json.dumps(dict(event="sensor_scales", profile=args.profile, hand=args.hand,
+                                  utc=stamp(), factors=asdict(scales))), file=output, flush=True)
         start = monotonic()
 
         def receive(_, data):
             row = dict(profile=args.profile, elapsed_s=round(monotonic() - start, 6),
                        utc=stamp(), hex=data.hex())
             try:
-                row.update(asdict(decode_raw(data)))
+                sample = decode_raw(data)
+                row.update(asdict(sample))
+                if scales is not None:
+                    row["scaled_axes"] = scales.scale(sample)
                 counts["samples"] += 1
             except ValueError:
                 counts["unknown_packets"] += 1

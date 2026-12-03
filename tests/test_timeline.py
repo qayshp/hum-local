@@ -35,3 +35,26 @@ class FamilyTimeline(unittest.TestCase):
             path.write_text(json.dumps(dict(first, profile="green")))
             with self.assertRaisesRegex(ValueError, "alias"):
                 timeline(root)
+
+    def test_legacy_record_identity_excludes_changing_queue_counts(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            record = dict(crc=123, timestamp_utc="2026-12-01T09:00:00+00:00",
+                          timestamp_unix_s=1796115600, period_ms=500, sample_count=1,
+                          motor_on_ms=500, samples=[dict(zone_word=16, motor_on=True)])
+            for profile in ("blue", "green"):
+                folder = root / profile
+                folder.mkdir()
+                for count in (1, 2):
+                    peek = dict(record, pending_count_before=count, pending_count_after=count)
+                    (folder / f"p{count}.legacy.json").write_text(
+                        json.dumps(peek, sort_keys=count == 2), encoding="utf-8")
+            different = dict(peek, samples=[dict(zone_word=32, motor_on=True)])
+            (root / "blue" / "p3.legacy.json").write_text(json.dumps(different), encoding="utf-8")
+            self.assertEqual([(r[0], r[-1]) for r in timeline(root)],
+                             [("blue", "p1.legacy.json"), ("blue", "p3.legacy.json"),
+                              ("green", "p1.legacy.json")])
+            bad = dict(peek, pending_count_before=3)
+            (root / "blue" / "p4.legacy.json").write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Legacy count changed"):
+                timeline(root)
