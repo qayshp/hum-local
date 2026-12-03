@@ -462,3 +462,48 @@ class HistoryWindowIntegration(TestCase):
             detail = self.window.detail.get()
             self.assertIn("synthetic.sqlite3 (receipt 1)", detail)
             self.assertNotIn(identifier, detail)
+
+    def test_open_mixed_archive_and_save_original_unsupported_recording(self):
+        from hum_local.timeline import UNRECOGNIZED_STORED
+        from test_timeline_archive import classic, unrecognized_frame, write_archive
+
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            archive = base / "mixed archive.sqlite3"
+            raw = unrecognized_frame()
+            write_archive(archive, "fictional-device", classic(), raw)
+            before = archive.read_bytes()
+            self.window = HistoryWindow(self.root)
+            with (
+                patch("hum_local.history_viewer.filedialog.askopenfilename", return_value=str(archive)),
+                patch("hum_local.history_viewer.messagebox.showerror", side_effect=AssertionError),
+            ):
+                self.window.open_archive()
+            self.assertEqual(len(self.visible_rows()), 2)
+            self.apply_filters("All people", UNRECOGNIZED_STORED)
+            item, = self.window.table.get_children()
+            self.window.table.selection_set(item)
+            self.window.show_detail()
+            date, _, duration, source, coverage = self.window.table.item(item, "values")
+            self.assertEqual((date, duration, coverage), ("—", "—", "—"))
+            self.assertEqual(source, UNRECOGNIZED_STORED)
+            self.assertIn("Unsupported file family 254, version 1", self.window.detail.get())
+            self.assertIn("mixed archive.sqlite3 (receipt 2)", self.window.detail.get())
+            self.assertEqual(self.window.save_record_button.winfo_manager(), "pack")
+            output = base / "original.bin"
+            with patch("hum_local.history_viewer.filedialog.asksaveasfilename", return_value=str(output)) as dialog:
+                self.window.export_recording()
+            self.assertEqual(dialog.call_args.kwargs["initialfile"], "record-000002.bin")
+            self.assertEqual(output.read_bytes(), raw)
+            self.assertEqual(archive.read_bytes(), before)
+
+            report = base / "history.csv"
+            raw_row = self.window.visible[item]
+            write_report(report, BASE_FIELDS, [tuple(raw_row[key] for key in BASE_FIELDS)])
+            self.window._load(report, "report")
+            self.window.table.selection_set(self.window.table.get_children()[0])
+            self.window.show_detail()
+            self.assertFalse(self.window.save_record_button.winfo_manager())
+            with patch("hum_local.history_viewer.filedialog.asksaveasfilename") as dialog:
+                self.window.export_recording()
+            dialog.assert_not_called()

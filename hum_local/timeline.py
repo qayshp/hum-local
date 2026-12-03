@@ -16,11 +16,12 @@ from .android_room import read_brushings
 from .apple_health import read_health_export
 from .checkups import read_checkups
 from .history_archive import archived_frames
-from .stored_file import decode_stored_file
+from .stored_file import UnsupportedStoredFile, decode_stored_file
 from .surfaces import default_checkup, surface_times
 
 
 FIELDS = ("profile", "start_utc", "active_seconds", "source", "status", "file")
+UNRECOGNIZED_STORED = "stored file (unrecognized)"
 ROOM_FIELDS = ("source_line", "room_row_id", "room_profile_id", "app_duration_seconds",
                "room_locally_deleted", "room_fake_brushing", "coverage_status",
                "surfaces_with_times", "default_checkup_percent")
@@ -340,7 +341,10 @@ def _chronological_date(row, saved_date_indexes):
 
 
 def _stored_row(profile, frame, file):
-    record = decode_stored_file(frame)
+    try:
+        record = decode_stored_file(frame)
+    except UnsupportedStoredFile as error:
+        return (profile, None, None, UNRECOGNIZED_STORED, str(error), file)
     start = datetime.fromtimestamp(record.timestamp_seconds, timezone.utc).isoformat()
     active_seconds = record.active_time_ms / 1000 if record.active_time_ms is not None else None
     return (profile, start, active_seconds, "stored " + record.family,
@@ -463,7 +467,11 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
 
         rows.sort(key=report_order)
     else:
-        rows.sort(key=lambda pair: (pair[0][0], datetime.fromisoformat(pair[0][1]), pair[0][3]))
+        def capture_order(pair):
+            profile, start, _, source, *_ = pair[0]
+            return profile, start is None, datetime.fromisoformat(start) if start is not None else datetime.min, source
+
+        rows.sort(key=capture_order)
     return [(*row, times) if include_surfaces else row for row, times in rows]
 
 

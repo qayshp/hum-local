@@ -11,7 +11,7 @@ from unittest import TestCase
 from zlib import crc32
 
 from hum_local.history_archive import open_for_capture, record_frame
-from hum_local.timeline import FIELDS, main, timeline
+from hum_local.timeline import FIELDS, UNRECOGNIZED_STORED, main, timeline
 from hum_local.transport import handle_alias
 
 
@@ -22,6 +22,12 @@ START = datetime.fromtimestamp(STAMP, timezone.utc).isoformat()
 def classic(timestamp=STAMP):
     payload = struct.pack("<IBHH", timestamp, 0, 1, 500) + b"\x01" + bytes(8)
     frame = struct.pack("<BBI", 1, 2, len(payload)) + payload
+    return frame + struct.pack("<I", crc32(frame))
+
+
+def unrecognized_frame():
+    payload = b"fictional layout"
+    frame = struct.pack("<BBI", 254, 1, len(payload)) + payload
     return frame + struct.pack("<I", crc32(frame))
 
 
@@ -121,3 +127,31 @@ class TimelineArchive(TestCase):
 
         with self.assertRaisesRegex(ValueError, "CRC32"):
             timeline(None, archives=(self.archive,))
+
+    def test_mixed_archive_lists_valid_brushings_and_undated_raw_receipt(self):
+        raw = unrecognized_frame()
+        write_archive(self.archive, self.identifier, classic(), raw, classic(STAMP + 1), raw)
+        before = self.archive.read_bytes()
+        rows = timeline(None, archives=(self.archive,))
+        self.assertEqual([row[3] for row in rows], ["stored Classic", "stored Classic", UNRECOGNIZED_STORED])
+        self.assertEqual(rows[-1], (self.alias, None, None, UNRECOGNIZED_STORED,
+                                    "Unsupported file family 254, version 1", f"{self.archive} (receipt 2)"))
+        self.assertEqual(self.archive.read_bytes(), before)
+
+    def test_older_loose_brush_files_share_raw_receipt_deduplication(self):
+        raw = unrecognized_frame()
+        write_archive(self.archive, self.identifier, classic(), raw)
+        captures = self.root / "captures"
+        folder = captures / self.alias
+        folder.mkdir(parents=True)
+        (folder / "old-export.brush").write_bytes(raw)
+        room = self.root / "room.jsonl"
+        room.write_text(json.dumps({"id": 4, "profile_id": 88, "duration": 92, "timestamp": STAMP,
+                                    "processed_data": None}) + "\n", encoding="utf-8")
+        output = StringIO()
+        with redirect_stdout(output):
+            main([str(captures), "--archive", str(self.archive), "--android-room", str(room)])
+        rows = list(csv.DictReader(StringIO(output.getvalue())))
+        self.assertEqual([row["source"] for row in rows], ["Android Room", "stored Classic", UNRECOGNIZED_STORED])
+        self.assertEqual((rows[-1]["file"], rows[-1]["start_utc"], rows[-1]["active_seconds"]),
+                         ("old-export.brush", "", ""))

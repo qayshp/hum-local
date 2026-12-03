@@ -12,7 +12,7 @@ import struct
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
-from .timeline import FIELDS, report_columns, roster_handles, timeline
+from .timeline import FIELDS, UNRECOGNIZED_STORED, report_columns, roster_handles, timeline
 
 
 PAPER = "#f3faf7"
@@ -23,6 +23,7 @@ MISSING = "—"
 ALL_PEOPLE = "All people"
 ALL_SOURCES = "All sources"
 CHECKUP_ARCHIVE = "check-up archive"
+HUM_ARCHIVE = "Hum archive"
 HEALTH_EXPORT = "Apple Health export"
 ANDROID_ROOM = "Android Room history"
 IPHONE_EXPORT = "iPhone export"
@@ -143,7 +144,7 @@ def _timeline_records(path, kind, roster):
                              ios_realm=kind == IPHONE_EXPORT, apple_health=kind == HEALTH_EXPORT,
                              checkups=kind == CHECKUP_ARCHIVE, include_surfaces=include_surfaces)
     rows = timeline(path if kind == "capture folder" else None, roster,
-                    archives=(path,) if kind == "Hum archive" else (),
+                    archives=(path,) if kind == HUM_ARCHIVE else (),
                     android_room=(path,) if kind == ANDROID_ROOM else (),
                     ios_realm=(path,) if kind == IPHONE_EXPORT else (),
                     apple_health=((None, path),) if kind == HEALTH_EXPORT else (),
@@ -256,6 +257,8 @@ class HistoryWindow:
         detail.pack(fill="x")
         self.save_image_button = ttk.Button(panel, text="Save original screenshot…",
                                             command=self.export_screenshot, style="History.TButton")
+        self.save_record_button = ttk.Button(panel, text="Save original recording…",
+                                             command=self.export_recording, style="History.TButton")
         self.surface_button = ttk.Button(panel, text="View surface times…",
                                          command=self.show_surfaces, style="History.TButton")
         panel.bind("<Configure>", lambda event: detail.configure(wraplength=max(1, event.width - 28)))
@@ -285,11 +288,12 @@ class HistoryWindow:
             entry = self.table.insert("", "end", values=values,
                                       tags=("alternate",) if len(self.visible) % 2 else ())
             self.visible[entry] = record
-        self.status.set(f"{self.report_title} · {len(self.visible)} of {len(self.records)} sessions")
+        self.status.set(f"{self.report_title} · {len(self.visible)} of {len(self.records)} records")
         self.show_detail()
 
     def show_detail(self, event=None):
         self.save_image_button.pack_forget()
+        self.save_record_button.pack_forget()
         self.surface_button.pack_forget()
         selection = self.table.selection()
         if not selection or selection[0] not in self.visible:
@@ -311,11 +315,15 @@ class HistoryWindow:
             self.save_image_button.pack(anchor="w", padx=14, pady=(0, 10))
         if isinstance(record.get("surface_times"), list) and record["surface_times"]:
             self.surface_button.pack(anchor="w", padx=14, pady=(0, 10))
+        if self._archive_receipt_id(record) is not None:
+            self.save_record_button.pack(anchor="w", padx=14, pady=(0, 10))
         status = record.get("status")
         if status == "interrupted":
             notes.append("The motor observation was interrupted.")
         elif status == "capture ended without a stop":
             notes.append("The capture ended before the motor stop was observed.")
+        elif source == UNRECOGNIZED_STORED:
+            notes.append(status or "The stored file layout is unsupported.")
         if str(record.get("room_locally_deleted")) == "1":
             notes.append("Marked deleted in the app cache")
         if str(record.get("room_fake_brushing")) == "1":
@@ -430,7 +438,38 @@ class HistoryWindow:
                                               filetypes=[("SQLite archives", "*.sqlite3 *.sqlite *.db"),
                                                          ("All files", "*")])
         if filename:
-            self._load(Path(filename), "Hum archive")
+            self._load(Path(filename), HUM_ARCHIVE)
+
+    def _archive_receipt_id(self, record):
+        if not self.loaded_input or self.loaded_input[1] != HUM_ARCHIVE:
+            return None
+        prefix = f"{self.loaded_input[0]} (receipt "
+        location = record.get("file") or ""
+        if location.startswith(prefix) and location.endswith(")"):
+            number = location[len(prefix):-1]
+            if number.isascii() and number.isdecimal():
+                return int(number)
+        return None
+
+    def export_recording(self):
+        from .history_archive import export_record
+
+        selection = self.table.selection()
+        record = self.visible.get(selection[0], {}) if selection else {}
+        number = self._archive_receipt_id(record)
+        if number is None:
+            return
+        archive = self.loaded_input[0]
+        suffix = ".bin" if record.get("source") == UNRECOGNIZED_STORED else ".brush"
+        filename = filedialog.asksaveasfilename(parent=self.root, title="Save original recording",
+                                                initialfile=f"record-{number:06d}{suffix}",
+                                                defaultextension=suffix)
+        if filename:
+            try:
+                export_record(archive, number, Path(filename))
+                self.status.set(f"Saved {Path(filename).name}")
+            except (OSError, ValueError, sqlite3.Error) as error:
+                messagebox.showerror("Could not save recording", str(error), parent=self.root)
 
     def open_checkups(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a check-up archive", filetypes=DB_FILETYPES)
@@ -650,7 +689,7 @@ def main(argv=None):
     if options.report:
         root.after_idle(window._load, options.report, "report")
     elif options.archive:
-        root.after_idle(window._load, options.archive, "Hum archive")
+        root.after_idle(window._load, options.archive, HUM_ARCHIVE)
     elif options.checkups:
         root.after_idle(window._load, options.checkups, CHECKUP_ARCHIVE)
     elif options.apple_health:

@@ -89,7 +89,15 @@ python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3
 python -m hum_local.history_archive inspect private/brush.sqlite3 --export-to private/archived-files
 ```
 
-The normal capture saves the queue head with its full transport CRC in a private SQLite file bound to the selected handle. The database commits the complete bytes before closing the file session. Each read gets a numbered receipt with a SHA-256 and the count observed before selection. Repeated reads can have matching hashes. Inspect works offline and can export all receipts as `.brush` files to a new folder. The downstream family timeline may collapse byte-identical files.
+The normal capture saves the queue head with its full transport CRC in a private SQLite file bound to the selected handle. The database commits the complete bytes before closing the file session. Each read gets a numbered receipt with a SHA-256 and the count observed before selection. Repeated reads can have matching hashes. The downstream family timeline may collapse byte-identical files.
+
+Batch export verifies each receipt's SHA-256. It writes decoded records as `.brush` and writes original bytes that the decoder rejects as `.bin`, with `decode_error` in the inspection report. If you only need one receipt, choose a new destination file.
+
+```sh
+python -m hum_local.history_archive export private/brush.sqlite3 2 private/receipt-2.bin
+```
+
+Open the SQLite archive in the desktop history viewer or use `hum_local.timeline --archive` to see both decoded brushings and well-framed records with an unknown family, version, or sample period. An unsupported record has no inferred brushing date, duration, or coverage. Digest mismatches, transport CRC errors, and invalid known structures are reported as errors. Older `.brush` exports with an unsupported layout also appear in the timeline. Keep `.bin` files as raw recovery copies for future analysis.
 
 ### Save successive selections without sending erase
 

@@ -22,6 +22,8 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 
 **History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open archive** for a Hum Local brushing database, or **Open report** for a saved Hum Local timeline CSV.
 
+When browsing a Hum Local database, select **Save original recording** to export the receipt's exact bytes. The viewer lists unrecognized file formats alongside decoded brushings and leaves their measurements blank. [Stored brushing archives](https://github.com/qayshp/hum-local/blob/main/docs/android-ble.md#keep-a-durable-archive)
+
 Use **Open phone history** to select one of these sources.
 
 - **iPhone Realm export** opens the JSON Lines file recovered from a local iPhone backup. [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)

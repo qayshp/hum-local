@@ -15,6 +15,10 @@ class StoredFileError(ValueError):
     """Invalid, incomplete or unsupported stored-brushing file."""
 
 
+class UnsupportedStoredFile(StoredFileError):
+    """The framed brushing file uses a format that this decoder cannot interpret."""
+
+
 ANGLE_FIELDS = ("roll", "pitch", "yaw")
 ACCELERATION_FIELDS = ("std_acc_x", "std_acc_y", "std_acc_z",
                        "std_acc_x_plus_acc_y", "std_acc_y_plus_acc_z")
@@ -126,12 +130,10 @@ def decode_stored_file(data: bytes, *, with_crc: bool = True) -> StoredFile:
     families = {(1, 2): "Classic", (3, 1): "Glimmer", (4, 1): "Adopt"}
     family = families.get((family_id, version))
     if family is None:
-        raise StoredFileError(f"Unsupported file family {family_id}, version {version}")
+        raise UnsupportedStoredFile(f"Unsupported file family {family_id}, version {version}")
     if payload_size < 9:
         raise StoredFileError("Incomplete nine-byte brushing header")
     timestamp, status, count, period = struct.unpack_from("<IBHH", data, 6)
-    if period != 500:
-        raise StoredFileError(f"Unsupported sample period {period} ms")
 
     samples = ()
     active_time = span = None
@@ -148,6 +150,8 @@ def decode_stored_file(data: bytes, *, with_crc: bool = True) -> StoredFile:
         else:
             samples = _features(body, count, 2 if family == "Glimmer" else 1)
             active_time = sum(sample.active for sample in samples) * period
+    if period != 500:
+        raise UnsupportedStoredFile(f"Unsupported sample period {period} ms")
     return StoredFile(family, version, timestamp, status, count, period, span, active_time, samples)
 
 

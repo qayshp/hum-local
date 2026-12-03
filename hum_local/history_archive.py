@@ -15,7 +15,7 @@ from bleak.exc import BleakError
 from . import transport
 from .history import file_count, file_session, selected_classic_file
 from .history_probe import save_frame
-from .stored_file import decode_stored_file
+from .stored_file import StoredFileError, decode_stored_file
 
 
 APPLICATION_ID = int.from_bytes(b"HUML", "big")
@@ -228,6 +228,20 @@ def archived_frames(path: Path):
         raise ValueError(f"{path}: {error}") from error
 
 
+def _receipt_frame(connection, number):
+    row = connection.execute("SELECT id, sha256, frame FROM recording WHERE id = ?", (number,)).fetchone()
+    if row is None:
+        raise ValueError(f"No archive receipt with ID {number}.")
+    return checked_frame(row)
+
+
+def export_record(path: Path, number: int, output: Path) -> dict:
+    """Recover the exact bytes of one receipt after checking its stored SHA-256."""
+    with open_archive(path) as connection:
+        frame = _receipt_frame(connection, number)
+    return save_frame(output, frame, retryable=True)
+
+
 def read_archive(path: Path, output=None):
     with open_archive(path) as connection:
         rows = [dict(row) for row in
@@ -235,10 +249,14 @@ def read_archive(path: Path, output=None):
         if output is not None:
             output.mkdir(mode=0o700, exist_ok=False)
             for row in rows:
-                stored = connection.execute("SELECT id, sha256, frame FROM recording WHERE id = ?",
-                                            (row["id"],)).fetchone()
-                frame = checked_frame(stored)
-                filename = f"record-{row['id']:06d}.brush"
+                frame = _receipt_frame(connection, row["id"])
+                suffix = ".brush"
+                try:
+                    decode_stored_file(frame)
+                except StoredFileError as error:
+                    suffix = ".bin"
+                    row["decode_error"] = str(error)
+                filename = f"record-{row['id']:06d}{suffix}"
                 row["exported"] = save_frame(output / filename, frame)["path"]
     return rows
 
@@ -257,13 +275,19 @@ def main(argv=None):
     queue.add_argument("--limit", type=int, help="stop after saving this many receipts")
     report = sub.add_parser("inspect", help="show archived receipts, with an optional export")
     report.add_argument("archive", type=Path)
-    report.add_argument("--export-to", type=Path, help="create this folder and write the raw .brush files there")
+    report.add_argument("--export-to", type=Path, help="create a folder of decoded .brush and unrecognized or malformed .bin records")
+    single = sub.add_parser("export", help="save one receipt's original bytes after checking its SHA-256")
+    single.add_argument("archive", type=Path)
+    single.add_argument("number", type=int, help="receipt ID shown by inspect")
+    single.add_argument("output", type=Path, help="new destination file")
     args = parser.parse_args(argv)
     try:
         if args.operation == "capture":
             result = asyncio.run(capture(args.archive, args.identifier, erase_test_digest=args.erase_test))
         elif args.operation == "capture-queue":
             result = asyncio.run(capture_queue(args.archive, args.identifier, limit=args.limit))
+        elif args.operation == "export":
+            result = export_record(args.archive, args.number, args.output)
         else:
             result = read_archive(args.archive, args.export_to)
     except (BleakError, OSError, ValueError, sqlite3.Error) as error:

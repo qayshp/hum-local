@@ -9,7 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 import zlib
 
-from hum_local.history_archive import capture, read_archive
+from hum_local.history_archive import capture, capture_queue, export_record, read_archive
 from test_file_transport import Brush
 
 
@@ -72,6 +72,62 @@ class ArchiveTest(IsolatedAsyncioTestCase):
         receipts = read_archive(self.path, export)
         self.assertEqual([r["id"] for r in receipts], [1, 2])
         self.assertEqual([Path(r["exported"]).read_bytes() for r in receipts], [self.frame, self.frame])
+
+    async def test_mixed_queue_exports_recognized_and_unknown_receipts_without_changing_bytes(self):
+        from test_history_selection import SelectionBrush
+
+        unknown = b"\x7f\x01" + self.frame[2:-4]
+        unknown += struct.pack("<I", zlib.crc32(unknown))
+        brush = SelectionBrush((2,), (self.frame, unknown))
+
+        @asynccontextmanager
+        async def connect(identifier):
+            yield brush
+
+        report = await capture_queue(self.path, "fictional-brush", connect=connect)
+        self.assertEqual(report["state"], "interrupted")
+        self.assertEqual([row["id"] for row in report["receipts"]], [1, 2])
+        self.assertNotIn("04", brush.sends)
+        self.assertNotIn("decode_error", read_archive(self.path)[1])
+        output = self.path.parent / "exported"
+        rows = read_archive(self.path, output)
+        files = [Path(row["exported"]) for row in rows]
+        self.assertEqual(files, [output / "record-000001.brush", output / "record-000002.bin"])
+        self.assertEqual([file.read_bytes() for file in files], [self.frame, unknown])
+        self.assertIn("family", rows[1]["decode_error"].lower())
+        single = self.path.parent / "original.bin"
+        self.assertEqual(export_record(self.path, 2, single), {
+            "path": str(single), "bytes": len(unknown), "sha256": sha256(unknown).hexdigest(),
+        })
+        self.assertEqual(single.read_bytes(), unknown)
+        with self.assertRaises(FileExistsError):
+            export_record(self.path, 1, single)
+        self.assertEqual(single.read_bytes(), unknown)
+
+    async def test_missing_or_digest_mismatched_receipt_never_creates_output(self):
+        await self.run_capture()
+        target = self.path.parent / "recovered.bin"
+        with self.assertRaisesRegex(ValueError, "receipt.*99"):
+            export_record(self.path, 99, target)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("UPDATE recording SET frame = ? WHERE id = 1", (b"tampered",))
+            db.commit()
+        with self.assertRaisesRegex(ValueError, "receipt 1.*SHA-256"):
+            export_record(self.path, 1, target)
+        self.assertFalse(target.exists())
+
+    async def test_sha_matching_receipt_with_invalid_crc_can_be_recovered_as_binary(self):
+        await self.run_capture()
+        malformed = self.frame[:-1] + bytes([self.frame[-1] ^ 1])
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("UPDATE recording SET frame = ?, sha256 = ? WHERE id = 1",
+                       (malformed, sha256(malformed).hexdigest()))
+            db.commit()
+        row, = read_archive(self.path, self.path.parent / "raw")
+        recovered = Path(row["exported"])
+        self.assertIn("CRC", row["decode_error"])
+        self.assertEqual(recovered.suffix, ".bin")
+        self.assertEqual(recovered.read_bytes(), malformed)
 
     async def test_lost_ack_stays_unresolved_after_restart_and_skips_close_write(self):
         first = await self.run_capture()
