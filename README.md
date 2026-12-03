@@ -20,6 +20,7 @@ The demo replays synthetic motor notifications through the same coach used with 
 
 ```sh
 python -m hum_local inspect BRUSH_ID
+python -m hum_local info BRUSH_ID
 python -m hum_local count BRUSH_ID
 python -m hum_local observe BRUSH_ID --profile blue --out blue-session.jsonl --seconds 150
 ```
@@ -92,6 +93,8 @@ Save the emailed archive outside Git, for example in the checkout's ignored `pri
 - [Recover a duration timeline from Apple Health](docs/apple-health.md)
 - [iOS release inventory and acquisition](docs/ios.md)
 
-The installed scanner observed a normally advertising hum electric (model code 6) on Windows ARM64. Android package signatures were verified for all 25 component APKs across three releases. The original ARM64 parser and the independent decoder agreed on timestamp, motion values and active timing in fixed synthetic records. The Tk coach completed its accelerated two-minute demo on Windows. A complete sync and live zone comparison against a positively identified family brush are pending.
+The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. The counts were stable on a second connection. [Hardware observations and information reads](docs/bluetooth.md)
+
+Android package signatures were verified for all 25 component APKs across three releases. The original ARM64 parser and the independent decoder agreed on timestamp, motion values and active timing in fixed synthetic records. The Tk coach completed its accelerated two-minute demo on Windows. A complete sync and live zone comparison against a family brush are pending.
 
 Run `python -m unittest discover -s tests -v` in the checkout after installing the package. Keep family exports, radio identifiers, app binaries and real captures outside Git. The tests use invented data.

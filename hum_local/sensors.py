@@ -6,7 +6,7 @@ import math
 import struct
 from time import monotonic
 
-from .protocol import characteristic
+from .protocol import characteristic, read_parameter
 
 
 @dataclass(frozen=True)
@@ -40,33 +40,16 @@ class SensorScales:
 
 
 async def read_scale_factors(client) -> SensorScales:
-    params = client.services.get_characteristic(characteristic(4, 2))
-    if params is None or not {"notify", "indicate"}.intersection(params.properties):
-        raise ValueError("The handle has no device-parameter notification channel.")
-    if not {"write", "write-without-response"}.intersection(params.properties):
-        raise ValueError("The handle cannot receive the sensor scale query.")
-    reply = asyncio.get_running_loop().create_future()
-
-    def receive(_, data):
-        if data[:1] == b"\x43" and not reply.done():
-            reply.set_result(bytes(data))
-
-    await client.start_notify(params, receive)
     try:
-        async with asyncio.timeout(5):
-            await client.write_gatt_char(params, b"\x43", response="write" in params.properties)
-            data = await reply
-        if len(data) < 13:
-            raise ValueError("Truncated sensor scale response.")
-        values = struct.unpack_from("<3f", data, 1)
-        if not all(math.isfinite(value) and value != 0 for value in values):
-            raise ValueError("The brush returned invalid sensor scale factors.")
-        return SensorScales(*values)
+        data = await read_parameter(client, 0x43)
     except TimeoutError as exc:
         raise TimeoutError("Timed out querying the brush's sensor scale factors.") from exc
-    finally:
-        if client.is_connected:
-            await client.stop_notify(params)
+    if len(data) < 13:
+        raise ValueError("Truncated sensor scale response.")
+    values = struct.unpack_from("<3f", data, 1)
+    if not all(math.isfinite(value) and value != 0 for value in values):
+        raise ValueError("The brush returned invalid sensor scale factors.")
+    return SensorScales(*values)
 
 
 async def stream_raw(client, seconds, right_handed, receive):

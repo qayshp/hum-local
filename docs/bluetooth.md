@@ -8,6 +8,31 @@ Android 2.27.0, `classes3.dex`, class `tu0.v` methods j, m, h and p, distinguish
 
 On December 2, 2026, a Windows ARM64 scan received a device name starting with Hum, the normal service UUID, and company ID 1120. A subsequent scan received the service UUID without a decodable model. After combining partial advertisements by device identifier, the installed scanner observed model code 6, which Android maps to **hum electric**. No device address or owner field is needed in the research record. Household ownership, GATT connectivity and session transfer were not established by these advertisements.
 
+Later that day the owner placed three charging family handles near the same Windows laptop. Each advertised model code 6 and accepted a normal GATT connection. On all three, separate reads of the GAP name and the vendor's name parameter agreed. Each returned a distinct serial. The account's selected color can be changed, and the user can also edit the handle name. A color word in the name identifies the user's label. The app can default the displayed color to blue when a stored selection is absent (`fb0.g.a/b`).
+
+All three handles reported firmware **2.0.18**, hardware **3.2**, and the same 17-byte version record. The file-service count was stable across repeated connections on each handle, including two nonempty queues and one empty queue. Only the count was requested. Queue-head retention after downloading a file, historical surface data, and live IMU samples still need a separate hardware trial.
+
+### Non-destructive device information reads
+
+| Information | Operation | Interpretation checked against Android 2.27.0 |
+| --- | --- | --- |
+| Firmware / hardware | Read service 04, characteristic 01 | For the observed normal-firmware layout, offsets 0 and 1 are the major and minor numbers. Bytes 2–3 contain the little-endian firmware build. Bytes 4–5 and 6–7 contain the little-endian hardware major and minor numbers. `tt0.n2.E2/y3/j3` |
+| Battery on hum electric | Subscribe to 04/02, send the single query byte `22` (hex), and wait for a reply tagged `22` | Byte 1 is the percentage. A nonzero byte 4 sets the stock app's charging flag. All three reported this flag while docked, including both near-full handles. It does not distinguish an active charge cycle from a near-full docked state in these observations. `jt0.f`, `qt0.b` |
+| Configured name / serial | Send `38` or `30` (hex) as a single byte to 04/02 and wait for the matching tag | Bytes following the echoed tag are UTF-8 text. A one-byte name query reads the name. The same opcode with extra bytes is used by the stock app to change it. `tt0.n2.P/R`, `tt0.r2` |
+| Pending recordings | Open file session, count Classic brushing files, close session | The operation reads the current handle queue. It omits file selection, streaming and advancement. [Android file commands](android-ble.md) |
+
+The three GATT inventories matched. Each exposed sensors (01), OTA update (02), device (04), and files (06), plus standard GAP and GATT and the Nordic service UUID `FE59`. The legacy brushing service (05) was absent. Sensors exposed CC01, CC03, CC04 and CC07. The function of CC07 is unverified on this firmware. GATT inventory and identical sensitivity-factor replies establish that the handles expose the same interfaces. They do not establish motion accuracy.
+
+Run `python -m hum_local info BRUSH_ID` for the name, decoded versions, battery state and pending count. Add `--serial` when you need a stable local identifier. If the manufacturer advertisement is unavailable, the command preserves the raw battery reply because the rechargeable and replaceable-battery models use different fields.
+
+During the docked test, the percentage on one handle increased over successive reads. The other two remained near full. Byte 4 stayed set on all three, so the change in percentage supplied the stronger evidence of active charging. The Android settings formatter `wb0.z.i` preserves the numeric percentage. Its icon selectors `wb0.z.b/n` use their highest bucket above 75%. The handle's physical charge-light thresholds remain unverified.
+
+### What a zero count tells us
+
+A zero file count establishes that the handle has no pending Classic brushing files at the time of the query. Colgate documents offline brushing and storage for ten days. Its description leaves the behavior of a never-configured handle open. The signed Android app sets the handle's UTC clock on a normal connection (`tt0.n2.g0`). Whether the firmware requires that clock or a profile assignment before saving its first brushing remains unverified. Android also filters out records shorter than ten seconds after retrieving them. That later phone-side filter cannot establish why the handle's own queue is empty. [Colgate's description of offline brushing](https://www.colgatepalmolive.com/en-us/news/smartest-toothbrush)
+
+There are two normal one-byte state queries on device parameters. On supported HE1 firmware, `3F` replies with the current app-install owner marker (little-endian 32-bit). The app treats zero as a wildcard. Query `32` returns the profile identifier (little-endian 32-bit), and the app treats 1 as shared mode. Both fields can change during setup and recovery. Neither supplies a history of past phone connections. A controlled test starts with an empty queue, runs the physical motor for at least 30 seconds with the phone app closed, then checks the count again before allowing the phone to sync. Keep the raw identifiers private. Android references include `tt0.n2.C2`, `dt0.b`, `nt0.i.A` and `nt0.h`.
+
 ## GATT
 
 In 2.27.0 the enums `vt0.b` and `vt0.a` construct UUIDs. The service template is `SS000000-a1d0-4989-b640-cfb64e5c34e0`. A characteristic is `CC0000SS-55d0-4989-b640-cfb64e5c34e0`. Use the discovered properties to choose reads, notifications or indications. The 2017 Ara-era Kolibree SDK uses the same UUID construction and several of the names. Compatibility with hum comes from the later Android app. [Legacy SDK artifact at its checked commit](https://github.com/cl4nk/Kolibree_Game_Jam/tree/9b799f44b9f00c8bd222341375c5c2b63cde7915/Assets/KolibreePlugin/Plugins/Android)

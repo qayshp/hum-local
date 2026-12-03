@@ -1,5 +1,6 @@
 """Normal-operation UUIDs and advertising fields from Android 2.27.0."""
 
+import asyncio
 from dataclasses import dataclass
 
 
@@ -9,6 +10,30 @@ def service(number: int) -> str:
 
 def characteristic(group: int, number: int) -> str:
     return f"{number:02x}0000{group:02x}-55d0-4989-b640-cfb64e5c34e0"
+
+
+async def read_parameter(client, opcode: int, *, timeout=5) -> bytes:
+    """Send a one-byte parameter getter and await its matching notification."""
+    channel = client.services.get_characteristic(characteristic(4, 2))
+    if channel is None or not {"notify", "indicate"}.intersection(channel.properties):
+        raise ValueError("The handle has no device-parameter notification channel.")
+    if not {"write", "write-without-response"}.intersection(channel.properties):
+        raise ValueError("The handle cannot receive a parameter query.")
+    request = bytes([opcode])
+    reply = asyncio.get_running_loop().create_future()
+
+    def receive(_, data):
+        if data[:1] == request and not reply.done():
+            reply.set_result(bytes(data))
+
+    async with asyncio.timeout(timeout):
+        await client.start_notify(channel, receive)
+        try:
+            await client.write_gatt_char(channel, request, response="write" in channel.properties)
+            return await reply
+        finally:
+            if client.is_connected:
+                await client.stop_notify(channel)
 
 
 DEVICE_SERVICE = service(4)

@@ -13,6 +13,7 @@ from time import monotonic
 from bleak.exc import BleakError
 
 from . import transport
+from .device_info import inventory_for
 from .history import first_file, records_count
 from .legacy_history import peek_legacy
 from .motor import MotorCoach, decode_motor_status
@@ -110,6 +111,7 @@ def parser():
     scan = commands.add_parser("scan", help="show normally advertising Kolibree brushes")
     scan.add_argument("--seconds", type=seconds, default=12)
     for name, help_text in [
+        ("info", "read a selected brush's name, battery, versions and pending count"),
         ("inspect", "list a selected brush's services and characteristics"),
         ("count", "read the stored brushing count"),
         ("peek", "save the first classic brushing file from a file-service handle"),
@@ -119,6 +121,8 @@ def parser():
     ]:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("identifier", help="identifier from scan on this computer")
+        if name == "info":
+            command.add_argument("--serial", action="store_true", help="also query the device serial number")
         if name in {"peek", "peek-legacy"}:
             command.add_argument("--out", type=Path, required=True, help="new file for the brush data")
         if name == "observe":
@@ -178,6 +182,9 @@ async def run(args):
         return
     if args.command == "scan":
         print(json.dumps(await transport.discover(args.seconds), indent=2, ensure_ascii=False))
+        return
+    if args.command == "info":
+        print(json.dumps(await inventory_for(args.identifier, include_serial=args.serial), indent=2))
         return
     async with transport.connect(args.identifier) as client:
         if args.command == "inspect":
