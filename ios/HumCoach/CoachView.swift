@@ -252,6 +252,17 @@ private struct SurfaceReplayControls: View {
     @State private var exporting = false
     @State private var document: HistoryDocument?
     @State private var exportError: String?
+    @State private var loadedBrush: UUID?
+    @State private var installedModel: SurfaceEstimateModel?
+    @State private var modelError: String?
+    @State private var importBrush: UUID?
+    @State private var pickingModel = false
+    @State private var importingModel = false
+
+    private var connectedHE1: DiscoveredBrush? {
+        let brush = model.connection.connectedBrush
+        return brush?.modelCode == BrushAdvertisement.he1ModelCode ? brush : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -261,6 +272,9 @@ private struct SurfaceReplayControls: View {
                     ProgressView("Preparing motion recording…")
                     Button("Cancel", role: .cancel, action: model.stopMotionTrial)
                 case .recording:
+                    if model.isEstimatingSurfaces, model.timer.phase == .running {
+                        surfaceFeedback
+                    }
                     LabeledContent("Motion recording", value: "\(model.motionSampleCount) samples")
                     Button("Stop recording", systemImage: "stop.circle", action: model.stopMotionTrial)
                         .accessibilityIdentifier("stop-guided-motion")
@@ -270,7 +284,7 @@ private struct SurfaceReplayControls: View {
                     EmptyView()
                 }
             } else {
-                if model.connection.connectedBrush?.modelCode == BrushAdvertisement.he1ModelCode {
+                if let brush = connectedHE1 {
                     Toggle("Left-handed brushing", isOn: $leftHanded)
                         .disabled(!model.canStartMotionTrial)
                     Button("Record guided motion", systemImage: "record.circle") {
@@ -278,6 +292,7 @@ private struct SurfaceReplayControls: View {
                     }
                     .disabled(!model.canStartMotionTrial)
                     .accessibilityIdentifier("start-guided-motion")
+                    calibrationControls(for: brush.id)
                 }
                 if let data = model.latestMotionCapture, model.motionTrialPhase == nil {
                     Button("Export latest motion recording", systemImage: "square.and.arrow.up") {
@@ -297,9 +312,100 @@ private struct SurfaceReplayControls: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .buttonStyle(.bordered)
+        .task(id: connectedHE1?.id) { await loadSurfaceModel(for: connectedHE1?.id) }
+        .fileImporter(isPresented: $pickingModel, allowedContentTypes: [.json]) { result in
+            let brush = importBrush
+            importBrush = nil
+            switch result {
+            case .success(let url):
+                if let brush { Task { await importSurfaceModel(url, for: brush) } }
+            case .failure(let error):
+                if (error as? CocoaError)?.code != .userCancelled { modelError = error.localizedDescription }
+            }
+        }
         .fileExporter(isPresented: $exporting, document: document,
                       contentType: .json, defaultFilename: "hum-motion-capture.json") { result in
             if case let .failure(error) = result { exportError = error.localizedDescription }
+        }
+    }
+
+    @ViewBuilder
+    private func calibrationControls(for brush: UUID) -> some View {
+        if loadedBrush == brush {
+            Button(installedModel == nil ? "Import surface model for this brush" : "Replace surface model",
+                   systemImage: "square.and.arrow.down") {
+                importBrush = brush
+                pickingModel = true
+            }
+            .disabled(!model.canStartMotionTrial || importingModel)
+            .accessibilityIdentifier("import-surface-model")
+            if let installedModel {
+                let handMatches = installedModel.hand == (leftHanded ? "left" : "right")
+                LabeledContent(installedModel.hand == "left" ? "Left-hand calibration" : "Right-hand calibration") {
+                    Text("\(installedModel.classes.count) surfaces")
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                Button("Record experimental estimate trial", systemImage: "waveform") {
+                    Task {
+                        await model.startMotionTrial(leftHanded: leftHanded, guidedSurfaces: true,
+                                                     surfaceModel: installedModel, calibratedBrushID: brush)
+                    }
+                }
+                .disabled(!model.canStartMotionTrial || !handMatches || importingModel)
+                .accessibilityIdentifier("start-surface-estimate-trial")
+            }
+        }
+        if importingModel { ProgressView("Checking surface model…") }
+        if let modelError, loadedBrush == brush {
+            Text(verbatim: modelError).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var surfaceFeedback: some View {
+        Group {
+            switch model.surfaceFeedback {
+            case .collecting:
+                LabeledContent("Experimental estimate", value: "Collecting motion…")
+            case .uncertain:
+                LabeledContent("Experimental estimate", value: "Surface uncertain")
+            case .estimated(let zone):
+                let label = SurfacePrompt.sequence.first { $0.zone == zone }?.label ?? zone
+                LabeledContent("Experimental estimate") { Text(verbatim: label) }
+            }
+        }
+        .accessibilityIdentifier("experimental-surface-estimate")
+    }
+
+    private func loadSurfaceModel(for brush: UUID?) async {
+        loadedBrush = nil
+        installedModel = nil
+        modelError = nil
+        guard let brush else { return }
+        let store = model.surfaceModelStore
+        do {
+            let found = try await Task.detached { try store.load(for: brush) }.value
+            guard !Task.isCancelled, connectedHE1?.id == brush else { return }
+            installedModel = found
+        } catch {
+            guard !Task.isCancelled, connectedHE1?.id == brush else { return }
+            modelError = error.localizedDescription
+        }
+        loadedBrush = brush
+    }
+
+    private func importSurfaceModel(_ url: URL, for brush: UUID) async {
+        guard !importingModel else { return }
+        importingModel = true
+        modelError = nil
+        defer { importingModel = false }
+        let store = model.surfaceModelStore
+        do {
+            let imported = try await Task.detached { try store.importModel(from: url, for: brush) }.value
+            if connectedHE1?.id == brush { installedModel = imported }
+        } catch {
+            if connectedHE1?.id == brush { modelError = error.localizedDescription }
         }
     }
 }

@@ -52,12 +52,15 @@ final class CoachModel {
     private(set) var historyNotices: [String] = []
     private(set) var motionTrialPhase: MotionTrialPhase?
     private(set) var isGuidedMotionTrial = false
+    private(set) var isEstimatingSurfaces = false
+    private(set) var surfaceFeedback = GuidedSurfaceFeedback.collecting
     private(set) var motionTrialMessage: String?
     private(set) var motionSampleCount = 0
     private(set) var latestMotionCapture: Data?
 
     private let historyStorage: HistoryStorage
     private let motionCaptureURL: URL
+    let surfaceModelStore: SurfaceModelStore
     private var historyFiles: HistoryFiles?
     private let clock: () -> TimeInterval
     private let wallTime: () -> Date
@@ -73,6 +76,7 @@ final class CoachModel {
     private var detailsOperation: DetailsOperation?
     @ObservationIgnored private var motionTrialID: UUID?
     @ObservationIgnored private var motionCapture: MotionCapture?
+    @ObservationIgnored private var surfaceTrial: GuidedSurfaceEstimateTrial?
     @ObservationIgnored private var motionStart: TimeInterval = 0
     @ObservationIgnored private var motionDeadline: Task<Void, Never>?
     @ObservationIgnored private var guidedMotionStopRequested = false
@@ -92,6 +96,8 @@ final class CoachModel {
         let location = historyURL ?? URL.applicationSupportDirectory.appending(path: "brushings.json")
         self.historyStorage = HistoryStorage(legacyHistoryURL: location)
         self.motionCaptureURL = location.deletingLastPathComponent().appending(path: "latest-motion-capture.json")
+        self.surfaceModelStore = SurfaceModelStore(directory: location.deletingLastPathComponent()
+            .appending(path: "surface-models", directoryHint: .isDirectory))
         self.clock = clock
         self.wallTime = wallTime
         self.latestMotionCapture = try? Data(contentsOf: motionCaptureURL)
@@ -160,6 +166,10 @@ final class CoachModel {
         }
         let previous = timer.phase
         timer.receive(status, at: clock())
+        if surfaceTrial != nil {
+            surfaceTrial?.updateMotor(active: status.sessionActive && status.motorOn)
+            refreshSurfaceFeedback()
+        }
         if timer.phase == .running && (previous == .idle || previous == .ended || previous == .interrupted) {
             start = wallTime()
             brushAtStart = brush
@@ -219,6 +229,7 @@ final class CoachModel {
             if nextDemoChange == demoChanges.count { isDemoRunning = false }
         } else if !isPractice && timer.phase == .running {
             timer.tick(at: clock())
+            refreshSurfaceFeedback()
             if timer.reachedGoal { requestGuidedMotionStop() }
         }
     }
@@ -239,12 +250,19 @@ final class CoachModel {
             connection.connectedBrush?.modelCode == BrushAdvertisement.he1ModelCode && connection.canWriteParameter
     }
 
-    func startMotionTrial(leftHanded: Bool, guidedSurfaces: Bool = false) async {
+    func startMotionTrial(leftHanded: Bool, guidedSurfaces: Bool = false,
+                          surfaceModel: SurfaceEstimateModel? = nil, calibratedBrushID: UUID? = nil) async {
         guard canStartMotionTrial, let brush = connection.connectedBrush else { return }
+        if let surfaceModel {
+            guard guidedSurfaces, calibratedBrushID == brush.id,
+                  surfaceModel.hand == (leftHanded ? "left" : "right") else { return }
+        }
         let id = UUID()
         motionTrialID = id
         motionTrialPhase = .starting
         isGuidedMotionTrial = guidedSurfaces
+        isEstimatingSurfaces = surfaceModel != nil
+        surfaceFeedback = .collecting
         guidedMotionStopRequested = false
         motionTrialMessage = nil
         motionSampleCount = 0
@@ -262,8 +280,14 @@ final class CoachModel {
                 finishMotionTrial(id, stopConfirmed: false, message: "Stop brushing before starting a motion trial.")
                 return
             }
-            motionCapture = try MotionCapture(startedAt: wallTime(), leftHanded: leftHanded, sensitivityReply: scales,
-                                              guidedSurfaces: guidedSurfaces)
+            let capture = try MotionCapture(startedAt: wallTime(), leftHanded: leftHanded, sensitivityReply: scales,
+                                            guidedSurfaces: guidedSurfaces)
+            motionCapture = capture
+            if let surfaceModel {
+                let factors = capture.estimationScales
+                surfaceTrial = GuidedSurfaceEstimateTrial(model: surfaceModel, accelerometerScale: factors.accelerometer,
+                                                        gyroscopeScale: factors.gyroscope)
+            }
             motionStart = clock()
             try await connection.startMotionCapture(leftHanded: leftHanded) { [weak self] data in
                 self?.receiveMotionTrialSample(data, id: id)
@@ -291,10 +315,27 @@ final class CoachModel {
 
     private var motionElapsedMS: Int { Int(max(0, (clock() - motionStart) * 1_000)) }
 
+    private var estimationPrompt: String? {
+        timer.phase == .running && !guidedMotionStopRequested ? timer.surfacePrompt?.zone : nil
+    }
+
+    private func refreshSurfaceFeedback() {
+        guard surfaceTrial != nil else { return }
+        surfaceTrial?.advance(to: motionElapsedMS, prompt: estimationPrompt)
+        publishSurfaceFeedback()
+    }
+
+    private func publishSurfaceFeedback() {
+        if let display = surfaceTrial?.feedback, surfaceFeedback != display { surfaceFeedback = display }
+    }
+
     private func receiveMotionTrialSample(_ data: Data, id: UUID) {
         guard motionTrialID == id else { return }
         let target = isGuidedMotionTrial && !guidedMotionStopRequested ? timer.surfacePrompt?.zone : nil
-        motionCapture?.recordMotion(data, elapsedMS: motionElapsedMS, targetZone: target)
+        let elapsedMS = motionElapsedMS
+        motionCapture?.recordMotion(data, elapsedMS: elapsedMS, targetZone: target)
+        surfaceTrial?.feed(data, at: elapsedMS, prompt: estimationPrompt)
+        publishSurfaceFeedback()
         if let count = motionCapture?.sampleCount, count != motionSampleCount, count == 1 || count.isMultiple(of: 25) {
             motionSampleCount = count
         }
@@ -315,6 +356,8 @@ final class CoachModel {
             connection.disconnect()
         case .recording:
             motionTrialPhase = .stopping
+            surfaceTrial = nil
+            surfaceFeedback = .collecting
             motionDeadline?.cancel()
             Task {
                 guard motionTrialID == id else { return }
@@ -339,6 +382,9 @@ final class CoachModel {
         motionCapture = nil
         motionTrialPhase = nil
         isGuidedMotionTrial = false
+        isEstimatingSurfaces = false
+        surfaceTrial = nil
+        surfaceFeedback = .collecting
         guidedMotionStopRequested = false
         motionSampleCount = captured?.sampleCount ?? 0
         motionTrialMessage = message
@@ -738,6 +784,7 @@ final class CoachModel {
     private func endObservation() {
         guard !isPractice else { return }
         timer.disconnect(at: clock())
+        refreshSurfaceFeedback()
         start = nil
         brushAtStart = nil
         personAtStart = nil

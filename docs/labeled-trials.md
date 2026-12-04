@@ -102,6 +102,21 @@ python tools/try_hum_zone_model.py private/calibration.csv --personal --identifi
 
 Each complete 50-sample window produces an experimental zone estimate. The model can choose only among surfaces represented in its calibration. Holding the brush still, moving it between teeth or brushing an untrained surface can produce a plausible-looking label. Interpret guesses only during independently observed brushing. The tool writes to the terminal, discards partial windows at packet gaps, and keeps the timed children's coach independent of these estimates.
 
+## Run a personal surface model on the iPhone
+
+Use the same Python 3.12 environment and observer-labeled study. The iPhone exporter uses one person's Hum Electric HE1 calibration, one brushing hand, and at least two complete independently recorded sessions per selected surface. Evaluate whole-session holdouts before exporting. Choose vote thresholds from those results and check them on fresh sessions. These numbers are an example for a trial. [Evaluate the recordings](#evaluate-the-household-recordings) · [Test abstention thresholds](#test-when-to-withhold-feedback)
+
+```sh
+python tools/export_iphone_zone_model.py private/calibration.csv private/surface-model.json \
+  --min-vote-share 0.65 --min-vote-margin 0.15
+```
+
+On the iPhone, connect the HE1 that was used for calibration. Open **Surfaces → Import surface model for this brush**, select the JSON from Files, and choose the hand used for calibration. Select **Record experimental estimate trial** and wait until the motion recording is ready before starting. While the motor runs, Hum Coach shows a candidate from the model's trained surfaces or **Surface uncertain**. A pause, a change of timed prompt, a missed packet or stale data clears the current estimate until there is another continuous window. The same trial saves the original motion so you can compare estimates against another observer.
+
+The app stores the imported model locally under the connected brush's iPhone Bluetooth identifier. Importing again for that brush replaces its saved model. Keep the model private with the training files. The model export includes tree parameters, brushing hand, surface classes and vote thresholds. It omits names, file paths and individual recordings. The standard timed cues and rewards continue to follow the observed motor timer. Surface estimates remain a separate trial readout.
+
+In a software comparison against scikit-learn, the Swift evaluator matched the desktop model on 160 held-out synthetic windows at three pairs of vote thresholds. Both direct inference and inference from the original motion packets agreed on surface estimates and abstentions. The comparison exercises the same calculation on both platforms. Accuracy on observed human brushings still needs separate trials.
+
 ## Test when to withhold feedback
 
 Add `--feedback` to compare fixed vote thresholds on the same held-out groups. For each threshold the report counts when the model gave a prediction, when it abstained, and how often it would have credited a deliberately wrong surface. Read the per-group counts as well as the aggregate. An empty result for issued feedback means the filter suppressed every estimate. It provides no measure of accuracy. Vote share is the fraction assigned by the forest and the margin is its difference from the second-highest share. Neither is a calibrated probability that the brushing was correct.

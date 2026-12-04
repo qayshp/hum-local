@@ -16,6 +16,12 @@ struct MotionCapture {
         sampleCount >= Self.maximumSampleCount || events.count >= Self.maximumEventCount
     }
 
+    var estimationScales: (accelerometer: Double, gyroscope: Double) {
+        // Use the round-trippable decimal seen by the Python capture reader.
+        (Double(String(sensitivity[0])) ?? Double(sensitivity[0]),
+         Double(String(sensitivity[1])) ?? Double(sensitivity[1]))
+    }
+
     init(startedAt: Date, leftHanded: Bool, sensitivityReply: Data, guidedSurfaces: Bool = false) throws {
         guard startedAt.timeIntervalSince1970.isFinite else { throw CaptureError.invalidStartTime }
         guard sensitivityReply.count == 13 else { throw CaptureError.invalidSensitivity }

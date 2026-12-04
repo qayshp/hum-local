@@ -352,6 +352,69 @@ final class CoachModelTests: XCTestCase {
         }
     }
 
+    func testSurfaceEstimateClearsOnMotorStopPromptChangeAndStalePackets() throws {
+        let model = try SurfaceEstimateModel.decode(surfaceModelJSON(hand: "right"))
+        var trial = GuidedSurfaceEstimateTrial(model: model, accelerometerScale: 0.5, gyroscopeScale: 0.25)
+        func feed(_ start: Int, _ count: Int, _ prompt: String) {
+            for index in start..<(start + count) {
+                let tick = UInt16(truncatingIfNeeded: index)
+                let packet = Data([UInt8(truncatingIfNeeded: tick), UInt8(tick >> 8), 40, 0]
+                                  + Array(repeating: UInt8(0), count: 16))
+                trial.feed(packet, at: index * 20, prompt: prompt)
+            }
+        }
+        feed(0, 50, "UpMolLeExt")
+        XCTAssertEqual(trial.feedback, .collecting)
+        trial.updateMotor(active: true)
+        feed(50, 50, "UpMolLeExt")
+        XCTAssertEqual(trial.feedback, .estimated("UpIncExt"))
+        trial.updateMotor(active: false)
+        XCTAssertEqual(trial.feedback, .collecting)
+        feed(100, 50, "UpMolLeExt")
+        XCTAssertEqual(trial.feedback, .collecting)
+        trial.updateMotor(active: true)
+        feed(150, 49, "UpMolLeExt")
+        trial.advance(to: 3980, prompt: "UpIncExt")
+        feed(199, 49, "UpIncExt")
+        XCTAssertEqual(trial.feedback, .collecting)
+        feed(248, 1, "UpIncExt")
+        XCTAssertEqual(trial.feedback, .estimated("UpIncExt"))
+        trial.advance(to: 5210, prompt: "UpIncExt")
+        XCTAssertEqual(trial.feedback, .estimated("UpIncExt"))
+        trial.advance(to: 5211, prompt: "UpIncExt")
+        XCTAssertEqual(trial.feedback, .collecting)
+    }
+
+    func testImportedSurfaceModelStaysWithSelectedBrushAndInvalidReplacementPreservesIt() throws {
+        let directory = try testDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "models", directoryHint: .isDirectory)
+        let store = SurfaceModelStore(directory: storeURL)
+        let source = directory.appending(path: "from-files.json")
+        let first = UUID(), second = UUID()
+        XCTAssertNil(try store.load(for: first))
+        let original = surfaceModelJSON(hand: "right")
+        try original.write(to: source)
+        XCTAssertEqual(try store.importModel(from: source, for: first).hand, "right")
+        XCTAssertNil(try store.load(for: second))
+        XCTAssertEqual(try Data(contentsOf: source), original)
+        try surfaceModelJSON(hand: "left").write(to: source)
+        XCTAssertEqual(try store.importModel(from: source, for: second).hand, "left")
+        try Data("{}".utf8).write(to: source)
+        XCTAssertThrowsError(try store.importModel(from: source, for: first))
+        let reopened = SurfaceModelStore(directory: storeURL)
+        XCTAssertEqual(try reopened.load(for: first)?.hand, "right")
+        XCTAssertEqual(try reopened.load(for: second)?.hand, "left")
+    }
+
+    private func surfaceModelJSON(hand: String) -> Data {
+        Data(#"""
+        {"format":"hum-local-iphone-zone-model","version":1,"brush_model":"HE1","hand":"\#(hand)",
+         "classes":["LoIncExt","UpIncExt"],"min_vote_share":0.65,"min_vote_margin":0.15,
+         "trees":[[{"feature":0,"threshold":0,"left":1,"right":2},{"votes":[1,0]},{"votes":[0,1]}]]}
+        """#.utf8)
+    }
+
     private func testDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
