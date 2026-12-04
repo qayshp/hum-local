@@ -22,13 +22,15 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 
 ## View brushing history
 
-**History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open captures** for another capture folder, **Open archive** for a Hum Local brushing database, or **Open report** for a saved Hum Local timeline CSV.
+**History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open source** to replace the current view or **Add source** to keep what is open. For example, open an **iPhone Realm export**, then add a **Hum Coach iPhone backup** or a **Hum Local brushing archive** to see both in the same timeline. If you add the same source again, its rows refresh in place. A brushing present in more than one source stays visible in each of those sources.
+
+Choose **Source lists → Save source list** to save the current set of inputs and the optional roster. **Open saved source list** reads them again. The list is a small JSON file that references your originals. If you want to move it with the data, save it in a folder containing the sources and roster, then copy that whole folder. Keep the list private because it can include local paths.
 
 When browsing a Hum Local database, select **Save original recording** to export the receipt's exact bytes. The viewer lists unrecognized file formats alongside decoded brushings and leaves their measurements blank. [Stored brushing archives](https://github.com/qayshp/hum-local/blob/main/docs/android-ble.md#keep-a-durable-archive)
 
 An HE1 archive scored with the offline Android model also shows the default coverage for each scored recording. Select the row and choose **View surface times** to see the model's per-surface measurements. The row keeps the motor-on time from the brush, and the detail shows the separate duration computed by the model. [Add coverage to a saved archive](https://github.com/qayshp/hum-local/blob/main/docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
 
-Use **Open phone history** to select one of these sources.
+Both source menus offer these app exports and databases.
 
 - **iPhone Realm export** opens the JSON Lines file recovered from a local iPhone backup. [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
 - **Apple Health export** opens the original ZIP or `export.xml` and shows the brushing intervals. The viewer reads the file locally and leaves the person unassigned. [Apple Health export steps](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
@@ -47,7 +49,7 @@ The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Choose a complet
 
 ## Save Colgate check-up screenshots
 
-Use **Record check-up** to save the displayed values and one or more original screenshots from Colgate Connect. **Open check-ups** reopens the private archive. [Save check-up screens](https://github.com/qayshp/hum-local/blob/main/docs/save-checkup-screens.md)
+Use **Record check-up** to save the displayed values and one or more original screenshots from Colgate Connect. Choose **Open source → Check-up archive** to reopen it. [Save check-up screens](https://github.com/qayshp/hum-local/blob/main/docs/save-checkup-screens.md)
 
 Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people to local captures, archives, or saved phone and Watch history. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline)
 
@@ -57,6 +59,7 @@ Filter by person, handle, or source and select a session to see where its durati
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --archive "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --android-room "C:\path\com.kolibree.sdkws.db"
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --watch-coredata "C:\path\watch-store.sqlite"
+.\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --collection "C:\path\hum-local-history.json"
 ```
 
 ## Capture and export from PowerShell
@@ -94,7 +97,7 @@ If you already exported brushing rows from an iPhone's local database on a Mac, 
 .\runtime\python.exe -I -m hum_local.timeline --ios-realm PATH_TO_IPHONE_BRUSHINGS_JSONL
 ```
 
-For a backup from the **Hum Coach** iPhone app, use **Open phone history → Hum Coach iPhone backup** in `History.cmd`. This keeps the phone's family assignments. Add `--iphone-coach` to combine one such backup with older sources in a CSV. The JSON backup retains the original recording bytes for later extraction. [Export from the iPhone coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#back-up-the-iphone-coachs-history)
+For a backup from the **Hum Coach** iPhone app, choose **Hum Coach iPhone backup** in either source menu. This keeps the phone's family assignments. Add `--iphone-coach` to combine one such backup with older sources in a CSV. The JSON backup retains the original recording bytes for later extraction. [Export from the iPhone coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#back-up-the-iphone-coachs-history)
 
 ```powershell
 .\runtime\python.exe -I -X utf8 -m hum_local.timeline --iphone-coach "C:\path\hum-coach-history.json"

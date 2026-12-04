@@ -35,7 +35,7 @@ python -m hum_local.att_trace private/test-brushing.pklg --export-to private/rec
 python -m hum_local.timeline private/recovered
 ```
 
-The archive groups files by capture fingerprint and Bluetooth link. A retry of the same capture reuses byte-identical files within each link, and the report lists their relative paths. Recognized layouts are saved as `.brush` files and CRC-valid files with unknown layouts are saved as `.bin` for later inspection. The family timeline and **Open captures** in the desktop viewer read the `.brush` files directly. Link folders can be mapped to people in a private roster after their identities are verified. These records preserve the brush data captured on the wire. Exact coverage scores can still depend on the app's processing. [Family timeline and roster](../README.md#keep-a-family-timeline) · [Stored brushing file layouts](stored-files.md)
+The archive groups files by capture fingerprint and Bluetooth link. A retry of the same capture reuses byte-identical files within each link, and the report lists their relative paths. Recognized layouts are saved as `.brush` files and CRC-valid files with unknown layouts are saved as `.bin` for later inspection. The family timeline and **Open source → Brush captures folder** in the desktop viewer read the `.brush` files directly. Link folders can be mapped to people in a private roster after their identities are verified. These records preserve the brush data captured on the wire. Exact coverage scores can still depend on the app's processing. [Family timeline and roster](../README.md#keep-a-family-timeline) · [Stored brushing file layouts](stored-files.md)
 
 ### Compare the saved files with observed erase requests
 

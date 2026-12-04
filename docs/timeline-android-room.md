@@ -1,6 +1,6 @@
 # View Android brushing history alongside local captures
 
-In **History.cmd → Open phone history → Android database or export**, choose a consistent copy of `com.kolibree.sdkws.db`, `kolibree-room-db`, or an existing Room JSON Lines export. Keep a matching `-wal` or `-journal` beside the database when available. The reader works from a temporary snapshot of those files. Select a row and choose **View surface times** for its decoded measurements. [Recover rows from a saved Android database](export-fields.md#recover-rows-from-a-saved-android-database)
+In **History.cmd → Open source → Android database or export**, choose a consistent copy of `com.kolibree.sdkws.db`, `kolibree-room-db`, or an existing Room JSON Lines export. Keep a matching `-wal` or `-journal` beside the database when available. The reader works from a temporary snapshot of those files. Select a row and choose **View surface times** for its decoded measurements. [Recover rows from a saved Android database](export-fields.md#recover-rows-from-a-saved-android-database)
 
 ```sh
 python -m hum_local.timeline captures --roster private/family-roster.json --android-room private/com.kolibree.sdkws.db > private/family-history.csv

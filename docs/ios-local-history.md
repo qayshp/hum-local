@@ -31,13 +31,15 @@ Use a new output folder outside the backup and create its parent first. The comm
 
 If several different databases contain brushing rows, the command reports the ambiguity and keeps the output path free for a new run. Review the reported domain and app path, then pass them with `--realm DOMAIN APP_PATH`. Recover distinct databases into separate folders to preserve their provenance. Use `--upgrade-copy` when an older Realm format requires an upgrade on a disposable copy. [Review profile links](#review-profile-links-before-assigning-history)
 
-Open `iphone-brushings.jsonl` in **History.cmd → Open phone history → iPhone Realm export**, or include it in the [family timeline](#combine-iphone-rows-with-local-brush-history). To view these sessions in Hum Coach, make a recovery report and import it on the iPhone. Both recovery files can contain family information. Keep them in a private folder. [View recovered Colgate history on the iPhone](iphone-coach.md#view-recovered-colgate-history)
+Open `iphone-brushings.jsonl` in **History.cmd → Open source → iPhone Realm export**, or include it in the [family timeline](#combine-iphone-rows-with-local-brush-history). To view these sessions in Hum Coach, make a recovery report and import it on the iPhone. Both recovery files can contain family information. Keep them in a private folder. [View recovered Colgate history on the iPhone](iphone-coach.md#view-recovered-colgate-history)
 
 On the MacBook, the command recovered both files from unencrypted and encrypted synthetic backups containing native Realm databases. The encrypted run used one hidden password prompt. A synthetic version-23 Realm opened with `--upgrade-copy`. Distinct populated databases triggered an ambiguity report, and an explicit selection exported the chosen database. Every input file and directory entry matched the originals after recovery.
 
 ### Run recovery in Windows
 
-Extract the Windows bundle whose filename ends in `-iphone-recovery.zip`. Open **iPhone Recovery.cmd**, choose a completed Apple Devices or iTunes backup, then choose where to save the recovered records. The list includes backups found in the standard Windows locations. **Choose folder…** opens an archived backup from elsewhere. In Apple Devices, **General → Manage Backups → Show in Explorer** opens the folder to select. [Apple's backup locations](https://support.apple.com/en-us/108809)
+Connect and unlock the iPhone that used Colgate Connect. In Apple Devices, select that iPhone, open **General**, choose the computer backup option, and click **Back Up Now**. Wait for the new backup time to appear. Use **Manage Backups** to archive the completed backup, then open **Show in Explorer** and note the backup folder path. Keep an existing encryption setting. An encrypted backup requires its original password, entered locally when prompted. [Apple's Windows backup steps](https://support.apple.com/en-us/108967) · [Find and archive a backup](https://support.apple.com/en-gb/108809)
+
+Extract the Windows bundle whose filename ends in `-iphone-recovery.zip`. Open **iPhone Recovery.cmd**, choose a completed Apple Devices or iTunes backup, then choose where to save the recovered records. The list includes backups found in the standard Windows locations. Use **Choose folder…** to select the exact directory shown by Explorer if it is stored elsewhere. [Windows downloads](https://github.com/qayshp/hum-local/releases)
 
 Select **Recover brushing records**. Enter the existing backup password if the backup is encrypted. Choose a database if the app finds multiple populated candidates. If an older database cannot be opened, retry with the option to upgrade a temporary copy. The tool creates a new `Colgate iPhone history` folder inside the destination you chose and writes the brushing and profile exports there. Use **View recovered brushings** to open the results on Windows, or **Save report for iPhone** to prepare a file for Hum Coach. [Open the report in Hum Coach](iphone-coach.md#view-recovered-colgate-history)
 
@@ -172,7 +174,7 @@ Each iPhone row keeps the export filename, JSON line number, Realm row number, a
 
 `ios_coverage_status` shows `decoded` for a supported payload, `unsupported` when a stored payload could not be decoded, and `absent` when both payload fields are missing or null. `ios_surfaces_with_times` counts surfaces with explicit time measurements, including recorded zeros. A partial version-1 payload can supply surface times. Default whole-mouth scoring requires all 16 surfaces. When both payload fields are supported, the reader prefers a complete version-1 payload. Otherwise it uses the first supported field in `kmlJson`, `jsonData` order. `ios_reported_checkup_average` preserves the stored value when available.
 
-To see the saved times in Windows, use **History.cmd → Open phone history → iPhone Realm export**, select a session, and choose **View surface times**. The `hum_local.surfaces` command can also read a single-row export.
+To see the saved times in Windows, use **History.cmd → Open source → iPhone Realm export**, select a session, and choose **View surface times**. The `hum_local.surfaces` command can also read a single-row export.
 
 After verifying the profile against your own records, add it to the corresponding person's private roster. The `file` path is relative to the roster and `profile_object_id` must match the exact text or integer in the export. If the JSON line has `profile_object_id_type`, include the same value (`objectId` or `uuid`) in the roster mapping. That type also appears in the CSV's `ios_profile_object_id_type` column. Earlier exports can represent BSON IDs as ordinary strings. Re-export the Realm before assigning those IDs when their original type matters. A mapping applies only to that file. Unmapped records remain visible with a blank `person` column. Similar records from the brush, Apple Health, and the Realm export remain separate.
 
@@ -206,7 +208,7 @@ To verify SQLite's representation, we loaded each numbered `.mom` from the 2.20.
 
 ### Read a saved Watch store
 
-In Windows, open **History.cmd → Open phone history → Apple Watch database** and select a consistent, saved Watch SQLite database. Keep any matching `-wal` or `-journal` from the same snapshot next to it. The reader checks the model hash and the expected tables and reads a temporary copy. It accepts the three verified numbered models above.
+In Windows, open **History.cmd → Open source → Apple Watch database** and select a consistent, saved Watch SQLite database. Keep any matching `-wal` or `-journal` from the same snapshot next to it. The reader checks the model hash and the expected tables and reads a temporary copy. It accepts the three verified numbered models above.
 
 The reader matched all nine synthetic rows created and read back by Apple's Core Data across the three compiled models. Each SQLite file on its own contained one row. The matching write-ahead log supplied two more per model. Source hashes matched before and after reading. A separate test verified that recovering a rollback journal kept the committed value.
 

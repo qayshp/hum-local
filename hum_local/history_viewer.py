@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from dataclasses import dataclass
 from datetime import date, datetime
 from math import isfinite
 from pathlib import Path
@@ -13,6 +14,8 @@ import tkinter as tk
 from tkinter import filedialog, font, messagebox, ttk
 
 from .history_archive import ARCHIVE_SCORE_SOURCE
+from .history_collection import (ANDROID_ROOM, CHECKUP_ARCHIVE, HEALTH_EXPORT, HUM_ARCHIVE, IPHONE_COACH,
+                                 IPHONE_EXPORT, WATCH_CORE, read_collection, save_collection)
 from .iphone_coach_history import HE1_MODEL_CODE
 from .protocol import MODEL_NAMES
 from .timeline import (COACH_OBSERVED, COACH_RECORDING, FIELDS, ROOM_ORPHAN_SOURCE, STORED_ACTIVITY_FIELDS,
@@ -28,14 +31,9 @@ ACCENT = "#17614f"
 MISSING = "—"
 ALL_PEOPLE = "All people"
 ALL_SOURCES = "All sources"
-CHECKUP_ARCHIVE = "check-up archive"
-HUM_ARCHIVE = "Hum archive"
-HEALTH_EXPORT = "Apple Health export"
-ANDROID_ROOM = "Android Room history"
-IPHONE_EXPORT = "iPhone export"
-IPHONE_COACH = "iPhone coach backup"
-WATCH_CORE = "Apple Watch database"
 DB_FILETYPES = [("SQLite archives", "*.sqlite3 *.sqlite *.db"), ("All files", "*")]
+BACKGROUND_INPUTS = {HEALTH_EXPORT, ANDROID_ROOM, WATCH_CORE, IPHONE_COACH}
+ROSTER_INDEPENDENT = {"report", HEALTH_EXPORT, IPHONE_COACH}
 DURATION_FIELDS = (
     ("checkup_duration_seconds", 1, "Displayed check-up duration"),
     ("active_seconds", 1, "Motor time"),
@@ -211,15 +209,33 @@ def _timeline_records(path, kind, roster, on_coach_warning=None):
     return [dict(zip(columns, row, strict=True)) for row in rows]
 
 
-def _read_phone_records(path, kind, roster, request):
-    try:
-        if kind == IPHONE_COACH:
+@dataclass
+class _HistoryRequest:
+    inputs: tuple
+    roster: Path | None
+    reused: dict
+    response: SimpleQueue
+    description: str
+    preserve_filters: bool
+    checkup_focus: tuple | None
+
+
+def _read_sources(request):
+    loaded = {}
+    for source in request.inputs:
+        if source in request.reused:
+            loaded[source] = request.reused[source]
+            continue
+        path, kind = source
+        try:
             notices = []
-            request.put((_timeline_records(path, kind, roster, notices.append), None, notices))
-        else:
-            request.put((_timeline_records(path, kind, roster), None))
-    except (OSError, ValueError, sqlite3.Error) as error:
-        request.put((None, str(error)))
+            rows = (read_report(path) if kind == "report"
+                    else _timeline_records(path, kind, request.roster, notices.append))
+            loaded[source] = rows, tuple(notices)
+        except (OSError, ValueError, sqlite3.Error, RecursionError, OverflowError) as error:
+            request.response.put((None, f"{path.name}: {error}"))
+            return
+    request.response.put((loaded, None))
 
 
 class HistoryWindow:
@@ -229,7 +245,8 @@ class HistoryWindow:
         self.records = []
         self.visible = {}
         self.report_title = ""
-        self.loaded_input = None
+        self._loaded = {}
+        self._record_sources = {}
         self.phone_request = None
         self.import_notices = ()
         self.person_filter = tk.StringVar(value=ALL_PEOPLE)
@@ -268,21 +285,29 @@ class HistoryWindow:
                    style="History.TButton").pack(side="right", padx=6)
         actions = tk.Frame(root, bg=PAPER)
         actions.pack(fill="x", padx=24, pady=(0, 12))
-        for text, command, button_style in (
-            ("Open report…", self.open_report, "History.Open.TButton"),
-            ("Open captures…", self.open_captures, "History.TButton"),
-            ("Open archive…", self.open_archive, "History.TButton"),
-        ):
-            ttk.Button(actions, text=text, style=button_style, command=command).pack(side="left", padx=(0, 6))
-        exports = ttk.Menubutton(actions, text="Open phone history", padding=(10, 7))
-        menu = tk.Menu(exports, tearoff=False)
-        menu.add_command(label="Hum Coach iPhone backup…", command=self.open_iphone_coach)
-        menu.add_command(label="iPhone Realm export…", command=self.open_iphone)
-        menu.add_command(label="Apple Health export…", command=self.open_apple_health)
-        menu.add_command(label="Apple Watch database…", command=self.open_watch)
-        menu.add_command(label="Android database or export…", command=self.open_android)
-        exports.configure(menu=menu)
-        exports.pack(side="left")
+        for title, add in (("Open source", False), ("Add source", True)):
+            button = ttk.Menubutton(actions, text=title, padding=(10, 7))
+            menu = tk.Menu(button, tearoff=False)
+            for label, action in (
+                ("Hum Local CSV report…", self.open_report),
+                ("Brush captures folder…", self.open_captures),
+                ("Hum Local brushing archive…", self.open_archive),
+                ("Check-up archive…", self.open_checkups),
+                ("Hum Coach iPhone backup…", self.open_iphone_coach),
+                ("iPhone Realm export…", self.open_iphone),
+                ("Apple Health export…", self.open_apple_health),
+                ("Apple Watch database…", self.open_watch),
+                ("Android database or export…", self.open_android),
+            ):
+                menu.add_command(label=label, command=lambda action=action, add=add: action(add=add))
+            button.configure(menu=menu)
+            button.pack(side="left", padx=(0, 6))
+        lists = ttk.Menubutton(actions, text="Source lists", padding=(10, 7))
+        menu = tk.Menu(lists, tearoff=False)
+        menu.add_command(label="Open saved source list…", command=self.open_saved_sources)
+        menu.add_command(label="Save source list…", command=self.save_source_list)
+        lists.configure(menu=menu)
+        lists.pack(side="left")
         ttk.Button(actions, text="Weekly recaps…", command=self.open_weekly_recaps,
                    style="History.TButton").pack(side="left", padx=(6, 0))
 
@@ -330,8 +355,21 @@ class HistoryWindow:
                                          command=self.show_surfaces, style="History.TButton")
         panel.bind("<Configure>", lambda event: detail.configure(wraplength=max(1, event.width - 28)))
 
+    @property
+    def loaded_sources(self):
+        return tuple(self._loaded)
+
+    @property
+    def loaded_input(self):
+        return next(iter(self._loaded)) if len(self._loaded) == 1 else None
+
     def load_records(self, records, title, notices=()):
-        self.loaded_input = None
+        self.phone_request = None
+        self._loaded = {}
+        self._record_sources = {}
+        self._render_records(records, title, notices)
+
+    def _render_records(self, records, title, notices, *, preserve_filters=False):
         self.import_notices = tuple(notices)
         self.records = sorted(records, key=lambda record: _when(record)[:2], reverse=True)
         self.report_title = title
@@ -339,8 +377,10 @@ class HistoryWindow:
         sources = sorted({row.get("source") or "Unknown source" for row in self.records}, key=str.casefold)
         self.person_menu.configure(values=(ALL_PEOPLE, *people))
         self.source_menu.configure(values=(ALL_SOURCES, *sources))
-        self.person_filter.set(ALL_PEOPLE)
-        self.source_filter.set(ALL_SOURCES)
+        if not preserve_filters or self.person_filter.get() not in (ALL_PEOPLE, *people):
+            self.person_filter.set(ALL_PEOPLE)
+        if not preserve_filters or self.source_filter.get() not in (ALL_SOURCES, *sources):
+            self.source_filter.set(ALL_SOURCES)
         self.refresh()
 
     def refresh(self, event=None):
@@ -370,6 +410,7 @@ class HistoryWindow:
             self.detail.set("\n".join((message, *self.import_notices)))
             return
         record = self.visible[selection[0]]
+        input_source = self._record_sources.get(id(record))
         _, _, _, date_label, raw_date = _when(record)
         date_detail = f"{date_label} · {raw_date}" if raw_date else date_label
         source = record.get("source") or "Unknown source"
@@ -386,7 +427,7 @@ class HistoryWindow:
         if record.get("checkup_image"):
             notes.append(f"{image_count} original screenshots · {record['checkup_image']} first" if multiple else
                          f"Original screenshot · {record['checkup_image']}")
-        if self.loaded_input and self.loaded_input[1] == CHECKUP_ARCHIVE and record.get("checkup_row"):
+        if input_source and input_source[1] == CHECKUP_ARCHIVE and record.get("checkup_row"):
             self.save_image_button.configure(text="Save original screenshots (.zip)…" if multiple
                                              else "Save original screenshot…")
             self.save_image_button.pack(anchor="w", padx=14, pady=(0, 10))
@@ -448,7 +489,8 @@ class HistoryWindow:
             elif source == WATCH_SOURCE and record.get("watch_row_id") not in (None, ""):
                 location = f"Watch row {record['watch_row_id']}"
             notes.append(f"{provenance} · {location}" if location else provenance)
-        self.detail.set("\n".join(("   |   ".join(notes[:4]), *notes[4:], *self.import_notices)))
+        notices = self._loaded[input_source][1] if input_source else self.import_notices
+        self.detail.set("\n".join(("   |   ".join(notes[:4]), *notes[4:], *notices)))
 
     def show_surfaces(self):
         selection = self.table.selection()
@@ -487,52 +529,86 @@ class HistoryWindow:
             table.insert("", "end", values=values[:len(columns)])
         return table
 
-    def _load(self, path, kind):
-        self.phone_request = None
-        if kind in {HEALTH_EXPORT, ANDROID_ROOM, WATCH_CORE, IPHONE_COACH}:
-            self._start_phone_import(path, kind)
-            return True
+    def _load(self, path, kind, *, add=False, checkup_row=None):
+        if not add:
+            self.phone_request = None
         try:
-            records = read_report(path) if kind == "report" else _timeline_records(path, kind, self.roster)
-            self.load_records(records, path.name)
-            self.loaded_input = path, kind
-            return True
-        except (OSError, ValueError, sqlite3.Error) as error:
+            source = path.resolve(), kind
+        except (OSError, ValueError, RuntimeError) as error:
+            if not add:
+                self.status.set(f"Could not open {path.name}")
             messagebox.showerror("Could not open brushing history", str(error), parent=self.root)
             return False
+        focus = (source, checkup_row) if checkup_row is not None else None
+        if not add:
+            return self._request_sources((source,), self.roster, source[0].name, checkup_focus=focus)
+        pending = self.phone_request
+        inputs = pending.inputs if pending else self.loaded_sources
+        cached = pending.reused if pending else self._loaded
+        reused = {key: data for key, data in cached.items() if key != source}
+        roster = pending.roster if pending else self.roster
+        if source not in inputs:
+            inputs = (*inputs, source)
+        return self._request_sources(inputs, roster, source[0].name, reused=reused,
+                                     preserve_filters=pending.preserve_filters if pending else True,
+                                     checkup_focus=focus or (pending.checkup_focus if pending else None))
 
-    def _start_phone_import(self, path, kind):
-        request = SimpleQueue()
-        self.phone_request = path, kind, request
-        self.status.set(f"Reading toothbrushing records from {path.name}…")
-        Thread(target=_read_phone_records, args=(path, kind, self.roster, request), daemon=True).start()
-        self._finish_phone_import(request)
+    def _request_sources(self, inputs, roster, description, *, reused=None,
+                         preserve_filters=False, checkup_focus=None, background=False):
+        reused = {} if reused is None else reused
+        request = _HistoryRequest(inputs, roster, reused, SimpleQueue(), description, preserve_filters, checkup_focus)
+        self.phone_request = request
+        if background or any(source[1] in BACKGROUND_INPUTS for source in inputs if source not in reused):
+            self.status.set(f"Reading brushing history · {description}…")
+            Thread(target=_read_sources, args=(request,), daemon=True).start()
+            return self._finish_phone_import(request)
+        _read_sources(request)
+        return self._finish_phone_import(request)
 
     def _finish_phone_import(self, request):
-        if not self.phone_request or self.phone_request[2] is not request:
-            return  # A newer file was selected while this export was being read.
+        if self.phone_request is not request:
+            return False
         try:
-            records, error, *metadata = request.get_nowait()
+            loaded, error = request.response.get_nowait()
         except Empty:
             self.root.after(60, self._finish_phone_import, request)
-            return
-        path, kind, _ = self.phone_request
+            return True
         self.phone_request = None
         if error is not None:
-            self.status.set(f"Could not open {path.name}")
-            messagebox.showerror(f"Could not open {kind}", error, parent=self.root)
-            return
-        if metadata:
-            self.load_records(records, path.name, metadata[0])
-        else:
-            self.load_records(records, path.name)
-        self.loaded_input = path, kind
+            if request.checkup_focus:
+                source, row = request.checkup_focus
+                self.status.set(f"Saved check-up {row} to {source[0].name}. Reopen the archive to view it.")
+            else:
+                self.status.set(f"Could not open {request.description}")
+            messagebox.showerror("Could not open brushing history", error, parent=self.root)
+            return False
+        self.roster = request.roster
+        self._loaded = loaded
+        self._record_sources = {}
+        records = []
+        notices = []
+        for source, (rows, warnings) in loaded.items():
+            for row in rows:
+                record = dict(row)
+                self._record_sources[id(record)] = source
+                records.append(record)
+            notices.extend(f"{source[0].name} · {warning}" if len(loaded) > 1 else warning
+                           for warning in warnings)
+        title = self.loaded_input[0].name if self.loaded_input else f"{len(loaded)} sources"
+        self._render_records(records, title, notices, preserve_filters=request.preserve_filters)
+        if request.checkup_focus:
+            self._select_saved_checkup(*request.checkup_focus)
+        return True
 
-    def open_report(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open a Hum Local report",
-                                              filetypes=[("Hum Local CSV", "*.csv"), ("All files", "*")])
+    def _pick_source_file(self, kind, title, filetypes, *, add=False):
+        title = f"Add {title}" if add else f"Open {title}"
+        filename = filedialog.askopenfilename(parent=self.root, title=title, filetypes=filetypes)
         if filename:
-            self._load(Path(filename), "report")
+            self._load(Path(filename), kind, add=add)
+
+    def open_report(self, *, add=False):
+        self._pick_source_file("report", "a Hum Local report",
+                               [("Hum Local CSV", "*.csv"), ("All files", "*")], add=add)
 
     def open_weekly_recaps(self):
         filename = filedialog.askopenfilename(
@@ -541,22 +617,20 @@ class HistoryWindow:
         if filename:
             return WeeklyRecapWindow(self.root, Path(filename))
 
-    def open_captures(self):
-        folder = filedialog.askdirectory(parent=self.root, title="Open a folder of brush captures", mustexist=True)
+    def open_captures(self, *, add=False):
+        title = "Add a folder of brush captures" if add else "Open a folder of brush captures"
+        folder = filedialog.askdirectory(parent=self.root, title=title, mustexist=True)
         if folder:
-            self._load(Path(folder), "capture folder")
+            self._load(Path(folder), "capture folder", add=add)
 
-    def open_archive(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open a Hum Local brushing archive",
-                                              filetypes=[("SQLite archives", "*.sqlite3 *.sqlite *.db"),
-                                                         ("All files", "*")])
-        if filename:
-            self._load(Path(filename), HUM_ARCHIVE)
+    def open_archive(self, *, add=False):
+        self._pick_source_file(HUM_ARCHIVE, "a Hum Local brushing archive", DB_FILETYPES, add=add)
 
     def _archive_receipt_id(self, record):
-        if not self.loaded_input or self.loaded_input[1] != HUM_ARCHIVE:
+        source = self._record_sources.get(id(record))
+        if not source or source[1] != HUM_ARCHIVE:
             return None
-        prefix = f"{self.loaded_input[0]} (receipt "
+        prefix = f"{source[0]} (receipt "
         location = record.get("file") or ""
         if location.startswith(prefix) and location.endswith(")"):
             number = location[len(prefix):-1]
@@ -565,7 +639,8 @@ class HistoryWindow:
         return None
 
     def _recording_receipt_id(self, record):
-        if self.loaded_input and self.loaded_input[1] == IPHONE_COACH:
+        source = self._record_sources.get(id(record))
+        if source and source[1] == IPHONE_COACH:
             return record.get("coach_record_id") if record.get("source") == COACH_RECORDING else None
         return self._archive_receipt_id(record)
 
@@ -575,7 +650,7 @@ class HistoryWindow:
         identifier = self._recording_receipt_id(record)
         if identifier is None:
             return
-        archive, kind = self.loaded_input
+        archive, kind = self._record_sources[id(record)]
         unknown = record.get("source") == UNRECOGNIZED_STORED or record.get("coach_frame_suffix") == ".bin"
         suffix = ".bin" if unknown else ".brush"
         if kind == IPHONE_COACH:
@@ -593,34 +668,44 @@ class HistoryWindow:
             except (OSError, ValueError, sqlite3.Error) as error:
                 messagebox.showerror("Could not save recording", str(error), parent=self.root)
 
-    def open_checkups(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open a check-up archive", filetypes=DB_FILETYPES)
-        if filename:
-            self._load(Path(filename), CHECKUP_ARCHIVE)
+    def open_checkups(self, *, add=False):
+        self._pick_source_file(CHECKUP_ARCHIVE, "a check-up archive", DB_FILETYPES, add=add)
 
     def record_checkup(self):
-        archive = self.loaded_input[0] if self.loaded_input and self.loaded_input[1] == CHECKUP_ARCHIVE else None
+        selection = self.table.selection()
+        record = self.visible.get(selection[0]) if selection else None
+        source = self._record_sources.get(id(record))
+        archives = [path for path, kind in self.loaded_sources if kind == CHECKUP_ARCHIVE]
+        archive = (source[0] if source and source[1] == CHECKUP_ARCHIVE
+                   else archives[0] if len(archives) == 1 else None)
         return CheckupDialog(self, archive)
 
     def show_saved_checkup(self, path, row_id):
-        if self._load(path, CHECKUP_ARCHIVE):
-            for item, record in self.visible.items():
-                if str(record.get("checkup_row")) == str(row_id):
-                    self.table.selection_set(item)
-                    self.table.see(item)
-                    self.show_detail()
-                    break
-        else:
+        if not self._load(path, CHECKUP_ARCHIVE, add=True, checkup_row=row_id):
             self.status.set(f"Saved check-up {row_id} to {path.name}. Reopen the archive to view it.")
+
+    def _select_saved_checkup(self, source, row_id):
+        def same_checkup(record):
+            return (self._record_sources.get(id(record)) == source and str(record.get("checkup_row")) == str(row_id))
+
+        item = next((item for item, record in self.visible.items() if same_checkup(record)), None)
+        if item is None and any(same_checkup(record) for record in self.records):
+            self.person_filter.set(ALL_PEOPLE)
+            self.source_filter.set(ALL_SOURCES)
+            self.refresh()
+            item = next((item for item, record in self.visible.items() if same_checkup(record)), None)
+        if item is not None:
+            self.table.selection_set(item)
+            self.table.see(item)
+            self.show_detail()
 
     def export_screenshot(self):
         from .checkups import save_screenshot, save_screenshots_zip
 
         selection = self.table.selection()
-        if not selection or not self.loaded_input or self.loaded_input[1] != CHECKUP_ARCHIVE:
-            return
-        record = self.visible.get(selection[0], {})
-        if not record.get("checkup_row"):
+        record = self.visible.get(selection[0], {}) if selection else {}
+        source = self._record_sources.get(id(record))
+        if not source or source[1] != CHECKUP_ARCHIVE or not record.get("checkup_row"):
             return
         multiple = int(record.get("checkup_image_count") or 1) > 1
         original = Path(record["checkup_image"])
@@ -630,42 +715,67 @@ class HistoryWindow:
         if filename:
             try:
                 export = save_screenshots_zip if multiple else save_screenshot
-                export(self.loaded_input[0], int(record["checkup_row"]), Path(filename))
+                export(source[0], int(record["checkup_row"]), Path(filename))
                 self.status.set(f"Saved {Path(filename).name}")
             except (OSError, ValueError, sqlite3.Error) as error:
                 messagebox.showerror("Could not save screenshot", str(error), parent=self.root)
 
-    def open_iphone(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open a saved iPhone brushing export",
-                                              filetypes=[("iPhone brushing rows", "*.jsonl"), ("All files", "*")])
-        if filename:
-            self._load(Path(filename), IPHONE_EXPORT)
+    def open_iphone(self, *, add=False):
+        self._pick_source_file(IPHONE_EXPORT, "a saved iPhone brushing export",
+                               [("iPhone brushing rows", "*.jsonl"), ("All files", "*")], add=add)
 
-    def open_iphone_coach(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open a Hum Coach iPhone history backup",
-                                              filetypes=[("Hum Coach backup", "*.json"), ("All files", "*")])
-        if filename:
-            self._load(Path(filename), IPHONE_COACH)
+    def open_iphone_coach(self, *, add=False):
+        self._pick_source_file(IPHONE_COACH, "a Hum Coach iPhone history backup",
+                               [("Hum Coach backup", "*.json"), ("All files", "*")], add=add)
 
-    def open_android(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open a saved Android database or export",
-                                              filetypes=[("Android history", "*.db *.sqlite *.sqlite3 *.jsonl kolibree-room-db"),
-                                                         ("All files", "*")])
-        if filename:
-            self._load(Path(filename), ANDROID_ROOM)
+    def open_android(self, *, add=False):
+        self._pick_source_file(ANDROID_ROOM, "a saved Android database or export",
+                               [("Android history", "*.db *.sqlite *.sqlite3 *.jsonl kolibree-room-db"),
+                                ("All files", "*")], add=add)
 
-    def open_watch(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open a saved Apple Watch database",
-                                              filetypes=DB_FILETYPES)
-        if filename:
-            self._load(Path(filename), WATCH_CORE)
+    def open_watch(self, *, add=False):
+        self._pick_source_file(WATCH_CORE, "a saved Apple Watch database", DB_FILETYPES, add=add)
 
-    def open_apple_health(self):
-        filename = filedialog.askopenfilename(parent=self.root, title="Open an Apple Health export",
-                                              filetypes=[("Apple Health exports", "*.zip *.xml *.csv *.jsonl"),
-                                                         ("All files", "*")])
+    def open_apple_health(self, *, add=False):
+        self._pick_source_file(HEALTH_EXPORT, "an Apple Health export",
+                               [("Apple Health exports", "*.zip *.xml *.csv *.jsonl"), ("All files", "*")], add=add)
+
+    def open_saved_sources(self):
+        filename = filedialog.askopenfilename(parent=self.root, title="Open a saved history source list",
+                                              filetypes=[("Hum Local source list", "*.json"), ("All files", "*")])
         if filename:
-            self._load(Path(filename), HEALTH_EXPORT)
+            self._load_saved_sources(Path(filename))
+
+    def _load_saved_sources(self, path, roster_override=None):
+        self.phone_request = None
+        try:
+            sources, roster = read_collection(path)
+            roster = roster_override if roster_override is not None else roster
+            if roster is not None:
+                roster_handles(roster)
+        except (OSError, ValueError, RuntimeError) as error:
+            self.status.set(f"Could not open {path.name}")
+            messagebox.showerror("Could not open history source list", str(error), parent=self.root)
+            return False
+        return self._request_sources(sources, roster, path.name, background=True)
+
+    def save_source_list(self):
+        if self.phone_request:
+            self.status.set("Wait for the history sources to finish loading.")
+            return
+        if not self.loaded_sources:
+            self.status.set("Open a history source before saving a source list.")
+            return
+        filename = filedialog.asksaveasfilename(parent=self.root, title="Save history source list",
+                                                initialfile="hum-local-history.json", defaultextension=".json",
+                                                filetypes=[("Hum Local source list", "*.json")])
+        if filename:
+            try:
+                path = Path(filename)
+                save_collection(path, self.loaded_sources, self.roster)
+                self.status.set(f"Saved source list · {path.name}")
+            except (OSError, ValueError, RuntimeError) as error:
+                messagebox.showerror("Could not save history source list", str(error), parent=self.root)
 
     def open_roster(self):
         filename = filedialog.askopenfilename(parent=self.root, title="Open a family roster",
@@ -678,17 +788,17 @@ class HistoryWindow:
         except (OSError, ValueError) as error:
             messagebox.showerror("Could not open family roster", str(error), parent=self.root)
             return
-        previous, self.roster = self.roster, path
-        if self.phone_request and self.phone_request[1] == IPHONE_COACH:
-            return
-        if self.phone_request and self.phone_request[1] in {ANDROID_ROOM, WATCH_CORE}:
-            self._load(*self.phone_request[:2])
-            return
-        if self.loaded_input and self.loaded_input[1] not in {"report", HEALTH_EXPORT, IPHONE_COACH}:
-            if not self._load(*self.loaded_input):
-                self.roster = previous
-        else:
+        pending = self.phone_request
+        inputs = pending.inputs if pending else self.loaded_sources
+        if not inputs:
+            self.roster = path
             self.status.set("Roster selected for local history files.")
+            return
+        cached = pending.reused if pending else self._loaded
+        reused = {source: data for source, data in cached.items() if source[1] in ROSTER_INDEPENDENT}
+        self._request_sources(inputs, path, path.name, reused=reused,
+                              preserve_filters=pending.preserve_filters if pending else True,
+                              checkup_focus=pending.checkup_focus if pending else None)
 
 
 class WeeklyRecapWindow(tk.Toplevel):
@@ -909,11 +1019,14 @@ def main(argv=None):
     start.add_argument("--android-room", type=Path, help="open a saved Android database or brushing export")
     start.add_argument("--watch-coredata", type=Path, help="open a saved Apple Watch database")
     start.add_argument("--iphone-coach", type=Path, help="open a history backup from Hum Coach for iPhone")
+    start.add_argument("--collection", type=Path, help="open a saved list of brushing history sources")
     parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
     root = tk.Tk()
     window = HistoryWindow(root, options.roster)
-    if options.report:
+    if options.collection:
+        root.after_idle(window._load_saved_sources, options.collection, options.roster)
+    elif options.report:
         root.after_idle(window._load, options.report, "report")
     elif options.archive:
         root.after_idle(window._load, options.archive, HUM_ARCHIVE)

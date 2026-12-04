@@ -63,7 +63,7 @@ python -m hum_local.history_archive export private/electric.sqlite3 1 private/re
 python -m hum_local.history_archive attach-score private/electric.sqlite3 1 private/saved-coverage.json
 ```
 
-In the Windows history viewer, choose **Open archive** and select the scored SQLite file. Select a session to see the default coverage, model source and processed duration. Choose **View surface times** for the per-zone measurements. To combine the coverage with other family history, use `python -m hum_local.timeline --archive private/electric.sqlite3`. The CSV includes the default model percentage, source and model duration in milliseconds alongside the original motor-on time in seconds. The percentage uses the archive model's default five-second goal. [Windows history viewer](windows-quickstart.md#view-brushing-history)
+In the Windows history viewer, choose **Open source → Hum Local brushing archive** and select the scored SQLite file. Select a session to see the default coverage, model source and processed duration. Choose **View surface times** for the per-zone measurements. To combine the coverage with other family history, use `python -m hum_local.timeline --archive private/electric.sqlite3`. The CSV includes the default model percentage, source and model duration in milliseconds alongside the original motor-on time in seconds. The percentage uses the archive model's default five-second goal. [Windows history viewer](windows-quickstart.md#view-brushing-history)
 
 ## Verified results
 

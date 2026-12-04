@@ -90,7 +90,7 @@ To check both live timing and the stored file from the same new brushing, run `p
 
 The follow-up `history_probe --check-next` compares two select-and-read operations in a single open session across fresh connections. It uses exactly two disposable records to check whether the handle can expose more than one record without erasing either. [Two-record trial](docs/android-ble.md#checking-whether-selection-can-reach-a-second-record)
 
-Use `python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3` to keep a durable archive of captured files. It saves the selected recording before closing the file transfer and keeps a receipt per read. `inspect --export-to` exports all receipts, and `export` saves one receipt's original bytes. In Windows, use **Open archive** and **Save original recording** for the same single-file export. [Archive usage and disposable erase trial](docs/android-ble.md#keep-a-durable-archive)
+Use `python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3` to keep a durable archive of captured files. It saves the selected recording before closing the file transfer and keeps a receipt per read. `inspect --export-to` exports all receipts, and `export` saves one receipt's original bytes. In Windows, open the archive and use **Save original recording** for the same single-file export. [Archive usage and disposable erase trial](docs/android-ble.md#keep-a-durable-archive)
 
 For development, the virtual Bluetooth lab runs the timed coach, optional 50 Hz motion capture, and two Classic file downloads through a Linux BlueZ connection to a synthetic brush. [Reproduce the lab](docs/bluetooth-lab.md)
 
@@ -102,13 +102,11 @@ If `inspect` shows service 05 and **no** file-command characteristic on service 
 
 Open `History.cmd` from the Windows bundle to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
 
-- **Open report** reads a saved Hum Local timeline CSV.
-- **Open captures** reads a folder with one local capture subfolder per handle.
-- **Open archive** reads a SQLite archive created by `hum_local.history_archive`.
-- **Open phone history** offers Hum Coach iPhone backups, iPhone Realm exports, original Apple Health ZIP or XML files, saved Apple Watch stores, and Android Room databases or their JSON Lines exports.
+- **Open source** shows one source. Use **Add source** to view it alongside sources already open. You can combine Hum Local CSVs, capture folders, saved brushing or check-up archives, Hum Coach backups, recovered Colgate iPhone history, Apple Health exports, Apple Watch stores, and Android history.
+- **Source lists** saves and reopens the selection of files and the active roster. Keep the source files with the list. Each session keeps the link to its original file, so you can still export recordings and screenshots from the combined view.
 - **Weekly recaps…** opens saved Colgate results emails and shows the reported average coverage, duration and brushing frequency for each period. It also opens or saves a weekly recap CSV. [Recover weekly email summaries](docs/export-fields.md#recover-weekly-summaries-from-email)
 
-Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or saved iPhone and Android history. Use `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup, and `--roster FILE` to select the roster at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
+Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or saved iPhone and Android history. Use `--collection FILE`, `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
 
 Choose **View surface times** on a session with decoded area measurements from an iPhone Realm export, Android history, or a legacy brush capture. The table shows recorded time by surface and includes saved goals and pass counts when available. A dash represents a missing measurement. An explicit zero appears as **0 s**.
 
@@ -122,7 +120,7 @@ The CSV keeps the start time, active seconds, alias, original filename and sourc
 
 Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include recordings directly from a saved archive. Repeat `--archive` for other handles. The reader checks each receipt's SHA-256 digest and decodes the stored timestamp and active duration. An unsupported file with valid framing and CRC appears with the reason its measurements are unavailable. The output identifies the source file and, for a database row, its receipt number. It uses the same handle alias as the coach's brush chooser on the computer that made the capture. Repeated copies of the same bytes under that alias count once, including copies present in the captures folder.
 
-For a Hum Electric HE1 archive, run the offline Android scorer on the saved recordings to add default coverage to those same rows. **Open archive** in the Windows viewer can then show the percentage and per-surface times. The original brush timestamp and motor-on time stay available beside the model's processed duration. [Score a saved brush archive](docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
+For a Hum Electric HE1 archive, run the offline Android scorer on the saved recordings to add default coverage to those same rows. The Windows viewer can then show the percentage and per-surface times. The original brush timestamp and motor-on time stay available beside the model's processed duration. [Score a saved brush archive](docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
 
 If a person has used multiple handles, give each physical handle its own capture folder and map both to the same person in a private roster. For example, a `private/family-roster.json` file could contain the following entries.
 
@@ -143,7 +141,7 @@ Open **iPhone Recovery.cmd** in the Windows recovery bundle or use `python -m hu
 
 Add `--watch-coredata private/watch-store.sqlite` to include an owner-supplied Apple Watch database. The reader preserves saved dates and measures the elapsed interval between creation and end dates when both are available. Export to JSON Lines to preserve the original binary payload for further analysis. [Apple Watch store recovery](docs/ios-local-history.md#read-a-saved-watch-store)
 
-Add `--checkups private/colgate-checkups.sqlite3` to include saved Colgate check-up screens. In the desktop viewer, use **Record check-up** to add the displayed date, duration and coverage alongside the original screenshots. Use **Open check-ups** to see the saved rows and retrieve their images. [Capture and save the check-ups](docs/save-checkup-screens.md)
+Add `--checkups private/colgate-checkups.sqlite3` to include saved Colgate check-up screens. In the desktop viewer, use **Record check-up** to add the displayed date, duration and coverage alongside the original screenshots. Open the check-up archive to see the saved rows and retrieve their images. [Capture and save the check-ups](docs/save-checkup-screens.md)
 
 ## Recover surface times
 

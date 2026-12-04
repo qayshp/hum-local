@@ -18,7 +18,7 @@ In the Windows bundle, open **History.cmd** and choose **Record check-up**. Choo
 
 Enter the person and only the values you can confirm from the screen. Leave uncertain fields blank. Use `2026-12-03` for a visible date or `2026-12-03 07:58` for a visible local time. Enter the duration as seconds or `m:ss`. Enter the coverage percentage when the app displays one. Hum Local keeps the images byte-for-byte, including views with only a color map. It records the transcribed values as displayed values and makes no estimate from the image colors.
 
-Use **Open check-ups** to return to an archive. Select a session to see its saved values, then use **Save original screenshot** to retrieve the file. For a session with several views, **Save original screenshots (.zip)** exports them together. Keep the SQLite archive in a private folder since it holds both the family entries and the originals.
+Use **Open source → Check-up archive** to return to an archive. Select a session to see its saved values, then use **Save original screenshot** to retrieve the file. For a session with several views, **Save original screenshots (.zip)** exports them together. Keep the SQLite archive in a private folder since it holds both the family entries and the originals.
 
 ## Include check-ups in a family report
 

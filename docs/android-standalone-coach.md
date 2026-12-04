@@ -51,7 +51,7 @@ Open **Stored recordings → Export stored recordings backup** to save the entir
 
 Open a receipt under **Stored recordings** or its check-up, then choose **Export recording backup**. Android saves one portable JSON file with the complete original recording and its check-up when available. With the model imported, exporting from a receipt can calculate its score. Without the model you can still save the original in a backup. [Android system file picker](https://developer.android.com/training/data-storage/shared/documents-files)
 
-On iPhone, copy the file into Files and use **History → Restore history backup** in Hum Coach. Assign the restored brushing under **Person** if you want it in a specific family member's history. On Windows, open **Open phone history → Hum Coach iPhone backup** and select the same file. [iPhone restore](iphone-coach.md#restore-coach-history-on-an-iphone) · [Windows history viewer](windows-quickstart.md#view-brushing-history)
+On iPhone, copy the file into Files and use **History → Restore history backup** in Hum Coach. Assign the restored brushing under **Person** if you want it in a specific family member's history. On Windows, choose **Open source → Hum Coach iPhone backup** and select the same file. [iPhone restore](iphone-coach.md#restore-coach-history-on-an-iphone) · [Windows history viewer](windows-quickstart.md#view-brushing-history)
 
 Re-exporting the same Android receipt keeps its backup identity. A later backup can add a score to an already restored recording while keeping its iPhone family assignment. A separately captured iPhone receipt uses that phone's Bluetooth identity and may appear as a second copy. Older Android receipts had no save timestamp saved by the app. Their backups use the export time for that field and retain the brush's own session timestamp in the original bytes.
 
@@ -59,7 +59,7 @@ Re-exporting the same Android receipt keeps its backup identity. A later backup 
 
 1. On the iPhone, open **History → Export history backup** in Hum Coach and copy the JSON file to Android.
 2. In Hum Local for Android, import the offline model if needed. Choose **Score Hum Electric phone backup**, select **Identified Hum Electric HE1 recordings**, and pick the JSON file. Review the counts for new check-ups, existing check-ups, and originals kept without a score.
-3. Save the scored copy from the file picker. On iPhone, use **History → Restore history backup**, select the scored copy, and review the preview before choosing **Restore missing history**. On Windows, use **Open phone history → Hum Coach iPhone backup** to open the same file. [iPhone restore](iphone-coach.md#restore-coach-history-on-an-iphone)
+3. Save the scored copy from the file picker. On iPhone, use **History → Restore history backup**, select the scored copy, and review the preview before choosing **Restore missing history**. On Windows, use **Open source → Hum Coach iPhone backup** to open the same file. [iPhone restore](iphone-coach.md#restore-coach-history-on-an-iphone)
 
 The scored copy keeps the original brush IDs, model codes, recording fingerprints, and timestamps, so iPhone can match the recordings it already has. It also includes the family profiles, assignments, timed observations, and existing check-ups. Unfamiliar recordings stay in the copy as originals. Each file must fit the shared 128 MiB backup limit.
 
