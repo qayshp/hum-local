@@ -37,6 +37,8 @@ Both runs recorded the same host clock origin for motion and motor events. The p
 
 A final motor-only run through the same launcher reported 35.011 seconds of motor-on and a 1.012-second pause. It retrieved the same two original files, held the queue count at one, and left the motion stream unused. Each run removed its isolated adapter and stopped its private Bluetooth processes.
 
+On December 4, a fresh left-hand run on Windows ARM64 with WSL repeated the full sequence. It recorded 35.001 seconds of motor-on time, a 1.001-second pause and 1,905 motion samples with one tick rollover and zero missing ticks. The virtual brush acknowledged stream shutdown. Two independent reads returned identical 604-byte files and the virtual brush still reported one queued recording after both reads.
+
 Bumble 0.0.236's local relay used the most recent random scan address as the source of data even after BlueZ used a public address to connect. The lab bridge takes the sender address from that virtual connection so the synthetic peripheral can receive the data. The change is confined to the virtual controller.
 
 ## Stock Android replay fixture
