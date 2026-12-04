@@ -129,6 +129,8 @@ Ninety unit tests and four UI tests passed with Xcode 27.2 on an isolated iOS 27
 
 Surface estimate tests exercise valid and malformed model files, the Float32 feature comparisons, ties and vote thresholds, tick wrap, and interruption of a motion window. The trial tests cover motor pauses, stale data, prompt changes, and storage of separate models for two brush identifiers.
 
+A separate simulator trial imported the Python model through Files and used simulated brush notifications. It showed an estimate during motion, cleared it during a gap and a motor pause, and showed uncertainty after an ambiguous window. It saved 350 motion packets and four motor events with a confirmed stop. The imported model reopened after relaunch with its original bytes and remained available only for the selected simulated brush.
+
 Recovered history tests cover original date strings, typed profile IDs, refresh of a report from the same source, and recovery from an unreadable report alongside a valid one. The Swift reader on the Mac imported and reopened a Python-generated report of 25,000 sessions without changing a byte. The converter rejected an additional row before publishing an output file.
 
 A separate iPhone simulator trial imported a five-row Python report through Files, relaunched Hum Coach, and reopened the saved report. It confirmed the person and unassigned filters and the order of records with explicit offsets, tied times, a calendar day, and an unknown offset. The copy saved back through Files matched the bytes of the original report.
