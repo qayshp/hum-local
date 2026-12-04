@@ -53,6 +53,17 @@ To try scoring without a brush, download `synthetic-he1.brush` from the Android 
 
 Choose **Export score JSON** to save a copy through Android's document picker. The report contains the original file's SHA-256 and the unchanged model output. Use the report with `history_archive attach-score` to display the score inside the exact matching Windows archive receipt. Keep the original `.brush` file and the exported report together. The phone's **History** screen contains its live coaching summaries. [Android system file picker](https://developer.android.com/training/data-storage/shared/documents-files) · [Attach a score to a Windows archive](android-offline-scorer.md#add-coverage-to-a-family-archive)
 
+### Verify a published APK in an offline emulator
+
+1. Start a fresh ARM64 Android 15 or later emulator. Enable airplane mode, turn off Wi-Fi and confirm that Colgate Connect is absent. Use the emulator serial from `adb devices` for each command.
+2. Check the downloaded APK and synthetic file against the release's checksum files. Install the APK with `adb -s SERIAL install hum-local-android-preview.1.apk`. Use `adb -s SERIAL push FILE /sdcard/Download/` to stage the verified 2.27.0 XAPK and `synthetic-he1.brush`.
+3. In Hum Local, import the archive and wait for **Offline model ready**. Quit and reopen Hum Local to check that it remembers the model. Then choose **Score saved recording**, open `synthetic-he1.brush`, and save the result with **Export score JSON** in Downloads.
+4. Pull the saved file with `adb -s SERIAL pull /sdcard/Download/hum-local-brushing-score.json`. Use the actual filename if Android's file picker changed it. From the repository root, run the verifier below. It checks the fixture fingerprint, motor time, model duration, coverage derived from the complete 16-surface report, and all four expected surface passes.
+
+```sh
+python tools/android-model-lab/check_preview_score.py hum-local-brushing-score.json
+```
+
 ## Move a recording to iPhone or Windows
 
 Open **Stored recordings → Export stored recordings backup** to save the entire local recording library in one JSON file. With no model configured, the backup contains the originals. If you have imported the model, the app calculates and checks the scores locally before opening Android's save picker. If a score fails, the backup still includes that original and reports the missing check-up. The file must fit the iPhone restore limit of 128 MiB. This export includes every brush saved in **Stored recordings**. Timed coaching summaries have their own export under **History**.
