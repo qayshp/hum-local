@@ -19,31 +19,34 @@ struct GuidedSurfaceEstimateTrial {
     mutating func updateMotor(active: Bool) {
         guard motorActive != active else { return }
         motorActive = active
-        reset()
+        resetWindow()
     }
 
     mutating func advance(to elapsedMS: Int, prompt: String?) {
         if prompt != self.prompt || lastPacketMS.map({ elapsedMS - $0 > 250 }) == true {
-            reset()
+            resetWindow()
         }
         self.prompt = prompt
     }
 
-    mutating func feed(_ packet: Data, at elapsedMS: Int, prompt: String?) {
+    @discardableResult
+    mutating func feed(_ packet: Data, at elapsedMS: Int, prompt: String?) -> SurfaceEstimate? {
         advance(to: elapsedMS, prompt: prompt)
-        guard motorActive, let prompt else { return }
+        guard motorActive, let prompt else { return nil }
         lastPacketMS = elapsedMS
         switch window.feed(packet, at: elapsedMS, prompt: prompt) {
         case .result(let result):
             feedback = result.zone.map(GuidedSurfaceFeedback.estimated) ?? .uncertain
+            return result
         case .reset:
             feedback = .collecting
         case nil:
             break
         }
+        return nil
     }
 
-    private mutating func reset() {
+    mutating func resetWindow() {
         window.reset()
         lastPacketMS = nil
         feedback = .collecting

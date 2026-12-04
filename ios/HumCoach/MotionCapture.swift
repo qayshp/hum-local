@@ -10,6 +10,7 @@ struct MotionCapture {
     private let sensitivity: [Float]
     private let guidedSurfaces: Bool
     private var events: [Event] = []
+    private var surfaceEvidence: SurfaceEvidence?
     private(set) var sampleCount = 0
 
     var isFull: Bool {
@@ -22,7 +23,8 @@ struct MotionCapture {
          Double(String(sensitivity[1])) ?? Double(sensitivity[1]))
     }
 
-    init(startedAt: Date, leftHanded: Bool, sensitivityReply: Data, guidedSurfaces: Bool = false) throws {
+    init(startedAt: Date, leftHanded: Bool, sensitivityReply: Data, guidedSurfaces: Bool = false,
+         surfaceModel: SurfaceEstimateModel? = nil) throws {
         guard startedAt.timeIntervalSince1970.isFinite else { throw CaptureError.invalidStartTime }
         guard sensitivityReply.count == 13 else { throw CaptureError.invalidSensitivity }
         let factors = try BrushCalibration.decodeSensitivity(sensitivityReply)
@@ -34,13 +36,28 @@ struct MotionCapture {
         self.leftHanded = leftHanded
         self.sensitivity = factors
         self.guidedSurfaces = guidedSurfaces
+        if guidedSurfaces, let surfaceModel {
+            surfaceEvidence = SurfaceEvidence(modelSHA256: surfaceModel.sha256, classes: surfaceModel.classes,
+                                              minimumShare: surfaceModel.minimumShare,
+                                              minimumMargin: surfaceModel.minimumMargin)
+        }
     }
 
-    mutating func recordMotion(_ data: Data, elapsedMS: Int, targetZone: String? = nil) {
-        guard data.count == 20, canRecord(at: elapsedMS) else { return }
+    @discardableResult
+    mutating func recordMotion(_ data: Data, elapsedMS: Int, targetZone: String? = nil) -> Int? {
+        guard data.count == 20, canRecord(at: elapsedMS) else { return nil }
+        let index = events.count
         events.append(Event(elapsedMS: elapsedMS, kind: .motion, data: data,
                             targetZone: guidedSurfaces ? targetZone : nil))
         sampleCount += 1
+        return index
+    }
+
+    mutating func recordSurfaceEstimate(_ estimate: SurfaceEstimate, endingAt index: Int) {
+        guard index >= 0, index == events.count - 1, events[index].targetZone != nil,
+              index > (surfaceEvidence?.windows.last?.endEventIndex ?? -1) else { return }
+        surfaceEvidence?.windows.append(SurfaceWindow(endEventIndex: index, votes: estimate.votes,
+                                                       estimatedZone: estimate.zone))
     }
 
     mutating func recordMotor(_ data: Data, elapsedMS: Int) {
@@ -54,7 +71,8 @@ struct MotionCapture {
         let transcript = Transcript(version: guidedSurfaces ? 2 : 1, startedAtUnixS: startedAtUnixS,
                                     leftHanded: leftHanded,
                                     accelerometerScale: sensitivity[0], gyroscopeScale: sensitivity[1],
-                                    magnetometerScale: sensitivity[2], stopConfirmed: stopConfirmed, events: events)
+                                    magnetometerScale: sensitivity[2], stopConfirmed: stopConfirmed, events: events,
+                                    surfaceEvidence: surfaceEvidence)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return try encoder.encode(transcript)
@@ -87,6 +105,7 @@ struct MotionCapture {
         let magnetometerScale: Float
         let stopConfirmed: Bool
         let events: [Event]
+        let surfaceEvidence: SurfaceEvidence?
 
         enum CodingKeys: String, CodingKey {
             case format, version, events
@@ -97,6 +116,38 @@ struct MotionCapture {
             case gyroscopeScale = "gyroscope_scale"
             case magnetometerScale = "magnetometer_scale"
             case stopConfirmed = "stop_confirmed"
+            case surfaceEvidence = "surface_estimates"
+        }
+    }
+
+    private struct SurfaceEvidence: Encodable {
+        let version = 1
+        let modelSHA256: String
+        let classes: [String]
+        let minimumShare: Double
+        let minimumMargin: Double
+        var windows: [SurfaceWindow] = []
+
+        enum CodingKeys: String, CodingKey {
+            case version, classes, windows, modelSHA256 = "model_sha256"
+            case minimumShare = "min_vote_share", minimumMargin = "min_vote_margin"
+        }
+    }
+
+    private struct SurfaceWindow: Encodable {
+        let endEventIndex: Int
+        let votes: [Double]
+        let estimatedZone: String?
+
+        enum CodingKeys: String, CodingKey {
+            case endEventIndex = "end_event_index", votes, estimatedZone = "estimated_zone"
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(endEventIndex, forKey: .endEventIndex)
+            try container.encode(votes, forKey: .votes)
+            try container.encode(estimatedZone, forKey: .estimatedZone)
         }
     }
 

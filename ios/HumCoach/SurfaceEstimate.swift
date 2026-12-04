@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct SurfaceEstimate: Equatable, Sendable {
@@ -18,8 +19,9 @@ struct SurfaceEstimateModel: Sendable {
 
     let hand: String
     let classes: [String]
-    private let minimumShare: Double
-    private let minimumMargin: Double
+    let sha256: String
+    let minimumShare: Double
+    let minimumMargin: Double
     private let trees: [[Node]]
 
     private enum Node: Decodable, Sendable {
@@ -76,8 +78,9 @@ struct SurfaceEstimateModel: Sendable {
         for tree in document.trees {
             try validate(tree, classCount: document.classes.count)
         }
-        return Self(hand: document.hand, classes: document.classes, minimumShare: document.minimumShare,
-                    minimumMargin: document.minimumMargin, trees: document.trees)
+        let fingerprint = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return Self(hand: document.hand, classes: document.classes, sha256: fingerprint,
+                    minimumShare: document.minimumShare, minimumMargin: document.minimumMargin, trees: document.trees)
     }
 
     private static func validate(_ tree: [Node], classCount: Int) throws {

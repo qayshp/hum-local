@@ -117,6 +117,19 @@ The app stores the imported model locally under the connected brush's iPhone Blu
 
 In a software comparison against scikit-learn, the Swift evaluator matched the desktop model on 160 held-out synthetic windows at three pairs of vote thresholds. Both direct inference and inference from the original motion packets agreed on surface estimates and abstentions. The comparison exercises the same calculation on both platforms. Accuracy on observed human brushings still needs separate trials.
 
+## Audit the iPhone's recorded surface decisions
+
+After **Record experimental estimate trial**, choose **Export latest motion recording**. The JSON retains the raw packets, the model fingerprint and thresholds, and each completed 50-packet window's votes and candidate surface. An uncertain window saves an explicit null estimate. Give a separate observer the brushing task and use the same [interval CSV](#label-an-existing-capture) to record the surfaces they see. Use the iPhone capture's receipt clock to line up the notes. Only windows fully inside a single observer interval receive an actual surface label.
+
+```sh
+python -m hum_local.iphone_feedback private/iphone-motion.json private/observer.csv \
+  --model private/surface-model.json > private/iphone-feedback.json
+```
+
+The report keeps the shown prompt, the observer's surface, and the model's estimate separately. Read the counts of uncertain and unobserved windows alongside right and wrong estimates. When someone brushes a different surface from the prompt, a model estimate equal to the prompt counts as a false prompt match. Results for surfaces outside the calibration remain identifiable. These are counts of completed estimator windows. How long an estimate stayed visible and overall brushing coverage require separate measurements.
+
+With `--model`, the audit checks the original model's SHA-256, brushing hand, trained classes, and thresholds. It also verifies that each saved window points to contiguous motor-on packets with one prompt and that its recorded decision matches its recorded votes. Keep the original model and recording to reproduce the trial. Earlier guided-motion recordings can still be replayed or observer-labeled. Create a recording with **Record experimental estimate trial** to collect these on-phone decisions.
+
 ## Test when to withhold feedback
 
 Add `--feedback` to compare fixed vote thresholds on the same held-out groups. For each threshold the report counts when the model gave a prediction, when it abstained, and how often it would have credited a deliberately wrong surface. Read the per-group counts as well as the aggregate. An empty result for issued feedback means the filter suppressed every estimate. It provides no measure of accuracy. Vote share is the fraction assigned by the forest and the margin is its difference from the second-highest share. Neither is a calibrated probability that the brushing was correct.

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import HumCoach
@@ -26,6 +27,7 @@ final class MotionCaptureTests: XCTestCase {
         XCTAssertEqual((document["gyroscope_scale"] as? NSNumber)?.floatValue, 61.037018)
         XCTAssertEqual((document["magnetometer_scale"] as? NSNumber)?.floatValue, 0.396741)
         XCTAssertEqual(document["stop_confirmed"] as? Bool, false)
+        XCTAssertNil(document["surface_estimates"])
         XCTAssertEqual(capture.sampleCount, 2)
         let events = try XCTUnwrap(document["events"] as? [[String: Any]])
         XCTAssertEqual(events.compactMap { $0["elapsed_ms"] as? Int }, [4, 4, 23, 24])
@@ -62,6 +64,7 @@ final class MotionCaptureTests: XCTestCase {
 
         let document = try object(capture.encoded(stopConfirmed: true))
         XCTAssertEqual(document["version"] as? Int, 2)
+        XCTAssertNil(document["surface_estimates"])
         let events = try XCTUnwrap(document["events"] as? [[String: Any]])
         XCTAssertEqual(events.compactMap { $0["elapsed_ms"] as? Int }, [0, 1000, 1000, 8500, 8500, 8520, 20000, 132500])
         let motionEvents = events.filter { $0["kind"] as? String == "motion" }
@@ -124,6 +127,71 @@ final class MotionCaptureTests: XCTestCase {
         XCTAssertTrue(eventLimited.isFull)
         eventLimited.recordMotion(beforeWrap, elapsedMS: MotionCapture.maximumEventCount)
         XCTAssertEqual(eventLimited.sampleCount, 0)
+    }
+
+    func testExperimentalExportLinksResultsToRawEventsAndRecordsExplicitAbstention() throws {
+        let model = try SurfaceEstimateModel.decode(modelData)
+        var capture = try MotionCapture(startedAt: started, leftHanded: false, sensitivityReply: reply(),
+                                        guidedSurfaces: true, surfaceModel: model)
+        var trial = GuidedSurfaceEstimateTrial(model: model, accelerometerScale: 0.5, gyroscopeScale: 0.25)
+        let prompt = "UpIncExt"
+        capture.recordMotion(beforeWrap, elapsedMS: 0)
+        capture.recordMotor(motorOn, elapsedMS: 0)
+        trial.updateMotor(active: true)
+        for index in 0..<100 {
+            let time = index * 20
+            let tick = UInt16(truncatingIfNeeded: index)
+            let axis = UInt16(bitPattern: index < 50 ? -20 : 20)
+            let packet = Data([UInt8(truncatingIfNeeded: tick), UInt8(tick >> 8),
+                               UInt8(truncatingIfNeeded: axis), UInt8(axis >> 8)]
+                              + [UInt8](repeating: 0, count: 16))
+            if index == 67 { capture.recordMotor(motorOn, elapsedMS: time) }
+            let rawIndex = try XCTUnwrap(capture.recordMotion(packet, elapsedMS: time, targetZone: prompt))
+            if let estimate = trial.feed(packet, at: time, prompt: prompt) {
+                capture.recordSurfaceEstimate(estimate, endingAt: rawIndex - 1)
+                capture.recordSurfaceEstimate(estimate, endingAt: rawIndex)
+                capture.recordSurfaceEstimate(estimate, endingAt: rawIndex)
+            }
+        }
+
+        let document = try object(capture.encoded(stopConfirmed: true))
+        XCTAssertEqual(document["version"] as? Int, 2)
+        let evidence = try XCTUnwrap(document["surface_estimates"] as? [String: Any])
+        XCTAssertEqual(evidence["version"] as? Int, 1)
+        let expectedDigest = SHA256.hash(data: modelData).map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(evidence["model_sha256"] as? String, expectedDigest)
+        XCTAssertEqual(evidence["classes"] as? [String], ["LoIncExt", "UpIncExt"])
+        XCTAssertEqual(evidence["min_vote_share"] as? Double, 0.65)
+        XCTAssertEqual(evidence["min_vote_margin"] as? Double, 0.15)
+        let windows = try XCTUnwrap(evidence["windows"] as? [[String: Any]])
+        XCTAssertEqual(windows.compactMap { $0["end_event_index"] as? Int }, [51, 102])
+        XCTAssertEqual(windows[0]["estimated_zone"] as? String, "LoIncExt")
+        XCTAssertEqual(windows[0]["votes"] as? [Double], [0.8, 0.2])
+        XCTAssertTrue(windows[1]["estimated_zone"] is NSNull)
+        XCTAssertEqual(windows[1]["votes"] as? [Double], [0.5, 0.5])
+        let events = try XCTUnwrap(document["events"] as? [[String: Any]])
+        XCTAssertEqual(events.count, 103)
+        XCTAssertEqual(events[51]["elapsed_ms"] as? Int, 980)
+        XCTAssertEqual(events[102]["elapsed_ms"] as? Int, 1980)
+        XCTAssertEqual(events[69]["kind"] as? String, "motor")
+    }
+
+    func testShortExperimentalTrialKeepsEmptyEvidence() throws {
+        let model = try SurfaceEstimateModel.decode(modelData)
+        var capture = try MotionCapture(startedAt: started, leftHanded: false, sensitivityReply: reply(),
+                                        guidedSurfaces: true, surfaceModel: model)
+        capture.recordMotion(beforeWrap, elapsedMS: 0)
+        let document = try object(capture.encoded(stopConfirmed: false))
+        let evidence = try XCTUnwrap(document["surface_estimates"] as? [String: Any])
+        XCTAssertEqual((evidence["windows"] as? [Any])?.count, 0)
+    }
+
+    private var modelData: Data {
+        Data(#"""
+        {"format":"hum-local-iphone-zone-model","version":1,"brush_model":"HE1","hand":"right",
+         "classes":["LoIncExt","UpIncExt"],"min_vote_share":0.65,"min_vote_margin":0.15,
+         "trees":[[{"feature":0,"threshold":0,"left":1,"right":2},{"votes":[0.8,0.2]},{"votes":[0.5,0.5]}]]}
+        """#.utf8)
     }
 
     private func reply(accelerometer: Float = 0.488296, gyroscope: Float = 61.037018,

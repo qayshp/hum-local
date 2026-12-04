@@ -281,7 +281,7 @@ final class CoachModel {
                 return
             }
             let capture = try MotionCapture(startedAt: wallTime(), leftHanded: leftHanded, sensitivityReply: scales,
-                                            guidedSurfaces: guidedSurfaces)
+                                            guidedSurfaces: guidedSurfaces, surfaceModel: surfaceModel)
             motionCapture = capture
             if let surfaceModel {
                 let factors = capture.estimationScales
@@ -333,9 +333,17 @@ final class CoachModel {
         guard motionTrialID == id else { return }
         let target = isGuidedMotionTrial && !guidedMotionStopRequested ? timer.surfacePrompt?.zone : nil
         let elapsedMS = motionElapsedMS
-        motionCapture?.recordMotion(data, elapsedMS: elapsedMS, targetZone: target)
-        surfaceTrial?.feed(data, at: elapsedMS, prompt: estimationPrompt)
-        publishSurfaceFeedback()
+        let index = motionCapture?.recordMotion(data, elapsedMS: elapsedMS, targetZone: target)
+        if motionTrialPhase == .recording, surfaceTrial != nil {
+            if let index {
+                if let estimate = surfaceTrial?.feed(data, at: elapsedMS, prompt: estimationPrompt) {
+                    motionCapture?.recordSurfaceEstimate(estimate, endingAt: index)
+                }
+            } else {
+                surfaceTrial?.resetWindow()
+            }
+            publishSurfaceFeedback()
+        }
         if let count = motionCapture?.sampleCount, count != motionSampleCount, count == 1 || count.isMultiple(of: 25) {
             motionSampleCount = count
         }

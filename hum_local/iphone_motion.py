@@ -29,6 +29,7 @@ class CaptureSample:
     sample: ImuSample
     paused: bool
     motor_epoch: int
+    event_index: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +43,7 @@ class IPhoneCapture:
     gyroscope_scale: float
     magnetometer_scale: float
     samples: tuple[CaptureSample, ...]
+    surface_estimates: object | None = None
 
 
 def _unique_fields(pairs):
@@ -59,7 +61,7 @@ def _motion_samples(events, guided):
     paused = True
     motor_epoch = 0
 
-    for event in events:
+    for event_index, event in enumerate(events):
         if not isinstance(event, dict):
             raise ValueError("Expected an iPhone motion or motor event.")
         arrival, kind, raw_hex = (event.get(name) for name in ("elapsed_ms", "kind", "raw_hex"))
@@ -96,7 +98,7 @@ def _motion_samples(events, guided):
                 raise ValueError("The iPhone capture contains a duplicate or out-of-order sensor tick.")
             elapsed += delta * MOTION_TICK_MS
         last_tick = sample.tick
-        samples.append(CaptureSample(arrival, elapsed, target, raw_hex, sample, paused, motor_epoch))
+        samples.append(CaptureSample(arrival, elapsed, target, raw_hex, sample, paused, motor_epoch, event_index))
     if not samples:
         raise ValueError("The iPhone capture contains no motion samples.")
     if len(samples) > MAX_SAMPLES:
@@ -134,7 +136,8 @@ def decode_iphone_capture(data: bytes) -> IPhoneCapture:
     version = capture["version"]
     return IPhoneCapture(version, sha256(data).hexdigest(), started_at, capture["stop_confirmed"],
                          "left" if capture["left_handed"] else "right", capture["accelerometer_scale"],
-                         capture["gyroscope_scale"], magnetometer, _motion_samples(events, version == 2))
+                         capture["gyroscope_scale"], magnetometer, _motion_samples(events, version == 2),
+                         capture.get("surface_estimates"))
 
 
 def read_iphone_capture(path) -> IPhoneCapture:
