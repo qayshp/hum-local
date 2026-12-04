@@ -1,6 +1,8 @@
 # Hum Local for Windows
 
-Choose the ZIP matching your computer's system type. Windows lists it in **Settings → System → About**. Use `arm64` for an ARM-based PC and `amd64` for an Intel or AMD x64 PC.
+Download the ZIP that matches your computer's system type. Windows lists it in **Settings → System → About**. Use `arm64` for an ARM-based PC and `amd64` for an Intel or AMD x64 PC. The `-iphone-recovery.zip` includes the coach, history viewer, and iPhone backup recovery app. [Windows downloads](https://github.com/qayshp/hum-local/releases)
+
+Each preview ZIP has a companion `.sha256` checksum. The `build-info.json` inside identifies the source commit, Windows architecture, and Python version.
 
 1. Extract the whole ZIP to a short folder path such as `C:\HumLocal`. Open the extracted top-level folder. The bundled recovery dependencies can exceed the Windows path limit when extracted deep inside other folders.
 2. Double-click **Coach demo.cmd** for the 15-second demonstration.
@@ -24,7 +26,7 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 
 When browsing a Hum Local database, select **Save original recording** to export the receipt's exact bytes. The viewer lists unrecognized file formats alongside decoded brushings and leaves their measurements blank. [Stored brushing archives](https://github.com/qayshp/hum-local/blob/main/docs/android-ble.md#keep-a-durable-archive)
 
-An HE1 archive scored with the offline Android model also shows the default coverage for each scored recording. Select the row and choose **View surface times** to see the model's per-surface measurements. The row keeps the motor-on time from the brush, and the detail shows the separate duration computed by the model. [Add coverage to a saved archive](android-offline-scorer.md#add-coverage-to-a-family-archive)
+An HE1 archive scored with the offline Android model also shows the default coverage for each scored recording. Select the row and choose **View surface times** to see the model's per-surface measurements. The row keeps the motor-on time from the brush, and the detail shows the separate duration computed by the model. [Add coverage to a saved archive](https://github.com/qayshp/hum-local/blob/main/docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
 
 Use **Open phone history** to select one of these sources.
 

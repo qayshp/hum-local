@@ -16,7 +16,7 @@ On ARM64 Android 15 or later, **Hum Local** can save one Classic brushing or try
 
 On an Apple Silicon Mac, the offline emulator tool can add those same check-ups to a Hum Coach iPhone backup. It reads the model from the local XAPK and writes a scored backup that the iPhone can restore. [Score an iPhone backup on the Mac](docs/android-offline-scorer.md#score-a-hum-coach-phone-backup-on-the-mac)
 
-On Windows, a portable build includes the Python runtime and Bluetooth dependencies. Open `Coach.cmd` from the extracted folder. [Windows quick start and bundle builder](docs/windows-quickstart.md)
+On Windows, the portable ZIP includes the coach, history viewer, and iPhone backup recovery app with their runtimes. Extract the ZIP and open **Coach demo.cmd** to try it without a brush. [Windows downloads](https://github.com/qayshp/hum-local/releases) · [Windows quick start](docs/windows-quickstart.md)
 
 Install Python 3.11 or newer and run these from the checkout. A Python virtual environment keeps the Bluetooth dependency local to the project.
 

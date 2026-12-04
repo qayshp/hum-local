@@ -77,6 +77,8 @@ foreach ($entry in @('package.json', 'README.md', 'dist')) {
 $core = 'https://raw.githubusercontent.com/realm/realm-core/cccb3ca9e26ec452a29f2f0d4050d1e38b8a3d43'
 Get-VerifiedFile 'https://raw.githubusercontent.com/realm/realm-js/v20.2.0/LICENSE' (Join-Path $realm 'LICENSE') '69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b'
 Get-VerifiedFile "$core/THIRD-PARTY-NOTICES" (Join-Path $realm 'THIRD-PARTY-NOTICES') 'e3b0c149c0cee5e161777ba79b178ebfb6a457fdf18158f7a054152d77a5bf56'
+# The published @realm/fetch package carries Apache headers in its source files.
+Copy-Item -LiteralPath (Join-Path $realm 'LICENSE') -Destination (Join-Path $modules '@realm/fetch/LICENSE')
 
 $addonArchive = Join-Path $Build 'realm-v20.2.0-napi-v6-win32-x64.tar.gz'
 $addonUrl = 'https://static.realm.io/realm-js-prebuilds/20.2.0/realm-v20.2.0-napi-v6-win32-x64.tar.gz'
