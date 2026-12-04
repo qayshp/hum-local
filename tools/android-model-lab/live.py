@@ -5,25 +5,19 @@ from hashlib import sha256
 import json
 import math
 from pathlib import Path
-import re
 import struct
 import subprocess
 from zipfile import BadZipFile
 
 from replay import AndroidReplay, archived_code, replay_arguments, write_report
+from hum_local.iphone_motion import MOTION_TICK_MS, decode_iphone_capture
 from hum_local.legacy_history import ZONES
-from hum_local.motor import decode_motor_status
 from hum_local.sensors import decode_raw
 
 
 MAX_INPUT_BYTES = 2_000_000
 MAX_SAMPLES = 15_000
 MAX_ELAPSED_MS = 300_000
-MAX_IPHONE_EVENTS = 10_000
-MAX_IPHONE_SAMPLES = 9_000
-IPHONE_PACKET_HEX_LENGTHS = {"motion": (40, 40), "motor": (6, 1024)}
-MOTION_TICK_MS = 20
-LOWERCASE_HEX = re.compile(r"[0-9a-f]+")
 FIXTURES = ("moving", "retargeted", "stationary", "paused")
 
 
@@ -94,13 +88,6 @@ def load_motion(path, fixture):
     return packet, validate_motion(json.loads(packet))
 
 
-def unique_fields(pairs):
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ValueError("The iPhone capture repeats a JSON field.")
-    return fields
-
-
 class CaptureTargetError(ValueError):
     """The CLI target option does not match the capture's version."""
 
@@ -133,82 +120,26 @@ def guided_samples(samples):
 
 def load_iphone_motion(path, target=None):
     """Convert an iPhone motion capture to the Android replay input format."""
-    captured_bytes = read_motion_packet(path)
-    capture = json.loads(captured_bytes, object_pairs_hook=unique_fields)
-    if (not isinstance(capture, dict) or capture.get("format") != "hum-local-motion-capture"
-            or type(capture.get("version")) is not int or capture["version"] not in (1, 2)):
-        raise ValueError("Expected a version 1 or 2 Hum Coach iPhone motion capture.")
-    guided = capture["version"] == 2
+    capture = decode_iphone_capture(read_motion_packet(path))
+    guided = capture.version == 2
     if guided:
         if target is not None:
             raise CaptureTargetError("Omit --target-zone for a guided iPhone capture to use its recorded targets.")
     elif target not in ZONES:
         raise CaptureTargetError("Version 1 --iphone-motion requires --target-zone from the controlled brushing trial.")
-    if type(capture.get("brush_model_code")) is not int or capture["brush_model_code"] != 6:
-        raise ValueError("The iPhone capture must identify a Hum Electric HE1 brush.")
-    started_at = capture.get("started_at_unix_s")
-    if (type(started_at) not in (int, float) or (type(started_at) is float and not math.isfinite(started_at))
-            or type(capture.get("left_handed")) is not bool or type(capture.get("stop_confirmed")) is not bool):
-        raise ValueError("Invalid iPhone capture start time, handedness, or stop status.")
-    magnetometer = capture.get("magnetometer_scale")
-    if type(magnetometer) not in (int, float) or not 0 <= magnetometer < math.inf:
-        raise ValueError("Invalid iPhone capture magnetometer scale.")
-    events = capture.get("events")
-    if not isinstance(events, list) or not 1 <= len(events) <= MAX_IPHONE_EVENTS:
-        raise ValueError("The iPhone capture needs a bounded, nonempty event list.")
 
-    samples = []
-    last_arrival = -1
-    last_tick = None
-    elapsed = 0
-    paused = True
-    for event in events:
-        if not isinstance(event, dict):
-            raise ValueError("Expected an iPhone motion or motor event.")
-        arrival, kind, raw_hex = (event.get(name) for name in ("elapsed_ms", "kind", "raw_hex"))
-        if type(arrival) is not int or arrival < 0 or arrival < last_arrival:
-            raise ValueError("The iPhone capture contains invalid or out-of-order event times.")
-        last_arrival = arrival
-        if not isinstance(kind, str) or kind not in IPHONE_PACKET_HEX_LENGTHS:
-            raise ValueError("Unknown iPhone capture event kind.")
-        minimum, maximum = IPHONE_PACKET_HEX_LENGTHS[kind]
-        if (not isinstance(raw_hex, str) or not minimum <= len(raw_hex) <= maximum
-                or len(raw_hex) % 2 != 0 or not LOWERCASE_HEX.fullmatch(raw_hex)):
-            raise ValueError("The iPhone event needs original packet bytes of the expected size in lowercase hexadecimal.")
-        raw = bytes.fromhex(raw_hex)
-        if kind == "motor":
-            if guided and "target_zone" in event:
-                raise ValueError("A recorded target belongs on an iPhone motion packet.")
-            # Keep callback order, including ties in the host elapsed time.
-            motor = decode_motor_status(raw)
-            if motor is None:
-                raise ValueError("The iPhone capture contains an invalid motor notification.")
-            paused = not (motor.session_active and motor.motor_on)
-        else:
-            sample_target = event.get("target_zone") if guided else target
-            if sample_target is not None and (not isinstance(sample_target, str) or sample_target not in ZONES):
-                raise ValueError("The guided iPhone capture contains an invalid target surface.")
-            tick = decode_raw(raw).tick
-            if last_tick is not None:
-                delta = (tick - last_tick) & 0xFFFF
-                if not 0 < delta <= 0x7FFF:
-                    raise ValueError("The iPhone capture contains a duplicate or out-of-order sensor tick.")
-                elapsed += delta * MOTION_TICK_MS
-            last_tick = tick
-            samples.append({"elapsed_ms": elapsed, "target_zone": sample_target, "paused": paused, "raw_hex": raw_hex})
-
-    if len(samples) > MAX_IPHONE_SAMPLES:
-        raise ValueError("The iPhone capture exceeds 9000 motion samples.")
+    samples = [{"elapsed_ms": sample.sensor_elapsed_ms, "target_zone": sample.target_zone if guided else target,
+                "paused": sample.paused, "raw_hex": sample.raw_hex} for sample in capture.samples]
     provenance = {"source": "iPhone guided motion capture" if guided else "iPhone motion capture",
-                  "capture_sha256": sha256(captured_bytes).hexdigest(),
-                  "capture_stop_confirmed": capture["stop_confirmed"]}
+                  "capture_sha256": capture.capture_sha256,
+                  "capture_stop_confirmed": capture.stop_confirmed}
     if guided:
         samples, guidance = guided_samples(samples)
         provenance.update(guidance)
     else:
         provenance["target_zone"] = target
-    motion = {"version": 1, "accelerometer_scale": capture.get("accelerometer_scale"),
-              "gyroscope_scale": capture.get("gyroscope_scale"), "samples": samples}
+    motion = {"version": 1, "accelerometer_scale": capture.accelerometer_scale,
+              "gyroscope_scale": capture.gyroscope_scale, "samples": samples}
     validate_motion(motion)
     packet = json.dumps(motion, separators=(",", ":"), allow_nan=False).encode()
     if len(packet) > MAX_INPUT_BYTES:

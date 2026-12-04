@@ -11,6 +11,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from hum_local.iphone_motion import read_iphone_capture
+
 
 LAB = Path(__file__).resolve().parents[1] / "tools" / "android-model-lab"
 SPEC = spec_from_file_location("hum_live_iphone_test", LAB / "live.py")
@@ -67,6 +69,25 @@ class IPhoneMotionReplayTests(TestCase):
         self.assertEqual(provenance, {"source": "iPhone motion capture", "capture_sha256": sha256(original).hexdigest(),
                                       "capture_stop_confirmed": False, "target_zone": "UpIncExt"})
         self.assertEqual(self.capture.read_bytes(), original)
+
+    def test_shared_reader_preserves_arrival_clock_and_between_sample_motor_transitions(self):
+        document = self.document | {"version": 2, "left_handed": False, "stop_confirmed": True, "events": [
+            motion(65535, 20), motor("210101", 20), dict(motion(0, 20), target_zone="UpIncExt"),
+            motor("210101", 20), dict(motion(1, 20), target_zone="UpIncExt"),
+            motor("210100", 21), motor("210101", 21), dict(motion(2, 21), target_zone="LoMolLeOcc"),
+            motor("210000", 21), motion(3, 21),
+        ]}
+        original = self.write_capture(document)
+        capture = read_iphone_capture(self.capture)
+        self.assertEqual((capture.version, capture.stop_confirmed, capture.hand), (2, True, "right"))
+        self.assertEqual(capture.capture_sha256, sha256(original).hexdigest())
+        self.assertEqual([sample.arrival_ms for sample in capture.samples], [20, 20, 20, 21, 21])
+        self.assertEqual([sample.sensor_elapsed_ms for sample in capture.samples], [0, 20, 40, 60, 80])
+        self.assertEqual([sample.paused for sample in capture.samples], [True, False, False, False, True])
+        self.assertEqual([sample.motor_epoch for sample in capture.samples], [0, 1, 1, 3, 4])
+        self.assertEqual([sample.target_zone for sample in capture.samples],
+                         [None, "UpIncExt", "UpIncExt", "LoMolLeOcc", None])
+        self.assertEqual(capture.samples[1].sample.accel, (0, 1, 2))
 
     def test_replays_recorded_targets_and_trims_only_the_unlabeled_edges(self):
         document = self.guided_document()
@@ -136,6 +157,7 @@ class IPhoneMotionReplayTests(TestCase):
             {"events": [True]},
             {"events": [motion(8, True)]},
             {"events": [motion(8, -1)]},
+            {"events": [motion(8, 1 << 63)]},
             {"events": [motion(8, 10), motion(9, 9)]},
             {"events": [motor("220101", 10), motion(8, 11)]},
             {"events": [motor("210101" + "00" * 510, 10), motion(8, 11)]},
@@ -171,6 +193,12 @@ class IPhoneMotionReplayTests(TestCase):
             destination.truncate(live.MAX_INPUT_BYTES + 1)
         with self.assertRaisesRegex(ValueError, "exceeds the replay limit"):
             live.load_iphone_motion(self.capture, "UpIncExt")
+
+    def test_shared_reader_rejects_excessive_json_nesting(self):
+        self.write_capture()
+        with (patch("hum_local.iphone_motion.json.loads", side_effect=RecursionError),
+              self.assertRaisesRegex(ValueError, "nested too deeply")):
+            read_iphone_capture(self.capture)
 
     def test_cli_requires_target_only_with_capture_and_a_single_input(self):
         self.write_capture()

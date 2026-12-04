@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import tempfile
 
+from .iphone_motion import read_iphone_capture
 from .legacy_history import ZONES
 from .sensors import decode_raw
 
@@ -72,6 +73,33 @@ def check_scales(row):
     return factors
 
 
+def sample_values(sample):
+    return {"tick": sample.tick, "accel": list(sample.accel), "gyro": list(sample.gyro),
+            "magnetometer": list(sample.magnetometer)}
+
+
+def emit_sample(output, session, profile, index, item, elapsed, raw, prompt, split, **timing):
+    if split:
+        item.segments += 1
+    if item.samples == 0:
+        item.first_elapsed_s = elapsed
+    item.samples += 1
+    item.last_elapsed_s = elapsed
+    prompt_field = {"prompted_zone": prompt} if prompt else {}
+    emit(output, event="sample", session=session, profile=profile, interval=index + 1,
+         segment=item.segments, elapsed_s=elapsed, **raw, actual_zone=item.actual_zone, **prompt_field, **timing)
+
+
+def finish_labels(output, intervals, session, profile, unknown_packets, **metadata):
+    total = sum(item.samples for item in intervals)
+    if not total:
+        raise ValueError("No valid IMU packets fell within the confirmed intervals.")
+    for i, item in enumerate(intervals, 1):
+        emit(output, event="interval_summary", session=session, profile=profile, interval=i, **asdict(item))
+    return {"session": session, "profile": profile, "labeled_samples": total,
+            "intervals": len(intervals), "unknown_packets_in_capture": unknown_packets, **metadata}
+
+
 def write_labels(capture, output, intervals, session):
     index = 0
     profile = None
@@ -119,40 +147,67 @@ def write_labels(capture, output, intervals, session):
                         previous_tick = None
                     continue
                 sample = decode_raw(packet)
-                raw = {"tick": sample.tick, "accel": list(sample.accel), "gyro": list(sample.gyro),
-                       "magnetometer": list(sample.magnetometer)}
+                raw = sample_values(sample)
                 if any(key in row and row[key] != value for key, value in raw.items()):
                     raise ValueError("stored IMU values disagree with the packet bytes")
                 if not active:
                     continue
                 item = intervals[index]
-                if (previous_tick is None or sample.tick != (previous_tick + 1) % 65536
-                        or elapsed - item.last_elapsed_s > 0.25):
-                    item.segments += 1
-                if item.samples == 0:
-                    item.first_elapsed_s = elapsed
-                item.samples += 1
-                item.last_elapsed_s = elapsed
+                split = (previous_tick is None or sample.tick != (previous_tick + 1) % 65536
+                         or elapsed - item.last_elapsed_s > 0.25)
                 previous_tick = sample.tick
-                prompt = {"prompted_zone": item.prompted_zone} if item.prompted_zone else {}
-                emit(output, event="sample", session=session, profile=alias, interval=index + 1,
-                     segment=item.segments, elapsed_s=elapsed, **raw,
-                     actual_zone=item.actual_zone, **prompt)
+                emit_sample(output, session, alias, index, item, elapsed, raw, item.prompted_zone, split)
             except (ValueError, OverflowError) as error:
                 raise ValueError(f"Capture line {number}: {error}") from error
-    total = sum(item.samples for item in intervals)
-    if not total:
-        raise ValueError("No valid IMU packets fell within the confirmed intervals.")
-    for i, item in enumerate(intervals, 1):
-        emit(output, event="interval_summary", session=session, profile=profile, interval=i,
-             **asdict(item))
-    return {"session": session, "profile": profile, "labeled_samples": total,
-            "intervals": len(intervals), "unknown_packets_in_capture": unknown_packets}
+    return finish_labels(output, intervals, session, profile, unknown_packets)
 
 
-def annotate(capture: Path, labels: Path, destination: Path, session: str):
+def write_iphone_labels(path, output, intervals, session, profile):
+    capture = read_iphone_capture(path)
+    metadata = {"capture_sha256": capture.capture_sha256, "capture_version": capture.version,
+                "capture_stop_confirmed": capture.stop_confirmed}
+    emit(output, event="sensor_scales", session=session, profile=profile, hand=capture.hand,
+         factors={"accel": capture.accelerometer_scale, "gyro": capture.gyroscope_scale,
+                  "magnetometer": capture.magnetometer_scale}, **metadata)
+    index = 0
+    previous = None
+    motor_off = 0
+    for motion in capture.samples:
+        elapsed = motion.arrival_ms / 1000
+        while index < len(intervals) and elapsed >= intervals[index].end_s:
+            index += 1
+            previous = None
+        if index == len(intervals):
+            break
+        item = intervals[index]
+        if elapsed < item.start_s:
+            continue
+        if motion.paused:
+            motor_off += 1
+            previous = None
+            continue
+        if capture.version == 1:
+            prompt = item.prompted_zone
+        else:
+            prompt = motion.target_zone
+            if item.prompted_zone is not None and item.prompted_zone != prompt:
+                raise ValueError(f"Observer interval {index + 1} has a prompt that differs from the recorded iPhone prompt.")
+        split = (previous is None or motion.motor_epoch != previous.motor_epoch
+                 or motion.sample.tick != (previous.sample.tick + 1) % 65536
+                 or motion.arrival_ms - previous.arrival_ms > 250
+                 or motion.target_zone != previous.target_zone)
+        emit_sample(output, session, profile, index, item, elapsed, sample_values(motion.sample), prompt, split,
+                    sensor_elapsed_ms=motion.sensor_elapsed_ms)
+        previous = motion
+    return finish_labels(output, intervals, session, profile, 0, motor_off_samples_in_intervals=motor_off,
+                         **metadata)
+
+
+def annotate(capture: Path, labels: Path, destination: Path, session: str, *, profile: str | None = None):
     if not session.strip():
         raise ValueError("Supply a stable session ID for this capture.")
+    if profile is not None and not profile.strip():
+        raise ValueError("Supply a stable brush alias for the iPhone capture.")
     if destination.exists():
         raise FileExistsError(f"Choose a new output path. {destination} already exists.")
     intervals = intervals_from(labels)
@@ -161,7 +216,8 @@ def annotate(capture: Path, labels: Path, destination: Path, session: str):
     temporary = Path(output.name)
     try:
         with output:
-            report = write_labels(capture, output, intervals, session)
+            report = (write_labels(capture, output, intervals, session) if profile is None
+                      else write_iphone_labels(capture, output, intervals, session, profile))
         if os.name == "nt":
             os.rename(temporary, destination)  # On Windows this fails if the target exists.
         else:
@@ -173,13 +229,14 @@ def annotate(capture: Path, labels: Path, destination: Path, session: str):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("capture", type=Path, help="JSONL from hum-local imu")
+    parser.add_argument("capture", type=Path, help="desktop IMU JSONL, or a Hum Coach iPhone capture with --profile")
     parser.add_argument("intervals", type=Path, help="observer's interval CSV")
     parser.add_argument("--session", required=True, help="stable identifier for the original brushing")
+    parser.add_argument("--profile", help="local brush alias for an iPhone JSON capture")
     parser.add_argument("--out", required=True, type=Path, help="new labeled JSONL file")
     args = parser.parse_args(argv)
     try:
-        print(json.dumps(annotate(args.capture, args.intervals, args.out, args.session)))
+        print(json.dumps(annotate(args.capture, args.intervals, args.out, args.session, profile=args.profile)))
     except (OSError, ValueError, csv.Error) as error:
         print(f"hum-local labels: {error}", file=sys.stderr)
         return 1

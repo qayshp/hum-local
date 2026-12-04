@@ -115,3 +115,39 @@ class LocalEvaluation(unittest.TestCase):
                 stream.write("two,HE1,copy.jsonl\n")
             with self.assertRaisesRegex(ValueError, "Identical motion samples"):
                 self.run_study(manifest)
+
+    def test_disjoint_ranges_of_one_original_capture_cannot_supply_two_holdouts(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = self.make_trials(root, ["one"])
+            source = root / "labeled0.jsonl"
+            rows = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]
+            for part, start in enumerate((50, 100)):
+                ticks = set(range(start, start + 50)) | set(range(start + 150, start + 200))
+                with (root / f"part{part}.jsonl").open("w", encoding="utf-8") as stream:
+                    print(json.dumps(dict(rows[0], capture_sha256="a" * 64, session=f"visit{part}")), file=stream)
+                    for row in rows:
+                        if row["event"] == "sample" and row["tick"] in ticks:
+                            print(json.dumps(dict(row, session=f"visit{part}")), file=stream)
+            for personal, second in ((False, "two"), (True, "one")):
+                with self.subTest(personal=personal):
+                    manifest.write_text(f"subject,model,file\none,HE1,part0.jsonl\n{second},HE1,part1.jsonl\n",
+                                        encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "same original motion capture.*manifest row 3"):
+                        self.run_study(manifest, personal, feedback=personal)
+
+    def test_original_fingerprint_must_be_lowercase_sha256_when_present(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = self.make_trials(root, ["one", "two"])
+            labeled = root / "labeled1.jsonl"
+            metadata, samples = labeled.read_text(encoding="utf-8").split("\n", 1)
+            for invalid in (None, 123, "", "a" * 63, "A" * 64, "g" * 64):
+                with self.subTest(invalid=invalid):
+                    changed = dict(json.loads(metadata), capture_sha256=invalid)
+                    labeled.write_text(f"{json.dumps(changed)}\n{samples}", encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "line 1: invalid original motion capture SHA-256"):
+                        self.run_study(manifest)
+            changed = dict(json.loads(metadata), capture_sha256="f" * 64)
+            labeled.write_text(f"{json.dumps(changed)}\n{samples}", encoding="utf-8")
+            self.assertEqual(self.run_study(manifest)["sessions"], 2)

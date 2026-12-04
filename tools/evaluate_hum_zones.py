@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 
 import numpy as np
@@ -14,6 +15,10 @@ from zone_feedback import DEFAULT_THRESHOLDS, accepts_vote
 
 
 def read_capture(path, subject, model, personal):
+    return _read_capture(path, subject, model, personal)[:-1]
+
+
+def _read_capture(path, subject, model, personal):
     windows = []
     prompts = {}
     motion_hash = hashlib.sha256()
@@ -23,6 +28,7 @@ def read_capture(path, subject, model, personal):
     identity = None
     factors = None
     hand = None
+    source_hash = None
     discarded = 0
     with path.open(encoding="utf-8-sig") as stream:
         for number, line in enumerate(stream, 1):
@@ -42,11 +48,15 @@ def read_capture(path, subject, model, personal):
                     hand = row.get("hand")
                     if not np.isfinite(factors).all() or np.any(factors == 0):
                         raise ValueError("invalid sensor scale")
+                    if "capture_sha256" in row:
+                        source_hash = row["capture_sha256"]
+                        if not isinstance(source_hash, str) or re.fullmatch(r"[0-9a-f]{64}", source_hash) is None:
+                            raise ValueError("invalid original motion capture SHA-256")
                     continue
                 if event == "interval_summary":
                     continue
                 if event != "sample" or factors is None:
-                    raise ValueError("expected labeled samples from an imu --with-scales capture")
+                    raise ValueError("expected labeled samples preceded by sensor scale metadata")
                 actual, prompt = row["actual_zone"], row.get("prompted_zone")
                 if actual not in ZONES or (prompt is not None and prompt not in ZONES):
                     raise ValueError("unknown mouth zone")
@@ -78,7 +88,7 @@ def read_capture(path, subject, model, personal):
                 raise ValueError(f"{path}, line {number}: {error}") from error
     if not windows:
         raise ValueError(f"{path}: no complete 50-sample labeled window")
-    return windows, prompts, discarded + len(samples), motion_hash.digest(), hand
+    return windows, prompts, discarded + len(samples), motion_hash.digest(), hand, source_hash
 
 
 @dataclass
@@ -95,6 +105,7 @@ class Study:
 def read_manifest(manifest, personal=False, require_matching_hand=False):
     windows, prompts, people, models, sessions, paths = [], {}, set(), set(), set(), set()
     capture_hashes = set()
+    source_hashes = set()
     hands = set()
     discarded = 0
     with manifest.open(encoding="utf-8-sig", newline="") as stream:
@@ -110,12 +121,17 @@ def read_manifest(manifest, personal=False, require_matching_hand=False):
                 raise ValueError("The same labeled file appears twice in the study")
             paths.add(path)
             try:
-                batch, labels, skipped, fingerprint, hand = read_capture(path, subject, model, personal)
+                batch, labels, skipped, fingerprint, hand, source_hash = _read_capture(path, subject, model, personal)
             except (OSError, ValueError, OverflowError) as error:
                 if require_matching_hand:
                     raise ValueError(f"Check labeled data and scale metadata for manifest row {reader.line_num}.") from error
                 raise
             hands.add(hand if hand in ("left", "right") else None)
+            if source_hash is not None:
+                if source_hash in source_hashes:
+                    raise ValueError("The same original motion capture appears twice in the study "
+                                     f"(manifest row {reader.line_num})")
+                source_hashes.add(source_hash)
             if fingerprint in capture_hashes:
                 raise ValueError("Identical motion samples appear in two study captures")
             capture_hashes.add(fingerprint)

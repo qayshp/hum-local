@@ -55,6 +55,21 @@ Build motion windows only within one `(profile, session, interval, segment)`. A 
 
 For accuracy estimates, hold out entire sessions. To assess transfer between people, hold out the person as well. Use only sensor-derived features as classifier inputs and use `actual_zone` for evaluation. Compare results with `prompted_zone` separately to see whether a model grants false credit on mismatched trials.
 
+## Label a Hum Coach iPhone recording
+
+Save a **Surfaces → Record guided motion** recording or a **Brush details → Motion trial** recording from a Hum Electric HE1. Give the original brushing its own session ID and the handle a private alias. An observer should record which surface was actually brushed and align their notes to a recognizable event, such as the first motor start. Leave uncertain boundaries unlabeled. In the JSON, `elapsed_ms` records when the phone received each packet. The clock starts just before the phone requests the motion stream. Convert these times to seconds for the CSV. The annotated file also keeps `sensor_elapsed_ms`, which follows the brush's nominal 20 ms tick and can differ from callback time. Keep the original file to preserve both clocks and the motor notifications. [Record and export iPhone motion](iphone-coach.md#record-a-motion-trial)
+
+```sh
+python -m hum_local.labels private/iphone-motion.json private/observer.csv \
+  --session he1-trial-01 --profile blue --out private/iphone-labeled.jsonl
+```
+
+In a guided recording, the app's displayed prompt becomes `prompted_zone`, and the observer-confirmed surface becomes `actual_zone`. Leave the CSV's optional `prompted_zone` blank to use the phone's prompts. If you supply that column, a value must match the recorded prompt throughout the labeled motor-on portion of the interval. In a version 1 single-surface recording, the optional CSV column is the source of the prompt. A motor-on interval without a prompt can still contribute observed surface samples.
+
+The join includes packets only while the iPhone observed an active motor. It starts a new segment across a motor transition, tick gap, host delay over 250 ms, new observer interval, or change of recorded prompt. A normal 16-bit tick wrap and receipts with the same host time preserve their order. Exported scales and raw motion counts feed the existing evaluator. The metadata keeps the original file's SHA-256 and whether the phone confirmed stopping the stream.
+
+In a software test, the join preserved 1,102 selected packets from a Swift-generated guided recording. It kept deliberately mismatched prompts and observer labels separate and split windows at motor, tick, and prompt changes. Four invented trials exercised both kinds of holdout. An attempt to use disjoint labels from the same original on both sides was rejected. The Android replay converter emitted identical input bytes and provenance before and after sharing the capture reader on the existing one-surface and 16-surface fixtures.
+
 ## Evaluate the household recordings
 
 The local evaluator learns and tests on the selected Hum recordings. It takes the sensitivity-scaled accelerometer and gyro readings from `--with-scales` captures, forms non-overlapping windows of 50 consecutive samples, and discards partial windows at a gap or label boundary. Only the six motion axes supply classifier features. It uses the same statistical features and classifier as the [public-data benchmark](independent-zones.md), with a freshly trained model in each fold. A Hum's scale factors and axis orientation may differ from a research sensor's.
@@ -74,7 +89,7 @@ python -m pip install numpy==2.5.5 scikit-learn==1.8.0
 python tools/evaluate_hum_zones.py private/study.csv
 ```
 
-This holds out each person's complete set of recordings. For a pilot with **one** adult and at least two separate brushings, use a one-person manifest and add `--personal` to hold out each whole brushing in turn. Vary the order of the observed surfaces between trials. The evaluator checks for repeated raw motion. Cropping the same brushing into multiple files can still leak samples across folds, so keep every original brushing together. Both modes print the number of complete windows, held-out results, a majority-class comparison, and counts of one-second windows that correctly or incorrectly matched the prompt. A zero denominator means that kind of trial was absent. The output is an offline evaluation of an anatomical prediction against an observer's label. Family accuracy and useful feedback for a child require evidence on the intended users and their actual brushes.
+This holds out each person's complete set of recordings. For a pilot with **one** adult and at least two separate brushings, use a one-person manifest and add `--personal` to hold out each whole brushing in turn. Vary the order of the observed surfaces between trials. The evaluator checks for repeated selected motion and rejects multiple files with the same original iPhone capture fingerprint, even if their observer intervals are disjoint. Keep each original brushing together when building the study. Both modes print the number of complete windows, held-out results, a majority-class comparison, and counts of one-second windows that correctly or incorrectly matched the prompt. A zero denominator means that kind of trial was absent. The output is an offline evaluation of an anatomical prediction against an observer's label. Family accuracy and useful feedback for a child require evidence on the intended users and their actual brushes.
 
 ## Try a locally trained model
 
