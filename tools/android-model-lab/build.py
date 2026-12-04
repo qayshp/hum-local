@@ -48,7 +48,10 @@ def manifest_for(work, standalone):
     if not standalone:
         return manifest
     tree = ElementTree.parse(manifest)
-    tree.getroot().set("package", "org.humlocal.coach")
+    root = tree.getroot()
+    root.set("package", "org.humlocal.coach")
+    root.set(ANDROID + "versionCode", "1")
+    root.set(ANDROID + "versionName", "0.1.0-preview.1")
     application = tree.find("application")
     application.set(ANDROID + "debuggable", "false")
     for activity in list(application.findall("activity")):
