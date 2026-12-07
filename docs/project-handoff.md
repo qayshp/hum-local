@@ -15,7 +15,7 @@
 
 ## Coordinate work across computers
 
-Use [GitHub](https://github.com/qayshp/hum-local) as the shared record. Both checkouts should fetch `origin` and verify their base against `origin/main` before starting work. Use separate branches for changes in progress on both machines. Link the tested commit, commands, fixture or source type, outcome, and remaining dependency when handing off. If a test changes the conclusion, update the relevant evidence page as well as the shared GitHub issue or PR. Keep passwords, family data, raw traces, phone backups, licensed archives and device identifiers in private local storage.
+Use [GitHub](https://github.com/qayshp/hum-local) as the shared record. Track the priority recovery work in [issue #1](https://github.com/qayshp/hum-local/issues/1). Both checkouts should fetch `origin` and verify their base against `origin/main` before starting work. Use separate branches for changes in progress on both machines. Link the tested commit, commands, fixture or source type, outcome, and remaining dependency when handing off. If a test changes the conclusion, update the relevant evidence page as well as the shared issue or PR. Keep passwords, family data, raw traces, phone backups, licensed archives and device identifiers in private local storage.
 
 | Machine | Next work | What to report |
 | --- | --- | --- |
