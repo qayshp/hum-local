@@ -1,10 +1,72 @@
-# Mac handoff for Colgate Connect on iOS
+# MacBook handoff for Hum Local
 
-Continue the iOS side of hum-local from the [GitHub repository](https://github.com/qayshp/hum-local). The goal is to acquire available iPhone releases of **Colgate Connect** through an Apple Account that already acquired the app, inventory the actual packages, and establish which iOS Bluetooth and offline brushing behaviors can be verified. The Windows project already communicates with hum electric handles over Bluetooth and has an Android protocol reference for comparison. [Release evidence](ios.md) · [Android GATT reference](android-ble.md) · [Live zone scoring](live-zones.md)
+Start from the current `main` branch of [qayshp/hum-local](https://github.com/qayshp/hum-local). The first MacBook task is to **preserve and verify recovery of existing Colgate Connect brushing history before December 11, 2026**, Colgate's U.S. account cutoff. The Mac recovery tools passed native Realm tests with encrypted and unencrypted synthetic backups. Recovery from an actual family iPhone remains unverified. [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement) · [Recovery evidence](ios-local-history.md) · [Cross-platform handoff](project-handoff.md)
 
-For the subsequent collection of older versions, see the [full iPhone archive and feature history](ios-release-history.md).
+## Preserve an iPhone backup first
 
-## Acquisition outcome
+1. In Finder, select the iPhone that used Colgate Connect. Use **General → Manage Backups** to archive any relevant existing backup before making a new one. If the phone is available, connect it by USB, unlock it, and have the owner respond to any Trust or passcode prompt. Choose **Back up all of the data on your iPhone to this Mac → Back Up Now**. Keep the existing encryption setting. Confirm the finished timestamp, then use **Manage Backups → Archive** and **Show in Finder** to preserve and locate the completed backup. [Create a Finder backup](https://support.apple.com/en-us/108796) · [Find and archive backups](https://support.apple.com/en-gb/108809)
+2. Use the single backup folder containing `Manifest.plist` and `Manifest.db`. Finder normally stores it under `~/Library/Application Support/MobileSync/Backup/`. An earlier SSH session received a macOS access denial there. If this recurs, check from the logged-in Mac desktop. In Finder, copy the **entire archived backup folder** to a private local folder the terminal can read. Preserve the original. A denied listing establishes an access problem. Verify whether a backup exists in Finder. A completed Apple Devices backup from Windows also works with the recovery tools. [macOS file-access controls](https://support.apple.com/guide/mac-help/control-access-to-files-and-folders-on-mac-mchld5a35146/mac) · [Windows recovery](ios-local-history.md#run-recovery-in-windows)
+3. While the stock app still opens, capture the important check-ups, including the displayed date, time, duration, coverage and relevant views of the mouth. Export Apple Health in parallel if brushing events may already be there. A completed computer backup can be inspected after cutoff. Capture the stock app screens while access still works. [Check-up screenshots](save-checkup-screens.md) · [Apple Health](apple-health.md)
+
+## Recover and verify brushing rows on macOS
+
+Use an Apple Silicon Mac with Python 3.11 or later and native Node.js. Run from the repository root. Replace the two example paths with the actual backup and a private local directory outside the checkout and backup. The Python extra supplies the encrypted-backup reader. Realm JS 20.2.0 is pinned. After installing the dependencies, the recovery runs offline. [Realm setup and recovery evidence](ios-local-history.md#recover-brushing-history-from-one-backup)
+
+```sh
+umask 077
+backup='/absolute/path/to/the/archived iPhone backup'
+private_dir='/absolute/path/to/local Hum history'
+mkdir -p "$private_dir"
+python3 -m venv "$private_dir/venv"
+. "$private_dir/venv/bin/activate"
+python -m pip install '.[ios-backup]'
+npm --prefix tools/ios-realm ci --ignore-scripts
+(cd tools/ios-realm/node_modules/realm && ../.bin/prebuild-install --runtime napi)
+python -m hum_local.ios_recover "$backup" "$private_dir/recovery-1" \
+  --reader "$PWD/tools/ios-realm/read.mjs"
+```
+
+Use a new output directory. Enter an encrypted archive's existing password at the hidden terminal prompt. The reader searches the verified `AppDomain-com.colgate.hum` and `AppDomainGroup-group.com.colgate.hum` backup domains for recognized database filenames. It checks the Realm header and inspects copies for `KLBrushing`, leaving the backup intact. [Domain, schema and recovery evidence](ios-local-history.md)
+
+| Outcome | Next check |
+| --- | --- |
+| `recovered` | Keep `iphone-brushings.jsonl` and `iphone-profile-evidence.json` privately. Check the selected database, row count, dates, durations and parsed surface data. Compare a few rows with known stock-app check-ups. Review profile links before assigning sessions. |
+| `ambiguous` | Rerun with `--realm DOMAIN 'APP_RELATIVE_PATH'` and a separate new output directory for each populated candidate. Compare dates and overlaps before combining them. |
+| `no_recoverable_brushings` | Review candidate statuses and domain file counts. Missing payloads, unreadable candidates, and readable Realm tables with zero brushings call for different follow-ups. This result describes the current search. Try another archived backup if available. |
+| Older Realm format | Retry with `--upgrade-copy`. The reader upgrades a disposable copy and retains the original. |
+| Backup or password unavailable | Preserve the existing archive and use the other sources below while the owner locates the backup or enters its password locally. |
+
+For diagnosis, [the lower-level backup inspector](ios-local-history.md#find-and-copy-one-database-candidate-manually) lists or copies candidates and takes `--encrypted` for encrypted backups. The [Realm reader](ios-local-history.md#inspect-or-export-brushing-rows) can report the schema of a copied database. After successful recovery, make a private report for Hum Coach. The Windows history viewer can open the brushing JSON Lines file directly. [Import the report through Files](iphone-coach.md#view-recovered-colgate-history)
+
+```sh
+python -m hum_local.ios_history_report \
+  "$private_dir/recovery-1/iphone-brushings.jsonl" \
+  "$private_dir/recovered-colgate-history.json"
+```
+
+## Other sources and what they preserve
+
+| Source | What it can preserve |
+| --- | --- |
+| Another archived Finder or Apple Devices backup | Older or missing Colgate rows, if present. Keep each backup's provenance. |
+| [Stock app check-up screenshots](save-checkup-screens.md) | Session details and surface feedback displayed while the app opens. |
+| [Apple Health export](apple-health.md) | Previously shared brushing intervals, source app and any available raw metadata. Family attribution and per-surface coverage remain unverified. |
+| [Weekly results emails](export-fields.md#recover-weekly-summaries-from-email) | Period-level averages and frequency. The separate personal-data PDFs tested contained account and profile details only. |
+| [A saved Watch store](ios-local-history.md#apple-watch-brushing-history-in-core-data) | Another local schema if a compatible SQLite store was preserved. Its presence in the family's backup and coverage interpretation remain unverified. |
+| [Pending Hum recordings](../README.md#read-stored-brushings) | Sessions that are still on a connected handle. Physical queue retention and successive selection await a disposable-brushing trial. |
+
+Keep real backups, credentials, Realm files, exports, screenshots and identifiers outside Git. Report sanitized facts such as whether a backup predates cutoff, whether its database could be read, aggregate row counts and whether dates, duration, surfaces and profile links were present. Distinguish real results from synthetic tests and access failures. [Share results through GitHub](project-handoff.md#coordinate-work-across-computers)
+
+## After the backup work
+
+- Verify the [exact signed Android preview](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator) on the Apple Silicon ARM64 Android emulator. Earlier ARM64 guest builds verified offline scoring and synthetic BLE. The published APK passed signature and package checks and still needs the runtime run.
+- Keep [iPhone motion capture](iphone-coach.md#record-a-motion-trial), [physical queue reads](hardware-trial.md), and field accuracy checks distinct. The owner previously deferred the disposable physical trial while software work continued.
+
+## Completed iPhone archive study
+
+The collection contains **71 licensed iPhone deliveries across 62 distinct versions**. Use the existing collection for further inspection. The [iPhone release history](ios-release-history.md) records the evidence for Bluetooth, stored brushing and games. The remaining procedures reproduce the initial acquisition and inspection.
+
+### Initial acquisition outcome
 
 The iPhone bundle is `com.colgate.hum`, App Store ID `1505852279`. The US App Store served all three requested iPhone archives on December 2, 2026. The [release inventory](ios.md) gives package fingerprints, native framework observations and remaining device experiments. Colgate's US retirement notice sets December 11, 2026 as the end of account access. Apple controls build download availability separately. [App Store listing](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
 
@@ -16,7 +78,7 @@ The iPhone bundle is `com.colgate.hum`, App Store ID `1505852279`. The US App St
 
 The initial SSH check found no usable ipatool account and no connected Configurator device. After interactive sign-in on the Mac, authenticated lookups and downloads succeeded with the existing App Store license. All three archives are held locally. Start with the existing files for further inspection.
 
-## Reproduce the acquisition
+### Reproduce the acquisition
 
 1. Clone or update this repository on the Mac. Create a separate local directory for IPAs and tool output. Prefer the already staged `ipatool` executable if available. It may be outside `PATH` under the Mac user's temporary directory. If it needs restaging, use the matching upstream release and verify the archive against the publisher's SHA-256 checksum. [ipatool 2.8.1 downloads](https://github.com/majd/ipatool/releases/tag/v2.8.1)
 2. ipatool is a third-party client. In 2.8.1 its sign-in code stores the submitted password and Apple’s token in the local account keychain item. [Credential handling](https://github.com/majd/ipatool/blob/v2.8.1/pkg/appstore/appstore_login.go) · [Local credential removal](https://github.com/majd/ipatool/blob/v2.8.1/pkg/appstore/appstore_revoke.go)
@@ -40,7 +102,7 @@ ipatool download -b com.colgate.hum --platform iphone --external-version-id 8778
 
 Set `IPA_DIR` to the separate, existing local archive directory before running the download. Confirm the marketing version inside each resulting file. If a target version is unavailable to this account, record which lookup or download established that and continue with the accessible versions. The owner can also provide any existing authorized iPhone IPA for the same inventory workflow. Apple Configurator's documented personal-account flow adds an app to an attached device. The preferred workflow here is archive-only and leaves the installed iPhone app in place. [Apple Configurator workflow](https://support.apple.com/en-by/guide/apple-configurator-mac/cad4cd08c03/2.21/mac/15.7)
 
-## Inspect and compare
+### Inspect and compare
 
 1. Run the checked-in inventory tool from the repo root for each real IPA. Report the acquisition date, App Store platform and storefront, external version ID, bundle ID, marketing version, build number, minimum iOS version, archive byte count and SHA-256. Identify the SHA-256 as a fingerprint of the locally obtained archive. The tool also lists Bluetooth and Health usage keys, background modes and candidate bundled frameworks, extensions and models. [Inventory tool](../tools/inspect_ios_ipa.py)
 
@@ -51,6 +113,6 @@ Set `IPA_DIR` to the separate, existing local archive directory before running t
 2. In a private scratch directory, inspect the main Mach-O and relevant bundled frameworks. Identify an executable using its bundle's `CFBundleExecutable`. Use `xcrun lipo -archs "$EXECUTABLE"` and `xcrun otool -arch all -l "$EXECUTABLE"` to record architectures and the presence and values of `LC_ENCRYPTION_INFO` or `LC_ENCRYPTION_INFO_64`. Use ordinary readable metadata, resources, and legitimately inspectable code. If encryption limits a component, report the flag and which questions remain open from that component. A framework name or usage key alone supplies an inventory lead.
 3. Compare the observable iOS evidence with the Android notes. Prioritize whether iOS exposes the same Bluetooth GATT services, how it retrieves queued brushing sessions, and where live or historical zone data is computed. For each finding, give the build and the file, symbol, or documented behavior that supports it. If stronger evidence requires runtime observation on the owner’s iPhone and a known brush, record the specific experiment it would take.
 
-## Return the results to GitHub
+### Record new archive findings
 
-Update [the release matrix in the iOS evidence](ios.md) for all three targets with the observed outcome for each, including any still blocked on sign-in or build access. Commit the reproducible commands and sanitized comparison, with explicit evidence for any binary-level claim. Keep the IPAs, store receipts and raw acquisition output outside the public checkout. The public report should contain the build metadata and fingerprints listed above, relevant public sources, and technical observations. Keep Apple Account details, credentials, device identifiers, private paths, and family data in local records. End the Mac chat with the commit link and any remaining dependency.
+Add new verified findings to the [iOS evidence](ios.md) or [archive inventory](ios-release-history.md). Include the build, reproducible command, fingerprint and observation for each binary-level claim. Keep IPAs, store receipts, account responses, credentials, private paths and family data in local records. [Share results through GitHub](project-handoff.md#coordinate-work-across-computers)

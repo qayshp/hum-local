@@ -4,6 +4,8 @@ Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop
 
 **Save your data before December 11, 2026.** The tested Colgate Connect email export contains shared-account and profile details. It omits brushing sessions. Save important check-up screens from the app and check Apple Health for any intervals already shared there. In an offline emulator test, Android 2.27.0 cleared its app data when the retirement screen was closed. The separate camera-based hum kids app has its own export path. [Save check-up screens](docs/save-checkup-screens.md) · [Retirement and export details](docs/retirement.md) · [Android test](docs/android-retirement-test.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
 
+To preserve existing iPhone brushing history, start with a completed computer backup. The [MacBook handoff](docs/ios-mac-handoff.md) covers Finder, recovery, and other sources. [Windows backup recovery](docs/ios-local-history.md#run-recovery-in-windows) · [Project findings and cross-platform handoff](docs/project-handoff.md)
+
 ## Try the local coach
 
 The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts, with a Garden activity and optional spoken cues. It includes an offline demo, local family profiles, and a history that can be filtered by person. A connected brush can report battery and firmware details, and a supported hum electric can have its clock set explicitly. The app can attempt one or several Classic recordings directly from a connected brush, import check-ups scored on Android, and restore both from a portable backup. [Run the iPhone prototype](docs/iphone-coach.md)
