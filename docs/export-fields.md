@@ -24,6 +24,14 @@ python -m hum_local.weekly_email saved-mail.mbox --out weekly-recaps.csv
 
 The CSV keeps the reported start and end dates, the six metrics, and the original message date and Message-ID when present. Duration is stored in seconds. The archive has one row per recovered email, with gaps wherever emails are missing.
 
+## How Android 2.17.0 reads brushing history
+
+**Email Me My Data** requests an account export by email. The app's ordinary history synchronization fetches individual brushing records for a profile. The tested email export contained account and profile details. The signed Android 2.17.0 (6825) package declares a separate history response that can contain brushing IDs, dates, durations and processed brushing data. [Account export trace](android-games.md#separate-account-data-export)
+
+In `classes4.dex`, `mw0.a.b` (`BrushingApi.kt`) declares `GET /v2/accounts/{accountId}/profiles/{profileId}/brushings/`. The request accepts `pd`, date bounds, brushing ID bounds, `limit`, and `offset`. The synchronization path through `rw0.a$c.a` uses one profile ID per invocation and calls `sw0.a.b`, which uses brushing ID bounds, a first request with limit 100 and offset 0, and follow-up offsets 100, 200, and so on as needed based on the response's `total_count`. The response `ow0.c` maps `brushings` and `total_count`. Its `ow0.a` rows have fields including `id`, `datetime`, `duration`, `goal_duration`, and `processed_data`. The app maps rows to `BrushingInternal` and has a Room DAO for persisted brushings.
+
+In `classes2.dex`, `np0.d.a` separately calls `up0.l.a` at `GET /v2/account/{accountId}/synchronize/`, with a map of synchronization versions. These package declarations establish paths for ordinary history synchronization and local cache recovery. Live server availability, which rows were returned on December 11, and the contents of the Mac guest's private cache were outside this static inspection. [Verified archive](android-archive-inventory.md) · [Mac sign-in test](android-games.md#mac-emulator-launch)
+
 ## Recover rows from a saved Android database
 
 ### Preserve a running Android guest
