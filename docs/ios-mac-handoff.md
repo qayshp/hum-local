@@ -52,6 +52,7 @@ python -m hum_local.ios_history_report \
 | [Stock app check-up screenshots](save-checkup-screens.md) | Session details and surface feedback displayed while the app opens. |
 | [Apple Health export](apple-health.md) | Previously shared brushing intervals, source app and any available raw metadata. Family attribution and per-surface coverage remain unverified. |
 | [Weekly results emails](export-fields.md#recover-weekly-summaries-from-email) | Period-level averages and frequency. The separate personal-data PDFs tested contained account and profile details only. |
+| [An already signed-in Android guest](export-fields.md#preserve-a-running-android-guest) | Any account sessions cached by Android Colgate Connect. Preserve the guest first, then check what its local brushing databases contain. |
 | [A saved Watch store](ios-local-history.md#apple-watch-brushing-history-in-core-data) | Another local schema if a compatible SQLite store was preserved. Its presence in the family's backup and coverage interpretation remain unverified. |
 | [Pending Hum recordings](../README.md#read-stored-brushings) | Sessions that are still on a connected handle. Physical queue retention and successive selection await a disposable-brushing trial. |
 

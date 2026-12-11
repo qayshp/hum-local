@@ -26,6 +26,16 @@ The CSV keeps the reported start and end dates, the six metrics, and the origina
 
 ## Recover rows from a saved Android database
 
+### Preserve a running Android guest
+
+When a disposable Android guest is already signed into Colgate Connect, preserve the running guest and its app data before changing app versions or signing out. If the existing emulator exposes a snapshot command or **Take snapshot**, save a new named snapshot while the guest is running and retain it locally. A snapshot preserves a recovery opportunity. The files that the app downloaded for history still need to be checked. [Android Emulator snapshots](https://developer.android.com/studio/run/emulator-snapshots) · [Retirement behavior observed on 2.27.0](android-retirement-test.md)
+
+The Mac's signed Android **2.17.0 (6825)** package contains both database names and their brushing tables. The app's normal private location for user 0 is `/data/user/0/com.colgate.hum/databases/`. Confirm the actual guest and Android user first. This stock installation rejected ordinary ADB `run-as` access to its private storage. With existing, authorized filesystem access, use SQLite's read-only online backup to take consistent copies if the guest has a suitable SQLite tool. Otherwise preserve the guest with its existing snapshot tooling and work from that copy if its files are accessible. Keep any matching `-wal` or `-journal` from the same snapshot as each database. Android's credential-encrypted storage may require the original guest context. [Mac sign-in test](android-games.md#mac-emulator-launch) · [SQLite backup API](https://www.sqlite.org/backup.html) · [SQLite WAL files](https://www.sqlite.org/wal.html) · [Android file-based encryption](https://source.android.com/docs/security/features/encryption/file-based)
+
+If the signed-in app already displays brushing check-ups, save the important views too. A successful sign-in establishes account access at that moment. The rows in a recovered database show what is cached, which can be a subset of the account's history. Report counts and availability of dates, durations, profiles and surface data. Keep the snapshot, databases, credentials and individual records private. [Save check-up screens](save-checkup-screens.md)
+
+### Export the saved rows
+
 Use this path if you already have a consistent copy of an Android app database. Keep its original name and put any matching `-wal` or `-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps the saved profile and device fields, any deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)
 
 ```sh
