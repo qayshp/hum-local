@@ -30,7 +30,17 @@ The CSV keeps the reported start and end dates, the six metrics, and the origina
 
 In `classes4.dex`, `mw0.a.b` (`BrushingApi.kt`) declares `GET /v2/accounts/{accountId}/profiles/{profileId}/brushings/`. The request accepts `pd`, date bounds, brushing ID bounds, `limit`, and `offset`. The synchronization path through `rw0.a$c.a` uses one profile ID per invocation and calls `sw0.a.b`, which uses brushing ID bounds, a first request with limit 100 and offset 0, and follow-up offsets 100, 200, and so on as needed based on the response's `total_count`. The response `ow0.c` maps `brushings` and `total_count`. Its `ow0.a` rows have fields including `id`, `datetime`, `duration`, `goal_duration`, and `processed_data`. The app maps rows to `BrushingInternal` and has a Room DAO for persisted brushings.
 
-In `classes2.dex`, `np0.d.a` separately calls `up0.l.a` at `GET /v2/account/{accountId}/synchronize/`, with a map of synchronization versions. These package declarations establish paths for ordinary history synchronization and local cache recovery. Live server availability, which rows were returned on December 11, and the contents of the Mac guest's private cache were outside this static inspection. [Verified archive](android-archive-inventory.md) · [Mac sign-in test](android-games.md#mac-emulator-launch)
+In `classes2.dex`, `np0.d.a` separately calls `up0.l.a` at `GET /v2/account/{accountId}/synchronize/`, with a map of synchronization versions. These package declarations establish paths for ordinary history synchronization and local cache recovery. [Verified archive](android-archive-inventory.md) · [Mac sign-in test](android-games.md#mac-emulator-launch)
+
+### History observed in the Mac guest
+
+On December 11, 2026, a fresh Android emulator running signed Connect 2.17.0 displayed check-ups from before the guest was created after the account owner signed in. The guest had never been paired with a brush. The earlier records support recovery of some server-origin history through the signed app. A packet capture showed encrypted traffic to a Colgate production host while the Journal opened. The capture leaves the exact HTTPS route, response fields, and count of records returned unverified.
+
+In **Journal**, use the previous-week arrow, select an eligible date, and open each session in the Goals card. Confirm the detail date matches the selected day before saving the timestamp, duration, coverage, and any needed views of the mouth. The calendar itself provides no session count per date. A sweep counts the check-ups visible on the dates visited. Preserve its screenshots alongside the extracted values and keep both files private. [Save check-up screens](save-checkup-screens.md)
+
+### Request a broader copy from Colgate
+
+Colgate's app privacy notice describes requesting an electronic copy of information associated with the account. Ask for all retained session records across the account's profiles and date range, including timestamps, duration, coverage and any surface-level or processed brushing data, in a machine-readable format where available. The notice does not specify the fields or date range Colgate can still deliver after retirement. [Colgate app privacy notice](https://shop.colgate.com/pages/app-privacy) · [Retirement FAQ](https://shop.colgate.com/pages/colgate-connect-retirement)
 
 ## Recover rows from a saved Android database
 
