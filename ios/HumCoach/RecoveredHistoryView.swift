@@ -204,7 +204,6 @@ private struct RecoveredReportView: View {
         List {
             Section {
                 LabeledContent("Source file") { Text(verbatim: report.document.sourceFile) }
-                LabeledContent("Brushing records", value: report.document.records.count.formatted())
                 Button("Export recovery report", systemImage: "square.and.arrow.up") {
                     Task { await prepareExport() }
                 }
@@ -215,6 +214,7 @@ private struct RecoveredReportView: View {
             }
 
             if let index {
+                let records = index.records(for: filter)
                 Section {
                     Picker("Show brushings", selection: $filter) {
                         Text("All").tag(RecoveredPersonFilter.all)
@@ -225,10 +225,11 @@ private struct RecoveredReportView: View {
                     }
                     .pickerStyle(.menu)
                     .accessibilityIdentifier("recovered-history-person-filter")
+                    LabeledContent("Sessions", value: records.count.formatted())
+                        .accessibilityIdentifier("recovered-history-session-count")
                 }
 
                 Section {
-                    let records = index.records(for: filter)
                     if records.isEmpty {
                         Text("No brushings in this selection.").foregroundStyle(.secondary)
                     }
