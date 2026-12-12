@@ -33,6 +33,18 @@ On December 12, 2026, one anonymous request to the production v3 catalog for mod
 
 **iPhone.** Across all 71 deliveries, the web services framework exposes `ToothbrushUpdateProvider.getToothbrushUpdates` with model, hardware, serial and installed-version inputs. Its cache holds `KLSDKToothbrushUpdateFile` objects with data, model, type, filename and version. The Bluetooth framework exposes `NRFToothbrushUpdater` taking firmware data and references Nordic DFU. In 2.20.0 (69065), the arm64 function labels are at `0x17BBDC` in `KLWebServices` and `0x49598` in `KLToothbrush`, respectively. We could not establish a persistent iPhone cache location.
 
+## When the app checks for an update
+
+An installed app and saved account alone did not expose a way to request firmware in the Android test. The distinction between checking, downloading and installing matters for preservation.
+
+- **Check.** In Android 2.17.0 ARM64, `OtaChecker.kt` in `classes2.dex` observes toothbrush connections. `sq0.n.I` can initiate a check when a connection becomes active. The checks in `sq0.n.l` and `sq0.n.m` use the SDK's `ACTIVE` and `OTA` states. In 2.27.0, `uy0.n.v` in `classes3.dex` likewise requires an eligible connection before requesting metadata. Neither trace identified a way to check using just a saved model.
+- **Download.** In 2.17.0, `GruwareRepositoryImpl` in `classes4.dex` handles HTTP 204 as an empty result. With a populated response, `i.h` and `i.f` can pass the offered firmware to the file cache. In `classes3.dex`, `ud0.a.g` can reuse a nonempty file or download it while preparing the result. A package can therefore arrive before the user presses **Start update**, and a cache hit can leave no new file transfer to observe.
+- **Install.** The 2.17.0 start screen has a separate action. `StartOtaViewModel.V7` checks for a live connection. All 38 Android base packages include error labels for inactive connection, charging, battery and missing update data. The labels alone cannot establish the exact rules in every version. The [publisher's instructions](https://shop.colgate.com/pages/colgate-connect) describe a nearby brush and an explicit update action.
+
+On December 12, 2026, an offline test copy of the stock 2.17.0 emulator opened **Devices → No devices yet**. Adding a device with virtual Bluetooth enabled prompted the user to wake the brush. The troubleshooting screen reported no device found. There was no update control on those screens. This test did not exercise a connected handle, a live catalog request or a firmware transfer.
+
+The 38 archived Android base manifests target API levels 31–36. None declares a debuggable build or a custom Network Security Configuration. Under [Android's default trust settings](https://developer.android.com/privacy-and-security/security-config), installing a user certificate in this emulator alone would not establish app trust. This manifest check leaves custom in-app TLS behavior unverified.
+
 ## Where to look next
 
 1. Preserve a phone that actually downloaded a brush update. Avoid launching or reinstalling Colgate Connect or clearing its cache. A [retirement screen test](android-retirement-test.md) triggered data loss even offline.
