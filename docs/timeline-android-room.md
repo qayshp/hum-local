@@ -1,5 +1,7 @@
 # View Android brushing history alongside local captures
 
+Start here if you already have an authorized copy of Colgate Connect data. This desktop importer reads local files. It cannot open another app's private storage or recover rows that were never cached. Tests used synthetic Room databases, including a committed row in a write-ahead log. A signed-in 2.17.0 emulator displayed older check-ups, but ordinary ADB access to the private databases failed. [Preserve the guest](export-fields.md#preserve-a-running-android-guest) · [Avoid local cleanup on 2.27.0](android-retirement-test.md)
+
 In **History.cmd → Open source → Android database or export**, choose a consistent copy of `com.kolibree.sdkws.db`, `kolibree-room-db`, or an existing Room JSON Lines export. Keep a matching `-wal` or `-journal` beside the database when available. The reader works from a temporary snapshot of those files. Select a row and choose **View surface times** for its decoded measurements. [Recover rows from a saved Android database](export-fields.md#recover-rows-from-a-saved-android-database)
 
 ```sh

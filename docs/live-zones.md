@@ -1,6 +1,6 @@
 # How Android guided brushing evaluates a mouth zone
 
-Colgate Connect 2.27.0 evaluates the prompted zone on the phone for Hum Electric (HE1) and Hum Battery (HB1). The prompt itself is an input to the algorithm. This distinction matters for a replacement: painting the current scheduled zone in the interface does not establish that the user brushed it.
+The archived Android 2.27.0 code evaluates the prompted zone on the phone for Hum Electric (HE1) and Hum Battery (HB1). The prompt itself is an input to the algorithm. Highlighting a scheduled area provides no evidence that the user brushed it. The [offline replay](#replay-the-archived-live-model) exercised the HE1 engine on invented motion, independently of access to the retired app.
 
 ## Trace in the signed app
 

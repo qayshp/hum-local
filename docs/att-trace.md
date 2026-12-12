@@ -2,6 +2,8 @@
 
 Hum Local can turn a saved phone Bluetooth trace into a timeline of known device-parameter operations, motor events, raw motion packet counts, and stored-file transfers. It reads the capture offline through TShark, the command-line tool that comes with Wireshark. [Wireshark download](https://www.wireshark.org/download.html) · [Supported capture formats](https://www.wireshark.org/docs/wsug_html_chunked/ChIOOpenSection.html#ChIOInputFormatsSection)
 
+Prefer an existing capture. Reopening Colgate Connect to create a new trace can put local data at risk [after retirement](retirement.md), and the stock sync path [requests erasure of transferred recordings](android-ble.md#file-transfer-for-he1-and-hb1). Use the [synthetic check](#reproduce-the-synthetic-check) to test the reader without a phone or brush.
+
 For an iPhone, Apple documents using its Bluetooth logging profile and PacketLogger's **New iOS Trace** while the phone is connected to the Mac. PacketLogger is part of Additional Tools for Xcode. The tools download and logging profile require Apple Account sign-in. Use the saved `.pklg` file for offline analysis. On Android, the Bluetooth HCI snoop option records the corresponding capture. Use the `btsnoop` file from the phone's diagnostics. Capture only the relevant test and keep the raw trace and diagnostics private. [Apple PacketLogger walkthrough](https://developer.apple.com/videos/play/wwdc2019/901/) · [Apple logging profiles](https://developer.apple.com/feedback-assistant/profiles-and-logs/) · [Android Bluetooth debugging](https://source.android.com/docs/core/connect/bluetooth/verifying_debugging)
 
 ```sh
@@ -14,7 +16,7 @@ python -m hum_local.att_trace private/btsnoop_hci.log --tshark /path/to/tshark
 - `frame` is the original capture frame number and `elapsed_s` is relative to the capture's first packet. `connection_handle` identifies a local HCI link and `connection_frame`, when available, separates connections that reused the same handle.
 - `motor` shows the session-active and motor-on flags separately. `stream_control` shows captured writes. `sensor_counts` gives the number of raw notifications and how many match the 20-byte motion packet layout. The default report shows counts. Use `--live-evidence` to preserve the original readings in a private report.
 - `file_command` names the request that appeared in the trace. A `file_reply` paired with a preceding request carries its `request_frame`. An ATT Write Response supplies no Hum status byte. A `pending_count` comes from a successful paired file-count status. A complete `file_transfer` reports CRC-checked length and a SHA-256 digest. Compare that digest with any saved `.brush` file. Truncation, CRC failure, and incomplete transfers are reported separately.
-- The reader identifies clock-setting writes, clock echoes, and calibration requests by characteristic and known payload layout. It omits the clock value, calibration coefficients, Bluetooth addresses, and raw packet payloads from the report. A decoded operation records what the trace shows on the wire. Its effect on the handle requires separate evidence.
+- The reader identifies clock-setting writes, clock echoes, and calibration requests by characteristic and known payload layout. The default report omits the clock value, calibration coefficients, Bluetooth addresses and raw packet payloads. A decoded operation records what the trace shows on the wire. Its effect on the handle requires separate evidence.
 
 ## Save live motor and motion evidence from an existing capture
 

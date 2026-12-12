@@ -1,32 +1,44 @@
 # hum-local
 
-Local Bluetooth tools for the Colgate hum electric and battery handles. A laptop can listen for a handle, time brushing from motor notifications, give a child timed quadrant prompts, and capture motion samples. The history tools cover the two storage protocols found in Colgate Connect for Android. The software runs without a Colgate account.
+Use a Colgate hum toothbrush without a Colgate account, recover history from saved files, and experiment with local Bluetooth coaching. This is an independent project for Bluetooth hum handles. The separate camera-based hum kids tracking system is outside its scope.
 
-**Save your data before December 11, 2026.** The tested Colgate Connect email export contains shared-account and profile details. It omits brushing sessions. Save important check-up screens from the app and check Apple Health for any intervals already shared there. In an offline emulator test, Android 2.27.0 cleared its app data when the retirement screen was closed. The separate camera-based hum kids app has its own export path. [Save check-up screens](docs/save-checkup-screens.md) · [Retirement and export details](docs/retirement.md) · [Android test](docs/android-retirement-test.md) · [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+**Colgate's US support and account deadline passed on December 11, 2026.** Colgate confirms the handle still works as a standalone powered toothbrush. Use its own button. Plan without sign-in or cloud sync. The exact server shutdown time and remaining records are unknown. [Colgate's US notice](https://shop.colgate.com/pages/colgate-connect-retirement) · [What changed at retirement](docs/retirement.md)
 
-To preserve existing iPhone brushing history, start with a completed computer backup. The [MacBook handoff](docs/ios-mac-handoff.md) covers Finder, recovery, and other sources. [Windows backup recovery](docs/ios-local-history.md#run-recovery-in-windows) · [Project findings and cross-platform handoff](docs/project-handoff.md)
+**If history matters, preserve existing backups before opening or changing the app.** Dismissing the retirement screen cleared local app data in an [offline Android 2.27.0 emulator](docs/android-retirement-test.md). The [iPhone 2.20.0 executable](docs/ios-features.md#retirement-and-retrieving-history) references a wipe routine whose runtime effect remains unknown. The personal-data PDFs tested contained no individual brushings.
+
+## Start here
+
+| I want to… | What to do now |
+| --- | --- |
+| Use a brush for the first time | [Power up a new handle](docs/brush-setup.md#brand-new-or-never-set-up). Try local detection if desired. Automatic first-time setup and a correctly dated first offline recording remain unverified. |
+| Change app, phone or user | [Reconnect your own brush](docs/brush-setup.md#same-person-different-app-or-phone) or [start fresh for a different person](docs/brush-setup.md#previously-used-by-someone-else). Local assignments leave the firmware owner unchanged. Keep older users' files separate. |
+| Recover old sessions | [Choose a recovery source](docs/retirement.md#recover-history-from-what-you-have). An encrypted iPhone backup yielded real sessions with dates, durations, profile links and surface times. Your results depend on the surviving data. [Mac](docs/ios-mac-handoff.md) · [Windows](docs/ios-local-history.md#run-recovery-in-windows) · [Android](docs/export-fields.md#recover-rows-from-a-saved-android-database) |
+| Check battery, firmware or pending count | [Scan and read details](docs/brush-setup.md#check-the-connection). Windows read these on three Hum Electric HE1 handles. Pending files represent only the current queue. |
+| Try timed prompts or view saved history | Start with a [demo](#try-the-local-coach) or the [family timeline](#keep-a-family-timeline). Timed prompts indicate where to brush next. [Surface measurements](#recover-surface-times) require separate data. |
+
+Physical testing so far covers HE1 information reads. A complete live coaching session, reliable [backlog retrieval](#read-stored-brushings) and surface accuracy still need physical tests. See the [component review and open questions](docs/project-handoff.md) for the evidence behind each claim.
 
 ## Try the local coach
 
-The native **Hum Coach** prototype for iPhone uses the same motor notifications and timed prompts, with a Garden activity and optional spoken cues. It includes an offline demo, local family profiles, and a history that can be filtered by person. A connected brush can report battery and firmware details, and a supported hum electric can have its clock set explicitly. The app can attempt one or several Classic recordings directly from a connected brush, import check-ups scored on Android, and restore both from a portable backup. [Run the iPhone prototype](docs/iphone-coach.md)
+| Platform | What you can try | Evidence and requirements |
+| --- | --- | --- |
+| [Windows preview 2](https://github.com/qayshp/hum-local/releases/tag/v0.1.0-preview.2) | Extract the ZIP and start **Coach demo.cmd**, **Garden demo.cmd**, **History.cmd** or **iPhone Recovery.cmd**. | ARM64 and x64 packages include their runtimes. [Windows quick start](docs/windows-quickstart.md) |
+| [Hum Coach for iPhone](docs/iphone-coach.md) | **Try demo**, timed prompts, Garden, spoken cues, family profiles and [recovered history](docs/iphone-coach.md#view-recovered-colgate-history) with per-person dates and counts. | Build from source with Xcode for iOS 17 or later. The interface and a recovered report were tested in the simulator. Bluetooth needs a physical phone. |
+| [Hum Local Android preview](https://github.com/qayshp/hum-local/releases/tag/android-v0.1.0-preview.1) | Find HE1 handles and try saving Classic recordings. To coach or score, import your verified Connect 2.27.0 XAPK locally. | ARM64 Android 15 or later. The preview passed package checks. Earlier builds ran in an emulator. [Android instructions and results](docs/android-standalone-coach.md) |
+| [Python desktop](#python-quick-start) | Try the terminal demo or desktop coach, scan for a brush and open the history viewer. | Python 3.11 or newer. The graphical tools also require Tk. |
 
-Hum Coach can also open reports made from a recovered Colgate iPhone database. Recovered records keep their original date fields, available surface times, and any profile assignments you verified. [Bring recovered Colgate history to your iPhone](docs/iphone-coach.md#view-recovered-colgate-history)
+To add model estimates to supported HE1 recordings in a Hum Coach backup, use [Android](docs/android-standalone-coach.md#score-a-phone-history-backup) or the [Apple Silicon Mac emulator](docs/android-offline-scorer.md#score-a-hum-coach-phone-backup-on-the-mac). This works on saved recordings. A [recovered Colgate report](docs/iphone-coach.md#view-recovered-colgate-history) has a different format and keeps its original measurements.
 
-On iPhone, **Surfaces** gives 16 timed cues and can record the displayed prompts with the original motion from a supported Hum Electric HE1. A shorter single-surface capture is available in **Brush details → Motion trial**. The Mac emulator tool replays either file using the archived model. For a separate experiment, use observer-labeled recordings to train a personal model and run its surface estimates directly on the iPhone. [Capture and replay guided motion](docs/live-zones.md#replay-a-guided-iphone-capture) · [Train and import a personal model](docs/labeled-trials.md#run-a-personal-surface-model-on-the-iphone)
+### Python quick start
 
-On ARM64 Android 15 or later, **Hum Local** can save one Classic brushing or try successive queued recordings from a selected Hum Electric HE1. Import the model from a local Colgate Connect 2.27.0 XAPK to use the two-minute coach or score Classic recordings. The app can back up its saved recording library or add check-ups to identified Hum Electric recordings in an iPhone history backup. Both files can be opened on iPhone and Windows. [Android preview download](https://github.com/qayshp/hum-local/releases/tag/android-v0.1.0-preview.1) · [Android setup and verification](docs/android-standalone-coach.md)
-
-On an Apple Silicon Mac, the offline emulator tool can add those same check-ups to a Hum Coach iPhone backup. It reads the model from the local XAPK and writes a scored backup that the iPhone can restore. [Score an iPhone backup on the Mac](docs/android-offline-scorer.md#score-a-hum-coach-phone-backup-on-the-mac)
-
-On Windows, the portable ZIP includes the coach, history viewer, and iPhone backup recovery app with their runtimes. Extract the ZIP and open **Coach demo.cmd** to try it without a brush. [Windows downloads](https://github.com/qayshp/hum-local/releases) · [Windows quick start](docs/windows-quickstart.md)
-
-Install Python 3.11 or newer and run these from the checkout. A Python virtual environment keeps the Bluetooth dependency local to the project.
+Run from this checkout in a Python 3.11+ virtual environment. The demo uses invented motor notifications and needs no brush.
 
 ```sh
 python -m pip install .
 python -m hum_local demo
-python -m hum_local scan --seconds 15
 ```
+
+For Bluetooth, follow [the setup guide](docs/brush-setup.md) first. Run `python -m hum_local scan --seconds 20` to list nearby advertising brushes. Only connect to a handle you can identify.
 
 Open the desktop coach with `python -m hum_local.coach`. Choose a nearby brush, select **Connect**, and wait for **Ready** before starting the brush. The highlighted area changes every 30 seconds of observed motor time. The progress bar shows the two-minute goal, and the timer pauses when a motor-off notification arrives. The window stays connected while open so a child can finish a session or start another one. Select **Disconnect** to switch handles. Use `python -m hum_local.coach --demo` to play the same two-minute routine in 15 seconds. The window uses Tk, included in the standard Windows Python installer.
 
@@ -34,9 +46,11 @@ For a garden activity, run `python -m hum_local.coach --garden` and connect thro
 
 In either Windows view, check **Spoken cues** to hear which area to brush and when you reach two minutes. The voice runs offline and follows the same timer as the screen. Try `python -m hum_local.coach --demo --speak` to hear the full routine without connecting a brush.
 
-Run `python -m hum_local.coach --archive captures` to save the observations into one private folder per handle. The chooser assigns a stable folder alias from that computer's Bluetooth identifier. Use these aliases in the optional family roster below. An explicit handle and alias also work with `python -m hum_local.coach --identifier BRUSH_ID --profile blue --archive captures`.
+Run `python -m hum_local.coach --archive captures` to save the observations into one private folder per handle. The chooser generates a folder alias from that computer's Bluetooth identifier. Recheck assignments on a different computer. If the brush changes users, [choose a fresh alias](docs/brush-setup.md#keep-two-users-history-separate) to avoid relabeling earlier sessions. An explicit handle and alias also work with `python -m hum_local.coach --identifier BRUSH_ID --profile blue --archive captures`.
 
-The demo replays synthetic motor notifications through the same coach used with a brush. For a live check, close Colgate Connect, bring **one known handle** within range and wake it. Replace `BRUSH_ID` with its identifier from the scan. Windows and Linux typically return a Bluetooth address. macOS uses a local device UUID.
+### Observe a live session
+
+For a live check, keep other apps disconnected, bring **one known handle** within range and wake it. Replace `BRUSH_ID` with its identifier from the scan. Windows and Linux typically return a Bluetooth address. macOS uses a local device UUID.
 
 ```sh
 python -m hum_local inspect BRUSH_ID
@@ -45,15 +59,19 @@ python -m hum_local count BRUSH_ID
 python -m hum_local observe BRUSH_ID --profile blue --out blue-session.jsonl --seconds 150
 ```
 
-Start and stop the motor with the physical button during the observation. The terminal shows start, pause, quadrant prompt and end events as they become available. The JSON lines file records the original packets and local timestamps. Use a different alias and output file for each handle or trial. A lost connection marks the observation as interrupted. A timer that starts mid-brushing captures only the observed portion. The prompts reflect elapsed motor time. Measured mouth-zone guidance still requires validation against a handle and the original app.
+Start and stop the motor with the physical button during the observation. The terminal shows start, pause, quadrant prompt and end events as they become available. The JSON lines file records the original packets and local timestamps. Use a different alias and output file for each handle or trial. A lost connection marks the observation as interrupted. A timer that starts mid-brushing captures only the observed portion. The prompts reflect elapsed motor time. A physical timing comparison with a stopwatch is still pending.
 
-To record raw accelerometer, gyroscope and magnetometer counts for that comparison, use a short IMU capture and select the hand used to brush. This command subscribes to notifications and enables the handle's normal sensor stream for the requested duration. It requests stream shutdown before disconnecting when the connection remains available.
+### Motion and scoring experiments
+
+On iPhone, **Surfaces** gives 16 timed cues. A supported HE1 can supply motion for a guided trial or a shorter capture in **Brush details → Motion trial**. The Mac emulator tool can replay either file using the archived model. [Capture and replay guided motion](docs/live-zones.md#replay-a-guided-iphone-capture) · [Train and import a personal model](docs/labeled-trials.md#run-a-personal-surface-model-on-the-iphone)
+
+To record raw accelerometer, gyroscope and magnetometer counts from a computer, use a short IMU capture and select the hand used to brush. This command subscribes to notifications and enables the handle's normal sensor stream for the requested duration. It requests stream shutdown before disconnecting when the connection remains available.
 
 ```sh
 python -m hum_local imu BRUSH_ID --hand right --profile blue --seconds 15 --out blue-imu.jsonl
 ```
 
-Add `--with-scales` to save sensitivity-scaled axes or `--with-calibration` to also read the HE1/HB1 magnetometer matrix and offsets. Both preserve the raw counts. Use `python -m hum_local calibration BRUSH_ID` to read the coefficients without starting the motor or stream. To set one brush's clock for future sessions, use `python -m hum_local sync-clock BRUSH_ID`. It sends the computer's UTC time and reports the brush's acknowledgment. [Clock and sensor calibration](docs/clock-calibration.md) · [Live zone scoring and inputs](docs/live-zones.md)
+Add `--with-scales` to save sensitivity-scaled axes or `--with-calibration` to also read the HE1/HB1 magnetometer matrix and offsets. Both preserve the raw counts. Use `python -m hum_local calibration BRUSH_ID` to read the coefficients without starting the motor or stream. The optional command to set one brush's clock for future sessions is `python -m hum_local sync-clock BRUSH_ID`. It sends the computer's UTC time and reports the brush's acknowledgment. [Clock and sensor calibration](docs/clock-calibration.md) · [Live zone scoring and inputs](docs/live-zones.md)
 
 The desktop coach can collect observer-confirmed motion for an adult calibration trial. The project can then learn from those recordings and print experimental surface estimates during replay or a live Bluetooth stream. In public electric-brush recordings, a correction based on the sensor mounting diagrams raised cross-study exact-surface balanced accuracy from 0.42% to 36.88%. A separate within-study test reached 45.96% using three earlier labeled sessions from the same person. Collect samples on the intended handle and evaluate on separate brushings before interpreting its estimates. [Calibration and live trial instructions](docs/labeled-trials.md) · [Independent tests](docs/independent-zones.md)
 
@@ -75,7 +93,9 @@ The command connects to matching handles one at a time. Its report uses your ros
 
 ## Read stored brushings
 
-`count` uses the file service if present, otherwise it reads the older record-count characteristic. On hum electric and hum battery, the file-service count selects the classic brushing file type. Run an initial history trial with a disposable brushing **after saving the account export**. The first-file reader omits the app's separate erase command. A before-and-after trial can check how a particular firmware treats the earlier selection and read.
+`count` uses the file service if present, otherwise it reads the older record-count characteristic. On hum electric and hum battery, it requests the number of Classic brushing files. The count request skips file selection and download.
+
+**Use the following file reads only with disposable recordings on a spare you control.** The initial reader omits the erase command, but the effect of selecting or reading a file on real firmware remains unknown. Skip these steps if the queue contains valuable or unassigned history. The [tested account export](docs/export-fields.md#what-the-emailed-request-returned) contained no session backup.
 
 ```sh
 python -m hum_local count BRUSH_ID
@@ -102,7 +122,7 @@ If `inspect` shows service 05 and **no** file-command characteristic on service 
 
 ## Keep a family timeline
 
-Open `History.cmd` from the Windows bundle to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
+Open `History.cmd` from Windows preview 2 to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
 
 - **Open source** shows one source. Use **Add source** to view it alongside sources already open. You can combine Hum Local CSVs, capture folders, saved brushing or check-up archives, Hum Coach backups, recovered Colgate iPhone history, Apple Health exports, Apple Watch stores, and Android history.
 - **Source lists** saves and reopens the selection of files and the active roster. Keep the source files with the list. Each session keeps the link to its original file, so you can still export recordings and screenshots from the combined view.
@@ -124,7 +144,7 @@ Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include re
 
 For a Hum Electric HE1 archive, run the offline Android scorer on the saved recordings to add default coverage to those same rows. The Windows viewer can then show the percentage and per-surface times. The original brush timestamp and motor-on time stay available beside the model's processed duration. [Score a saved brush archive](docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
 
-If a person has used multiple handles, give each physical handle its own capture folder and map both to the same person in a private roster. For example, a `private/family-roster.json` file could contain the following entries.
+A roster maps every row under an alias to the same person. If a handle changes users, [give future observations a fresh alias](docs/brush-setup.md#keep-two-users-history-separate). If one person has used multiple handles, give each handle its own folder and map both to that person. For example, a `private/family-roster.json` file could contain the following entries.
 
 ```json
 {"people": [
@@ -139,7 +159,7 @@ Add `--android-room private/com.kolibree.sdkws.db` or `--android-room private/br
 
 Add `--apple-health PERSON private/apple-health.zip` to include toothbrushing events from an original Apple Health export. Previously extracted CSV and JSON Lines files also work. The timeline keeps the elapsed time and source app alongside the records from the brush. [Apple Health in the family timeline](docs/timeline-apple-health.md)
 
-Open **iPhone Recovery.cmd** in the Windows recovery bundle or use `python -m hum_local.ios_recover BACKUP NEW_FOLDER` with the pinned Realm reader. Either route recovers private brushing rows and profile evidence from a completed iPhone backup. Add `--ios-realm private/iphone-history/iphone-brushings.jsonl` to the timeline to include the recovered sessions. The timeline preserves the database's date fields, duration if available, and coverage status. Review the private profile report before assigning sessions. [Windows recovery bundle](docs/ios-local-history.md#run-recovery-in-windows) · [Command-line recovery](docs/ios-local-history.md#recover-brushing-history-from-one-backup) · [Review profile links](docs/ios-local-history.md#review-profile-links-before-assigning-history)
+Open **iPhone Recovery.cmd** in the Windows recovery bundle or use `python -m hum_local.ios_recover BACKUP NEW_FOLDER` with the pinned Realm reader. Both routes check a completed backup for recoverable brushing rows and profile evidence. Add `--ios-realm private/iphone-history/iphone-brushings.jsonl` to the timeline to include the recovered sessions. The timeline preserves the database's date fields, duration if available, and coverage status. Review the private profile report before assigning sessions. [Windows recovery bundle](docs/ios-local-history.md#run-recovery-in-windows) · [Command-line recovery](docs/ios-local-history.md#recover-brushing-history-from-one-backup) · [Review profile links](docs/ios-local-history.md#review-profile-links-before-assigning-history)
 
 Add `--watch-coredata private/watch-store.sqlite` to include an owner-supplied Apple Watch database. The reader preserves saved dates and measures the elapsed interval between creation and end dates when both are available. Export to JSON Lines to preserve the original binary payload for further analysis. [Apple Watch store recovery](docs/ios-local-history.md#read-a-saved-watch-store)
 
@@ -167,7 +187,7 @@ The Colgate Connect email delivered a PDF with account and profile details. It c
 
 If you already have a copy of the Android app's Room database, `python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl` saves its brushing rows, including any processed coverage. Extract a single row with `--row ID` when you want an input for the surface reader. [Android database recovery](docs/export-fields.md#recover-rows-from-a-saved-android-database)
 
-The iPhone app has a Realm-backed brushing model. The backup inspector can locate and copy database candidates from a completed iPhone backup. For an encrypted backup, install the optional `ios-backup` extra and run `python -m hum_local.ios_backup BACKUP --encrypted`. Enter the existing backup password in the local terminal when prompted. The Realm reader can inspect and export the `KLBrushing` table from a selected copy. The database copy and export have been verified with synthetic data. Recovery from a real iPhone backup remains unverified. [iPhone history recovery](docs/ios-local-history.md)
+The iPhone app has a Realm-backed brushing model. The backup inspector can locate and copy database candidates from a completed iPhone backup. For an encrypted backup, install the optional `ios-backup` extra and run `python -m hum_local.ios_backup BACKUP --encrypted`. Enter the existing backup password in the local terminal when prompted. The Realm reader can inspect and export the `KLBrushing` table from a selected copy. The tools recovered history from [one real encrypted Finder backup](docs/ios-local-history.md#what-a-real-backup-yielded). The recovered rows tell us what survived locally. Account-wide completeness remains unknown. [iPhone history recovery](docs/ios-local-history.md)
 
 ## Research and verification
 
@@ -188,4 +208,4 @@ The Windows ARM64 client connected to three family hum electric handles. All thr
 
 The Android study covers releases from 1.16.0 through 2.27.0. The feature matrix links each finding to a signed package, including the versions on either side of the pirate game's removal. The independent Classic decoder matched the Android ARM64 parser on timestamps, motion values and active timing in synthetic records. The Tk coach completed its two-minute routine in an accelerated Windows demo. A complete history transfer and live zone comparison on a family brush are pending. [Archive inventory](docs/android-archive-inventory.md) · [Feature matrix](docs/android-feature-matrix.md) · [Go! Pirate and its downloaded assets](docs/android-games.md) · [Device communication catalogue](docs/device-communication.md)
 
-Run `python -m unittest discover -s tests -v` in the checkout after installing the package. Keep family exports, radio identifiers, app binaries and real captures outside Git. The tests use invented data.
+Run `python -m unittest discover -s tests -v` in the checkout after installing the package. See [test dependencies and platform notes](docs/project-handoff.md#reproduce-the-software-checks) for the full suite. Keep family exports, radio identifiers, app binaries and real captures outside Git. The tests use invented data.

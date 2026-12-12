@@ -1,6 +1,6 @@
 # Score saved Hum Electric recordings offline
 
-On an ARM64 Android phone, Hum Local can open and score an original `.brush` recording through the system file picker. It exports the same JSON for the Windows history viewer. An Apple Silicon Mac can use an offline Android emulator to score a whole Hum Coach backup from an iPhone. [Score a file on Android](android-standalone-coach.md#score-a-saved-recording)
+The [Android preview](android-standalone-coach.md#score-a-saved-recording) can score a copied `.brush` recording through the system file picker and export the result for a matching Windows archive receipt. The diagnostic tool below runs in an offline ARM64 Android emulator and can also score eligible recordings in a Hum Coach history backup. These workflows use a local 2.27.0 XAPK. Neither requires signing in to Colgate Connect or installing it. Tests used synthetic recordings in an Android 16 ARM64 emulator.
 
 The replay tool takes a Hum Electric (HE1) Classic v2 brushing file and runs the trained model from the archived **Colgate Connect Android 2.27.0** release. It returns the default check-up, the native per-zone passes and the original recording's motor-active time. The record itself does not identify the handle model, so this tool always uses HE1. It accepts the original file including its four-byte transfer CRC. [Original file format](stored-files.md) · [Coverage and timing fields](native-coverage.md)
 
@@ -30,6 +30,8 @@ python -m hum_local.surfaces private/saved-coverage.json --passes
 The result gives the Unix start time, the native processed duration, the whole-mouth coverage for the default five-second per-zone goal, the time the motor was active in the original recording and the source SHA-256. `processed_data` contains the native pass and quality fields. Hum Local independently recomputes the whole-mouth percentage from the serialized passes before emitting the result. Keep the input and output local if they describe an actual brushing.
 
 ## Score a Hum Coach phone backup on the Mac
+
+Use the portable backup containing original brush recordings. The separate [Recovered Colgate history report](iphone-coach.md#view-recovered-colgate-history) contains previously saved measurements and cannot supply raw recordings for this tool. Use a disposable guest because the tool stages a copy of the entire backup there during scoring.
 
 In Hum Coach on the iPhone, choose **History → Export history backup** and copy the resulting JSON to the Mac. Build the lab APK once using the emulator setup above. Start a dedicated Android 16 ARM64 emulator, turn on airplane mode, and turn off Wi-Fi if it stays enabled. Check its serial with Android SDK `adb devices`, then substitute that serial and the paths to your files below. This mode uses Python's standard library on the Mac.
 
@@ -79,4 +81,4 @@ The Mac phone-backup command added one check-up to a synthetic mixed-model backu
 
 The Android lab app loads the pinned base APK's resources through `ResourcesProvider` and its Java classes through `DexClassLoader`. It loads the exact ARM64 JNI library from the matching split and calls the app's local HE1 providers and stored-brushing processor. It has no network permission, uses its own app identity and removes its per-run files from the emulator. The source repository contains the lab code. The original binaries and model resources come from the local archive and stay on the computer and in the temporary emulator workspace during the test. [Android resource loader](https://developer.android.com/reference/android/content/res/loader/ResourcesProvider) · [Android class loader](https://developer.android.com/reference/dalvik/system/DexClassLoader) · [Read-only file requirements](https://developer.android.com/about/versions/14/behavior-changes-14#safer-dynamic-code-loading)
 
-These results exercise the original trained classifier on invented motion. Accuracy against observed tooth surfaces, other models, account-specific goals and the stock app's automatic sync remain to be verified. The tool processes stored files. Live coaching still uses the project's timing prompts. [Live coaching and calibration](live-zones.md)
+These results exercise the original trained classifier on invented motion. Accuracy against observed tooth surfaces, other models and account-specific goals remains unverified. The tool processes stored files. The separate [Android live coach](android-bluetooth-coach.md) uses timed prompts and model-based movement cues. [Live coaching and calibration](live-zones.md)

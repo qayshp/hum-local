@@ -1,6 +1,6 @@
 # Colgate Connect on iPhone
 
-The [complete iPhone release history](ios-release-history.md) covers the available builds, including older games and changes in Bluetooth and other features. This report gives the detailed native inspection for the initial three releases.
+The [iPhone archive inventory](ios-release-history.md) covers every build listed for the tested license on December 2, 2026, including older games and changes in Bluetooth and other features. This report gives the detailed native inspection for the initial three releases. The [US account deadline](retirement.md) has passed. For existing brushing history, start with [offline backup recovery](ios-local-history.md). You can do that without downloading an IPA.
 
 All three target releases were downloaded from the US App Store on December 2, 2026, with the existing license for **Colgate Connect**, App Store ID `1505852279`, bundle `com.colgate.hum`. Each IPA passed a full ZIP CRC check. The authenticated version lookup, the external ID in the delivered archive, and the version in the main app's `Info.plist` agreed for each release. No device installation or brushing session was performed. The separate **hum kids by Colgate** app (`com.colgate.humkids`) was outside this inventory. [Colgate Connect listing](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Public catalog snapshot](../evidence/ios-us-catalog.json)
 
@@ -87,6 +87,8 @@ xcrun dyld_info -exports "$kml" | c++filt | grep -E 'MouthZone16>::addRawData|pr
 ```
 
 ## Questions for a physical iPhone and brush
+
+These are proposed experiments with Colgate Connect. Use only a spare phone and expendable records. The original app may no longer admit a user or sync, and 2.20.0 [links a local wipe routine](ios-features.md#retirement-and-retrieving-history). Turning off internet access is no guarantee of data retention.
 
 - **Stored sessions and UUIDs.** On a known handle with a recorded firmware version and an empty queue, create one disposable phone-free brushing. Observe service discovery and characteristic operations during an official-app sync, then read the queue count again. Match UUIDs and operation order to the Android trace. A second sync can distinguish a repeatable read from a consumed test record.
 - **Guided credit.** With a previously paired phone and Bluetooth enabled, disable internet access and try a session with a recorded sequence of on-prompt and off-prompt movements. Compare credited zones with the prompted zones and record whether the app could start and finish offline.

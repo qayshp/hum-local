@@ -1,16 +1,18 @@
 # MacBook handoff for Hum Local
 
-Start from the current `main` branch of [qayshp/hum-local](https://github.com/qayshp/hum-local). The first MacBook task is to **preserve and verify recovery of existing Colgate Connect brushing history before December 11, 2026**, Colgate's U.S. account cutoff. The Mac recovery tools passed native Realm tests with encrypted and unencrypted synthetic backups. Recovery from an actual family iPhone remains unverified. [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement) · [Recovery evidence](ios-local-history.md) · [Cross-platform handoff](project-handoff.md)
+**Colgate's December 11, 2026 US account deadline has passed.** Work from local copies first. The Mac recovery tools extracted brushing records with dates, durations, profile links and surface times from an encrypted Finder backup. Hum Coach displayed the resulting report in an iPhone simulator. The completeness of that backup against the server remains unknown. [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement) · [Recovery evidence](ios-local-history.md#what-a-real-backup-yielded) · [Simulator evidence](iphone-coach.md#run-tests)
+
+Use the current `main` branch of [qayshp/hum-local](https://github.com/qayshp/hum-local). Recovery needs a completed backup and the reader dependencies. You can skip the [archive study](#completed-iphone-archive-study) and its Apple Account steps entirely. [Cross-platform handoff](project-handoff.md)
 
 ## Preserve an iPhone backup first
 
 1. In Finder, select the iPhone that used Colgate Connect. Use **General → Manage Backups** to archive any relevant existing backup before making a new one. If the phone is available, connect it by USB, unlock it, and have the owner respond to any Trust or passcode prompt. Choose **Back up all of the data on your iPhone to this Mac → Back Up Now**. Keep the existing encryption setting. Confirm the finished timestamp, then use **Manage Backups → Archive** and **Show in Finder** to preserve and locate the completed backup. [Create a Finder backup](https://support.apple.com/en-us/108796) · [Find and archive backups](https://support.apple.com/en-gb/108809)
 2. Use the single backup folder containing `Manifest.plist` and `Manifest.db`. Finder normally stores it under `~/Library/Application Support/MobileSync/Backup/`. An earlier SSH session received a macOS access denial there. If this recurs, check from the logged-in Mac desktop. In Finder, copy the **entire archived backup folder** to a private local folder the terminal can read. Preserve the original. A denied listing establishes an access problem. Verify whether a backup exists in Finder. A completed Apple Devices backup from Windows also works with the recovery tools. [macOS file-access controls](https://support.apple.com/guide/mac-help/control-access-to-files-and-folders-on-mac-mchld5a35146/mac) · [Windows recovery](ios-local-history.md#run-recovery-in-windows)
-3. While the stock app still opens, capture the important check-ups, including the displayed date, time, duration, coverage and relevant views of the mouth. Export Apple Health in parallel if brushing events may already be there. A completed computer backup can be inspected after cutoff. Capture the stock app screens while access still works. [Check-up screenshots](save-checkup-screens.md) · [Apple Health](apple-health.md)
+3. Preserve any screenshots you already have and export Apple Health if brushing events may already be there. Avoid launching, updating or removing Colgate Connect to test access on the only phone with history. The 2.20.0 executable links a local wipe routine whose trigger and effect on an iPhone are unknown. [Retirement evidence](ios-features.md#retirement-and-retrieving-history) · [Check-up screenshots](save-checkup-screens.md) · [Apple Health](apple-health.md)
 
 ## Recover and verify brushing rows on macOS
 
-Use an Apple Silicon Mac with Python 3.11 or later and native Node.js. Run from the repository root. Replace the two example paths with the actual backup and a private local directory outside the checkout and backup. The Python extra supplies the encrypted-backup reader. Realm JS 20.2.0 is pinned. After installing the dependencies, the recovery runs offline. [Realm setup and recovery evidence](ios-local-history.md#recover-brushing-history-from-one-backup)
+Use an Apple Silicon Mac with Python 3.11 or later and native Node.js. Run from the repository root. Check `python3 --version` first. If it is older than 3.11, use your newer Python executable in the virtual environment command. Replace the two example paths with the actual backup and a private local directory outside the checkout and backup. The Python extra supplies the encrypted-backup reader. Realm JS 20.2.0 is pinned. After installing the dependencies, the recovery runs offline. [Realm setup and recovery evidence](ios-local-history.md#recover-brushing-history-from-one-backup)
 
 ```sh
 umask 077
@@ -32,7 +34,7 @@ Use a new output directory. Enter an encrypted archive's existing password at th
 | --- | --- |
 | `recovered` | Keep `iphone-brushings.jsonl` and `iphone-profile-evidence.json` privately. Check the selected database, row count, dates, durations and parsed surface data. Compare a few rows with known stock-app check-ups. Review profile links before assigning sessions. |
 | `ambiguous` | Rerun with `--realm DOMAIN 'APP_RELATIVE_PATH'` and a separate new output directory for each populated candidate. Compare dates and overlaps before combining them. |
-| `no_recoverable_brushings` | Review candidate statuses and domain file counts. Missing payloads, unreadable candidates, and readable Realm tables with zero brushings call for different follow-ups. This result describes the current search. Try another archived backup if available. |
+| `no_recoverable_brushings` | Review candidate statuses. The lower-level backup inspector can also show domain file counts. Missing payloads, unreadable candidates, and readable Realm tables with zero brushings call for different follow-ups. This result describes the current search. Try another archived backup if available. |
 | Older Realm format | Retry with `--upgrade-copy`. The reader upgrades a disposable copy and retains the original. |
 | Backup or password unavailable | Preserve the existing archive and use the other sources below while the owner locates the backup or enters its password locally. |
 
@@ -44,24 +46,26 @@ python -m hum_local.ios_history_report \
   "$private_dir/recovered-colgate-history.json"
 ```
 
+The command above leaves people unassigned. To label them, first [check the profile links](ios-local-history.md#review-profile-links-before-assigning-history) and create a [private roster](ios-local-history.md#combine-iphone-rows-with-local-brush-history). Use `--roster "$private_dir/family-roster.json"` and a new output filename. In the roster, use the export path relative to that roster, such as `recovery-1/iphone-brushings.jsonl`. Reimporting the report from the same source refreshes the assignments in Hum Coach.
+
 ## Other sources and what they preserve
 
 | Source | What it can preserve |
 | --- | --- |
 | Another archived Finder or Apple Devices backup | Older or missing Colgate rows, if present. Keep each backup's provenance. |
-| [Stock app check-up screenshots](save-checkup-screens.md) | Session details and surface feedback displayed while the app opens. |
+| [Saved check-up screenshots](save-checkup-screens.md) | Session details and surface feedback visible at capture time. |
 | [Apple Health export](apple-health.md) | Previously shared brushing intervals, source app and any available raw metadata. Family attribution and per-surface coverage remain unverified. |
 | [Weekly results emails](export-fields.md#recover-weekly-summaries-from-email) | Period-level averages and frequency. The separate personal-data PDFs tested contained account and profile details only. |
-| [An already signed-in Android guest](export-fields.md#preserve-a-running-android-guest) | Any account sessions cached by Android Colgate Connect. Preserve the guest first, then check what its local brushing databases contain. |
-| [A saved Watch store](ios-local-history.md#apple-watch-brushing-history-in-core-data) | Another local schema if a compatible SQLite store was preserved. Its presence in the family's backup and coverage interpretation remain unverified. |
+| [A preserved Android guest](export-fields.md#preserve-a-running-android-guest) | A snapshot may retain cached sessions. The stock emulator blocked direct access to the private databases. |
+| [A saved Watch store](ios-local-history.md#apple-watch-brushing-history-in-core-data) | Another local schema if a compatible SQLite store was preserved. Inclusion in a computer backup and coverage interpretation remain unverified. |
 | [Pending Hum recordings](../README.md#read-stored-brushings) | Sessions that are still on a connected handle. Physical queue retention and successive selection await a disposable-brushing trial. |
 
-Keep real backups, credentials, Realm files, exports, screenshots and identifiers outside Git. Report sanitized facts such as whether a backup predates cutoff, whether its database could be read, aggregate row counts and whether dates, duration, surfaces and profile links were present. Distinguish real results from synthetic tests and access failures. [Share results through GitHub](project-handoff.md#coordinate-work-across-computers)
+Keep backups, credentials, Realm files, exports, screenshots, simulator data and identifiers outside Git. Share only sanitized technical findings, such as whether a database could be read and which fields were present. Distinguish real results from synthetic tests and access failures. [Share results through GitHub](project-handoff.md#coordinate-work-across-computers)
 
 ## After the backup work
 
-- Verify the [exact signed Android preview](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator) on the Apple Silicon ARM64 Android emulator. Earlier ARM64 guest builds verified offline scoring and synthetic BLE. The published APK passed signature and package checks and still needs the runtime run.
-- Keep [iPhone motion capture](iphone-coach.md#record-a-motion-trial), [physical queue reads](hardware-trial.md), and field accuracy checks distinct. The owner previously deferred the disposable physical trial while software work continued.
+- Verify the [exact signed Android preview](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator) on an Apple Silicon ARM64 Android emulator. Earlier builds verified offline scoring and synthetic Bluetooth. The published APK passed signature and package checks. Its behavior in that emulator remains untested.
+- Start with the [brush setup guide](brush-setup.md). Keep [iPhone motion capture](iphone-coach.md#record-a-motion-trial), [physical queue reads](hardware-trial.md), and field accuracy checks distinct. The physical trial remains pending.
 
 ## Completed iPhone archive study
 
@@ -69,7 +73,7 @@ The collection contains **71 licensed iPhone deliveries across 62 distinct versi
 
 ### Initial acquisition outcome
 
-The iPhone bundle is `com.colgate.hum`, App Store ID `1505852279`. The US App Store served all three requested iPhone archives on December 2, 2026. The [release inventory](ios.md) gives package fingerprints, native framework observations and remaining device experiments. Colgate's US retirement notice sets December 11, 2026 as the end of account access. Apple controls build download availability separately. [App Store listing](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+The iPhone bundle is `com.colgate.hum`, App Store ID `1505852279`. The US App Store served all three requested iPhone archives on December 2, 2026. The [release inventory](ios.md) gives package fingerprints, native framework observations and remaining device experiments. Apple controls build download availability separately from Colgate account access. The December 2 results establish availability only for that license at that time. [App Store listing](https://apps.apple.com/us/app/colgate-connect/id1505852279)
 
 | iOS release | Verified external version ID | Inspected build |
 | --- | --- | --- |

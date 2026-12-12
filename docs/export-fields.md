@@ -1,6 +1,10 @@
-# Preserve surface coverage before account closure
+# Recover brushing history and surface measurements
 
-Sync each handle and check the date and time of its most recent session in Colgate Connect. Save any check-up screens you want to keep **before December 11, 2026**. Include the date, time, duration, coverage figure, and enough rotated views of the 3D mouth to see the zones you want to preserve. Apple Health provides an independent source of intervals for sessions already shared with it. [Retirement FAQ](https://shop.colgate.com/pages/colgate-connect-retirement) · [Colgate Connect app FAQ](https://shop.colgate.com/pages/colgate-connect)
+The US account deadline passed on **December 11, 2026**. Start with [preserved local copies](retirement.md#recover-history-from-what-you-have). Avoid reopening Colgate Connect for a fresh sync or export. Dismissing the retirement screen cleared local app data in an [offline Android 2.27.0 test](android-retirement-test.md). The server paths below describe the inspected app and earlier observations. Current server access is unknown.
+
+- With an [iPhone computer backup](ios-local-history.md), look for brushing rows, dates, duration, profile evidence and saved surface times.
+- With [saved Android data](#recover-rows-from-a-saved-android-database), check both brushing tables and preserve matching journals.
+- With [screenshots](save-checkup-screens.md), [Apple Health data](apple-health.md) or [results emails](#recover-weekly-summaries-from-email), keep the displayed values, previously shared intervals or weekly summaries separately.
 
 ## What the emailed request returned
 
@@ -34,9 +38,9 @@ In `classes2.dex`, `np0.d.a` separately calls `up0.l.a` at `GET /v2/account/{acc
 
 ### History observed in the Mac guest
 
-On December 11, 2026, a fresh Android emulator running signed Connect 2.17.0 displayed check-ups from before the guest was created after the account owner signed in. The guest had never been paired with a brush. The earlier records support recovery of some server-origin history through the signed app. A packet capture showed encrypted traffic to a Colgate production host while the Journal opened. The capture leaves the exact HTTPS route, response fields, and count of records returned unverified.
+On December 11, 2026, a fresh Android emulator running signed Connect 2.17.0 displayed check-ups from before the guest was created after the account owner signed in. The guest had never been paired with a brush. The earlier records support recovery of some server-origin history through the signed app. A packet capture showed encrypted traffic to a Colgate production host while the Journal opened. The capture leaves the exact HTTPS route, response fields, and count of records returned unverified. A manual review preserved visible check-ups from one profile. Other profiles lacked the same Journal view in that test. An absent tab tells us nothing about whether other sessions existed.
 
-In **Journal**, use the previous-week arrow, select an eligible date, and open each session in the Goals card. Confirm the detail date matches the selected day before saving the timestamp, duration, coverage, and any needed views of the mouth. The calendar itself provides no session count per date. A sweep counts the check-ups visible on the dates visited. Preserve its screenshots alongside the extracted values and keep both files private. [Save check-up screens](save-checkup-screens.md)
+If **Journal** is already accessible in a preserved test copy, use the previous-week arrow, select an eligible date, and open each session in the Goals card. Confirm the detail date matches the selected day before saving the timestamp, duration, coverage, and any needed views of the mouth. The calendar itself provides no session count per date. A sweep counts the check-ups visible on the dates visited. Preserve its screenshots alongside the extracted values and keep both files private. [Save check-up screens](save-checkup-screens.md)
 
 ### Request a broader copy from Colgate
 
@@ -46,7 +50,7 @@ Colgate's app privacy notice describes requesting an electronic copy of informat
 
 ### Preserve a running Android guest
 
-When a disposable Android guest is already signed into Colgate Connect, preserve the running guest and its app data before changing app versions or signing out. If the existing emulator exposes a snapshot command or **Take snapshot**, save a new named snapshot while the guest is running and retain it locally. A snapshot preserves a recovery opportunity. The files that the app downloaded for history still need to be checked. [Android Emulator snapshots](https://developer.android.com/studio/run/emulator-snapshots) · [Retirement behavior observed on 2.27.0](android-retirement-test.md)
+When a disposable Android guest is already signed into Colgate Connect, preserve the running guest and its app data before changing app versions or signing out. If the existing emulator exposes a snapshot command or **Take snapshot**, save a new named snapshot while the guest is running and retain it locally. If the guest is stopped, preserve a copy of the existing snapshot and emulator files before attempting a restore. A snapshot preserves a recovery opportunity. The files that the app downloaded for history still need to be checked. [Android Emulator snapshots](https://developer.android.com/studio/run/emulator-snapshots) · [Retirement behavior observed on 2.27.0](android-retirement-test.md)
 
 The Mac's signed Android **2.17.0 (6825)** package contains both database names and their brushing tables. The app's normal private location for user 0 is `/data/user/0/com.colgate.hum/databases/`. Confirm the actual guest and Android user first. This stock installation rejected ordinary ADB `run-as` access to its private storage. With existing, authorized filesystem access, use SQLite's read-only online backup to take consistent copies if the guest has a suitable SQLite tool. Otherwise preserve the guest with its existing snapshot tooling and work from that copy if its files are accessible. Keep any matching `-wal` or `-journal` from the same snapshot as each database. Android's credential-encrypted storage may require the original guest context. [Mac sign-in test](android-games.md#mac-emulator-launch) · [SQLite backup API](https://www.sqlite.org/backup.html) · [SQLite WAL files](https://www.sqlite.org/wal.html) · [Android file-based encryption](https://source.android.com/docs/security/features/encryption/file-based)
 

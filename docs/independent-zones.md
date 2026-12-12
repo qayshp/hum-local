@@ -1,5 +1,7 @@
 # Can an independent model recognize brushing surfaces?
 
+These studies used research sensors. The percentages below measure classification accuracy on labeled windows from those studies. They describe neither a user's coverage nor the accuracy of Hum Coach or Colgate's model on a physical Hum.
+
 On a public electric-toothbrush dataset, a motion-only classifier recognized the full 16-way mouth zone with **49.0% mean balanced accuracy** when it encountered a new person. A 25 Hz version trained on the same recordings and tested on a different study yielded **0.42%** with the published sensor axes and **36.88%** after a correction suggested by the authors' mounting diagrams. Within the second study, training on three sessions from the person being tested yielded **45.96%** on later sessions. The household coach provides timed prompts, and an experimental tool can estimate surfaces from an adult's own labeled Hum trials.
 
 ## Experiment

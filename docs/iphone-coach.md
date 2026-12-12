@@ -1,6 +1,6 @@
 # Hum Coach for iPhone
 
-Hum Coach provides a two-minute timer with four timed area prompts. It starts counting when it observes the brush motor turn on, holds the timer during a pause, and records completed observations on the phone. The local history distinguishes brushes by their iOS Bluetooth identifiers. The coach runs without a Colgate account or service.
+Hum Coach is a local prototype that runs without a Colgate account or service. You can try its timer and view [recovered Colgate reports](#view-recovered-colgate-history) in the iPhone simulator. The Bluetooth code is designed to time the motor, pause when the brush pauses and save completed observations. Tests used simulated brush events. Operation with a physical iPhone and handle remains unverified.
 
 ## Try the prototype
 
@@ -8,10 +8,12 @@ Open [`ios/HumCoach.xcodeproj`](../ios/HumCoach.xcodeproj) on a Mac with Xcode. 
 
 The target requires iOS 17 or later. To run on an iPhone, add your Apple account to Xcode, select a team in the app target's **Signing & Capabilities** settings, and choose your connected iPhone as the run destination. [Apple's Xcode instructions](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
 
-1. Close Colgate Connect on phones that can connect to the brush. Wake one nearby handle.
+For a physical trial, start with the [new or previously used brush guide](brush-setup.md). Hum Coach looks for a handle already advertising its Bluetooth device service. It has no Colgate account transfer or factory setup step.
+
+1. Keep other phones and brush apps from connecting. Leave Colgate Connect closed and wake just one nearby handle.
 2. Select **Find nearby brushes** and grant Bluetooth access. Select the brush in the list. A short suffix helps distinguish otherwise identical names.
 3. Wait for **Ready. Start your brush.** Start the motor using the brush's own button.
-4. Follow the highlighted area. The schedule uses 30 seconds per area. Select **History** to see saved motor time after a completed observation.
+4. Follow the highlighted area. The schedule uses 30 seconds per area. Keep the app open until it sees the session end. The timer reaching two minutes alone does not save a session. Select **History** to check the motor time.
 
 Moving the app to the background or losing Bluetooth ends the observation as interrupted. Timing covers only the part the phone saw while connected. The highlights are timed instructions. Tooth-surface coverage still needs separate validation. [Live motion evidence](live-zones.md)
 
@@ -51,7 +53,7 @@ The capture preserves the original raw motion and motor notification bytes, phon
 2. Connect one brush and check its name and short suffix. In **Family**, select a person under **Connected brush** while the motor is stopped.
 3. Open **History** and use **Show brushings** to see all sessions, a person's sessions, or unassigned sessions. Use the **Person** control on a row to assign or correct it.
 
-Multiple brushes can belong to one person. The coach records the person selected when it first sees the motor start. Change the assignment before the next brushing when a handle changes hands. Assign older observations and downloaded recordings individually after checking who used the handle at the time.
+Multiple brushes can belong to one person. The coach uses the iPhone's local Bluetooth identifier and records the person selected when it first sees the motor start. Changing **Family → Connected brush → Person** affects future observations on this phone. It leaves Colgate accounts, recovered reports and earlier sessions unchanged. If the handle changes hands, check this setting before the next brushing. Use **Unassigned** when unsure. Only save older recordings you have permission to read, and assign each one after verifying who used the handle at the time.
 
 ## View recovered Colgate history
 
@@ -65,13 +67,21 @@ Add `--roster private/family-roster.json` to include profile assignments you hav
 
 1. Put the JSON report somewhere you can open with Files on the iPhone.
 2. In Hum Coach, open **History → Recovered Colgate history → Import recovery report** and select the report.
-3. Open the saved report, filter by person if assignments are available, and select a brushing to see its saved dates and measurements. Records with a time and explicit offset appear newest first, followed by the other records in source order. The details show the duration converted from `durationMs` when available and label the separate reported value whose unit is unknown. Under **Time by surface**, an explicit zero appears as **0 s** and missing measurements appear as **Missing**.
+3. Open the report and use **Show brushings** to choose **All**, a person from the report, or **Unassigned**. The summary and list both follow the same selection.
+
+| Summary | How to read it |
+| --- | --- |
+| **Sessions** | All rows in the selection, including sessions with no date or surface data. |
+| **Date range** | Earliest and latest valid recorded days. For each session the app prefers the assigned day, then the creation day, then the end day, without changing time zones. A single day appears once. **Unavailable** means no usable date. |
+| **Sessions with surface measurements** | Sessions with at least one decoded effective surface time, including a recorded zero. Partial data counts. This number says nothing about how many surfaces the person brushed. |
+
+Open a session to see the saved dates and measurements. Records with a time and explicit offset appear newest first, followed by other records in source order. The details convert `durationMs` to seconds when available and preserve the [separate reported duration](ios-local-history.md#what-a-real-backup-yielded). Under **Time by surface**, an explicit zero appears as **0 s** and missing values appear as **Missing**.
 
 The report keeps the source export's name and SHA-256, and the source line and Realm row for each session. Both the Windows and iPhone tools work offline. A report can contain up to 25,000 rows and use up to 32 MiB. Re-importing a report from the same original export refreshes its saved copy, including any updated roster assignments. Keep the original `iphone-brushings.jsonl` and the report privately. Use **Export recovery report** to save the exact report through Files, separately from Hum Coach's regular history backup.
 
 ## Back up the iPhone coach's history
 
-Choose **History → Export history backup** and save the JSON file in Files. It contains all family profiles, brush assignments, completed observations, and downloaded recordings available to this app, including their original bytes and any attached check-up scores. The export covers the whole app history even when the list is filtered to one person. Keep it somewhere private.
+Choose **History → Export history backup** and save the JSON file in Files. It contains all family profiles, brush assignments, completed observations, and downloaded recordings available to this app, including their original bytes and any attached check-up scores. The export covers every person even when the list is filtered. Export recovered Colgate reports separately with **Export recovery report**. Keep these files private.
 
 On Windows, open **History.cmd → Open source → Hum Coach iPhone backup**. Filter by person and select a row to see its timing source and recorded brush model when available. Use **Save original recording** to extract an original file, including recordings whose internal format is unfamiliar. The viewer checks every original frame's CRC and SHA-256. When a verified score is present, it shows the percentage and enables **View surface times**. An export notice indicates that some saved information was unavailable when or before the backup was made. [Windows history viewer](windows-quickstart.md)
 
@@ -90,6 +100,8 @@ Restore adds missing people, observations, recordings, and scores. It can fill i
 The app verifies the whole backup before writing. It prepares the combined history in a new location and switches to it only after the records are saved. The pre-restore files remain on the phone. Later observations and family edits go to the restored store. The app verifies and preserves unfamiliar original recordings so you can still export them.
 
 ## Save a stored brushing
+
+Use a disposable trial recording first. The reader sends no erase command, but the effect of reading on a real handle's queue remains unverified. If the brush may hold another person's recordings, obtain their permission before reading. [Brush setup and history precautions](brush-setup.md)
 
 With a connected brush and its motor stopped, open **History → Save a stored brushing** for one file or **Save queued brushings** to try successive recordings. The app checks the file length and CRC32 and saves each verified original before continuing. It closes the file session and disconnects when finished. The command sequence is limited to open, count, select, download, and close. [Classic file transfer](android-ble.md#file-transfer-for-he1-and-hb1)
 
@@ -117,7 +129,7 @@ Completed observations go to `brushings.json` in the app's Application Support d
 
 ## Run tests
 
-Choose an available iPhone simulator with `xcrun simctl list devices available`, then substitute its identifier for `SIMULATOR_ID`.
+Use a separate test simulator with no personal history. Choose its entry with `xcrun simctl list devices available`, then substitute its identifier for `SIMULATOR_ID`.
 
 ```sh
 xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
@@ -136,6 +148,8 @@ A later simulator trial exported the recording through Files and confirmed that 
 Recovered history tests cover original date strings, typed profile IDs, refresh of a report from the same source, and recovery from an unreadable report alongside a valid one. The Swift reader on the Mac imported and reopened a Python-generated report of 25,000 sessions without changing a byte. The converter rejected an additional row before publishing an output file.
 
 A separate iPhone simulator trial imported a five-row Python report through Files, relaunched Hum Coach, and reopened the saved report. It confirmed the person and unassigned filters and the order of records with explicit offsets, tied times, a calendar day, and an unknown offset. The copy saved back through Files matched the bytes of the original report.
+
+A later simulator trial used a report from the [real Finder backup](ios-local-history.md#what-a-real-backup-yielded). The report was loaded through the app's import code into the simulator's storage. The Files picker did not show this particular file. The stored bytes matched the source, and the displayed totals, dates and measurement counts matched the report for each person, **All** and **Unassigned**. Session details showed individual surface times. This verifies the report view in the simulator. The real-data trial did not test a physical iPhone or end-to-end selection through Files.
 
 Eight queue tests exercise the command sequence and stop conditions with a synthetic transport. These include three distinct recordings, a repeated selection, a changed pending count, a stop during transfer, and failures during receipt saving, file transfer or confirmation. They check that each verified original is saved before the next count request and stays saved when a later read fails. In a separate simulator run with a synthetic Bluetooth connection, the History screen saved all three fixture files and reopened them after relaunch. A second run selected **Stop after current recording**, kept the first file, and finished without selecting the next one.
 

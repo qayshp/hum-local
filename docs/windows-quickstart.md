@@ -1,16 +1,20 @@
 # Hum Local for Windows
 
+Use [Windows preview 2](https://github.com/qayshp/hum-local/releases/tag/v0.1.0-preview.2) for the combined history viewer and saved source lists described here. Preview 1 predates these features. This guide reflects current preservation advice even if you have an older ZIP.
+
+**The US Colgate Connect deadline passed on December 11, 2026.** Use existing backups and files. Avoid reopening Connect for setup or a final sync. [History recovery options](https://github.com/qayshp/hum-local/blob/main/docs/retirement.md) · [New brushes, replacement phones and changes of user](https://github.com/qayshp/hum-local/blob/main/docs/brush-setup.md)
+
 Download the ZIP that matches your computer's system type. Windows lists it in **Settings → System → About**. Use `arm64` for an ARM-based PC and `amd64` for an Intel or AMD x64 PC. The `-iphone-recovery.zip` includes the coach, history viewer, and iPhone backup recovery app. [Windows downloads](https://github.com/qayshp/hum-local/releases)
 
 Each preview ZIP has a companion `.sha256` checksum. The `build-info.json` inside identifies the source commit, Windows architecture, and Python version.
 
 1. Extract the whole ZIP to a short folder path such as `C:\HumLocal`. Open the extracted top-level folder. The bundled recovery dependencies can exceed the Windows path limit when extracted deep inside other folders.
 2. Double-click **Coach demo.cmd** for the 15-second demonstration.
-3. To use a brush, close Colgate Connect on the paired phone, wake the handle, and double-click **Coach.cmd**. Choose its name, select **Connect**, and wait for **Ready**. Start the brush with its own button.
+3. Disconnect other Bluetooth clients, wake one known handle, and double-click **Coach.cmd**. Choose the brush, select **Connect**, and wait for **Ready**. Start the brush with its own button. This launcher records under the computer's handle alias. If someone else previously used it, [start a new alias first](https://github.com/qayshp/hum-local/blob/main/docs/brush-setup.md#keep-two-users-history-separate).
 4. Open **Garden.cmd** to use the same chooser and timer with a garden activity. Open **Garden demo.cmd** for its demonstration.
 5. Open **History.cmd** to view saved brushing sessions. The history viewer works offline without a brush connection.
 
-The coach requires Bluetooth on the Windows PC. It uses the included Python runtime and runs offline without admin access, a system Python installation, or a Colgate account. A brushing with the motor running moves the timer and timed prompts. A full hardware coaching session on the family's handles is still pending.
+Live observation requires Bluetooth on the Windows PC. The demos and local history viewer work without a brush. It uses the included Python runtime and runs offline without admin access, a system Python installation, or a Colgate account. A brushing with the motor running moves the timer and timed prompts. A full hardware coaching session on the family's handles is still pending.
 
 Check **Spoken cues** in the coach or garden to hear each area and the two-minute cue using an installed Windows voice. Cues start off each time you open the window. To try the spoken demo, run `.\runtime\python.exe -I -m hum_local.coach --demo --speak` from PowerShell in the extracted folder.
 
@@ -45,7 +49,7 @@ Select a brushing with recorded area data and choose **View surface times**. The
 
 ## Recover a Colgate Connect iPhone history backup
 
-The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Choose a completed local Apple Devices or iTunes backup and a destination folder. If the backup is encrypted, enter the existing password in the hidden prompt. The app exports the available brushing records and evidence for matching profiles to people. Select **View recovered brushings** to open the history on Windows, or **Save report for iPhone** to prepare a file for Hum Coach. [Recover an iPhone backup on Windows](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#run-recovery-in-windows) · [Open the report in Hum Coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#view-recovered-colgate-history)
+The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Preserve older backups before making a new one. Choose a completed local Apple Devices or iTunes backup and a new private destination folder. If the backup is encrypted, enter the existing password in the hidden prompt. The app exports the available brushing records and evidence for matching profiles to people. Select **View recovered brushings** to open the history on Windows, or **Save report for iPhone** to prepare a file for Hum Coach. [Recover an iPhone backup on Windows](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#run-recovery-in-windows) · [Open the report in Hum Coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#view-recovered-colgate-history)
 
 ## Save Colgate check-up screenshots
 
@@ -64,15 +68,15 @@ Filter by person, handle, or source and select a session to see where its durati
 
 ## Capture and export from PowerShell
 
-The CLI can check a brush's pending count or export a family timeline. Run the following from the extracted folder.
+The command line can check a brush's pending count or export a family timeline. Run the scan first in the extracted folder. Substitute your brush's local identifier for `BRUSH_ID`. Keep the output private. The last command assumes you already have saved observations.
 
 ```powershell
 .\hum-local.cmd scan --seconds 15
-.\hum-local.cmd info BRUSH_ID --modes
+.\hum-local.cmd info BRUSH_ID
 .\runtime\python.exe -I -m hum_local.timeline "$env:LOCALAPPDATA\HumLocal\captures"
 ```
 
-The offline archive can save the first queued file to a SQLite database. A normal capture saves a local copy and omits the erase command.
+Stop after the information check if the queue contains valuable history or belongs to another user. **Only try the following capture on a spare with a disposable recording.** The archive saves a local copy in SQLite. A normal capture omits the erase command, but physical retention after a read remains unverified. [Queue test and limitations](https://github.com/qayshp/hum-local/blob/main/docs/android-ble.md#checking-whether-a-read-keeps-the-record)
 
 ```powershell
 New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force

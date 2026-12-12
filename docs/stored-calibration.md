@@ -17,7 +17,7 @@ The example bounds are illustrative. Set `--max-host-delay` to a supported upper
 
 For a host arrival at `h`, a stored boundary at `s`, a delay limit `d`, and edge uncertainty `u`, the corresponding time shift must lie in `[h − d − s − u, h − s + u]`. The report intersects those ranges and any independent origin window. It lists the input transitions and the SHA-256 of the stored file. A `compatible` range means the pauses can fit under those stated assumptions. `incompatible` means the intervals share no possible offset. `unmatched_pauses` means the two streams disagreed on the pause sequence. `underdetermined` means neither stream supplied an internal pause. The last three results return no offset range.
 
-The relationship between the brush's stored activity flags and its live motor-state flags remains unverified on a physical Hum. A paired fixture already illustrates the distinction. Both sources report 35 active seconds, but the stored frame has continuous activity and the live motor log has an internal pause. The comparison returns `unmatched_pauses`. Use independent observations before treating a compatible range as a bound for anatomical labels.
+The relationship between the brush's stored activity flags and its live motor-state flags remains unverified on a physical Hum. In a [deliberately mismatched unit test](../tests/test_stored_alignment.py), both sources report 35 active seconds, but the stored frame has continuous activity and the live motor log has an internal pause. The comparison returns `unmatched_pauses`. The separate [virtual Bluetooth trial](bluetooth-lab.md#paired-motor-and-motion-checks) used a fixture with matching pauses. Use independent observations before treating a compatible range as a bound for anatomical labels.
 
 ## Assign observed labels with a reviewed alignment
 
@@ -39,7 +39,7 @@ adult-blue,first.brush,first-labeled.jsonl
 adult-blue,second.brush,second-labeled.jsonl
 ```
 
-Paths are relative to the manifest. Use the same Python 3.12 environment with NumPy and scikit-learn as the [live motion evaluator](labeled-trials.md#evaluate-the-household-recordings).
+Paths are relative to the manifest. Use the same Python 3.12 environment with NumPy and scikit-learn as the [live motion evaluator](labeled-trials.md#evaluate-the-household-recordings). Install Hum Local in that environment with `python -m pip install .` from the repository root so the tool can import the stored-file decoder.
 
 ```sh
 python tools/classic_coverage.py private/classic-study.csv

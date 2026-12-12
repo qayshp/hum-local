@@ -1,6 +1,6 @@
 # BLE behavior across Colgate Connect releases
 
-The main trace follows the signed 2.27.0 Android app. The identifiers refer to raw DEX class names. The release comparison below traces earlier implementations of the same operations. [APK fingerprints and reproducible tools](android-releases.md) · [Cross-release comparison](#cross-release-comparison)
+The main trace follows the signed Colgate Connect 2.27.0 Android app. The identifiers refer to raw DEX class names. The commands below describe the stock app's implementation and separate Hum Local desktop trials. The [Hum Local Android preview](android-standalone-coach.md) targets HE1 only. For an unfamiliar handle, start with the [new and previously used brush guide](brush-setup.md). [APK fingerprints and reproducible tools](android-releases.md) · [Cross-release comparison](#cross-release-comparison)
 
 ## GATT layout and model selection
 
@@ -35,7 +35,7 @@ Subscribe to CC02 before starting the stream and allow data to arrive before the
 
 The local client sends no further file command after an uncertain write, timeout, or truncated acknowledgment. The file reply handler cannot reliably distinguish a late notification from the response to a new command. Normal sessions still send the close command. A new GATT connection is the recovery boundary.
 
-All three archived Android releases select a brushing by file **type**. The request contains no record number. Their ordinary extraction path receives and validates the file, stages its bytes in a temporary file, then sends the one-byte `04` command and waits for success before native processing. In 2.27.0 the staging directory is named `kml_corrupted`. It stores the header and payload after transport CRC validation. Normal completion or disposal requests deletion of the temporary file. Durable history storage before `04` remains unverified.
+The three Android releases traced in the table below select a brushing by file **type**. The request contains no record number. Their ordinary extraction path receives and validates the file, stages its bytes in a temporary file, then sends the one-byte `04` command and waits for success before native processing. In 2.27.0 the staging directory is named `kml_corrupted`. It stores the header and payload after transport CRC validation. Normal completion or disposal requests deletion of the temporary file. Durable history storage before `04` remains unverified.
 
 | Android release | Staging and sequencing in `classes3.dex` | Final command |
 | --- | --- | --- |

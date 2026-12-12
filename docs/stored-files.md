@@ -12,6 +12,13 @@ python -m hum_local.stored_file native-file-without-trailer.bin --without-crc
 
 The default input contains the six-byte file header, its payload, and the four-byte little-endian transport CRC32. Supply `--without-crc` only when an upstream tool has already removed the trailer. The parser checks the declared length in either mode. Use one file per invocation.
 
+To try the decoder without a brush or Colgate software, generate the lab's [synthetic Classic file](bluetooth-lab.md#stock-android-replay-fixture) from the repository root. Use a new filename. Expect 37 half-second samples, 16 seconds of activity and two internal pauses. The decoded file contains no measured tooth-surface times.
+
+```sh
+python tools/bluetooth-lab/stock_classic_fixture.py synthetic-he1.brush
+python -m hum_local.stored_file synthetic-he1.brush
+```
+
 ## File layout
 
 All multibyte integers below are little-endian. Offsets begin at the first file header byte after BLE framing has been removed.
@@ -72,4 +79,4 @@ To rerun this cross-check, install `unicorn==2.1.4` and `pyelftools==0.33` in a 
 python tools/verify_native_stored.py /path/to/libkml_jni.so
 ```
 
-The ordinary unit tests also exercise angle bounds, a nonzero status, malformed input, corruption and truncation. No brush capture was available during this analysis. To check a physical handle, save one original file, compare the timestamp and active time with the manufacturer's app, and record firmware and file family before attributing a format to that handle.
+The ordinary unit tests also exercise angle bounds, a nonzero status, malformed input, corruption and truncation. No physical brush capture was available during this analysis. For a [disposable hardware trial](hardware-trial.md), compare the timestamp and active time against an independently recorded start and stopwatch. Record firmware and file family before attributing a format to that handle.

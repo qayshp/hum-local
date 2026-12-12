@@ -1,8 +1,10 @@
 # Save Colgate check-up screens
 
-The emailed Colgate Connect export returned profile details but no brushing sessions in the tested shared account. Save the check-ups you want to keep while the app can still show them. Colgate gives **December 11, 2026** as the US account cutoff and asks users to retrieve data before that date. [Account export evidence](export-fields.md#what-the-emailed-request-returned) · [Colgate's retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+Use screenshots you already saved, or capture a check-up that is still on screen. **The US account deadline passed on December 11, 2026.** Avoid opening the app or dismissing a retirement screen to look for more. Dismissing it cleared local app data in an Android 2.27.0 emulator. If you have a computer backup, [try recovering the original iPhone records](ios-local-history.md) for more precise surface times. The [tested personal-data PDFs](export-fields.md#what-the-emailed-request-returned) omitted sessions. [Retirement and recovery options](retirement.md)
 
 ## Capture the check-ups on the iPhone
+
+Only use the navigation below if you already have access and have preserved the underlying data. If you just have screenshots, skip to [saving the originals](#keep-the-originals-and-the-displayed-values-together).
 
 1. Select the family profile in Colgate Connect. Open its latest brushing on Home or choose an earlier session from the frequency chart.
 2. Take a screenshot that includes the date, time, duration and any visible coverage. On an iPhone with Face ID, press the side and volume-up buttons together. On a Touch ID iPhone, use the Home button and the side or top button.

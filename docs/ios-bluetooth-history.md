@@ -36,6 +36,8 @@ Apple's Objective-C class metadata identifies `NRFToothbrushConnection` as the s
 
 ## Verification on a handle
 
+This is a proposed test of the original Colgate app. Its [US account deadline](retirement.md) has passed, so a sync may no longer be possible. Use a spare device with disposable data. For everyday use and local clients, see [setting up a new or previously used brush](brush-setup.md).
+
 Use a known handle with an empty queue and record one disposable phone-free brushing. Verify the count first, disconnect the existing local reader, then let the official iPhone app sync. Capture service discovery, notification subscriptions, command bytes and the timing of any pop or erase. Read the count again after the phone disconnects. Comparing the count and the first queued item before and after a sync tests whether firmware retained the record. Keep the capture and radio identifiers private. A separate guided trial can compare the raw-data subscription and stream-control writes with the Android motion trace. [Existing count and file readers](bluetooth.md) · [Android live scoring](live-zones.md)
 
 Use the offline trace reader to identify file commands, match a captured transfer with a saved file by digest, and separate motor state from raw motion packet counts. [PacketLogger and Android snoop log workflow](att-trace.md)

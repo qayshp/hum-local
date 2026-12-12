@@ -1,6 +1,14 @@
 # Android Hum Local coach
 
-Hum Local uses the trained live and stored-brushing models in the Colgate Connect 2.27.0 Android archive. The standalone app runs on ARM64 Android 15 and later. It uses Bluetooth and local files without a Colgate account or an internet permission. The app package contains Hum Local code. Importing the original model requires a local copy of the verified 2.27.0 XAPK. [Archive identity and expected hashes](android-offline-scorer.md)
+The Hum Local preview targets ARM64 devices with Android 15 or later. It uses Bluetooth and local files without a Colgate account or internet permission. Earlier builds ran in an offline Android 16 ARM64 emulator with a simulated Hum Electric HE1. A physical brush connection, first-use recording, queue retention and live movement feedback still need testing with this app. [New and previously used brushes](brush-setup.md) · [Verification details](#verification)
+
+| What you have | What you can try |
+| --- | --- |
+| The Hum Local APK alone | Find HE1 brushes, try reading a stored brushing and export saved originals. |
+| The APK and a verified Colgate Connect 2.27.0 XAPK | Import the model to enable coaching and scoring. Try [the synthetic recording](#score-a-saved-recording) without connecting a brush. |
+| History in the retired Colgate app | Preserve the existing installation and look for [saved database copies or exports](export-fields.md). Hum Local cannot access Connect's private files or retrieve account history. |
+
+The XAPK supplies the original model and executable code. Select it as a file inside Hum Local without installing or launching Colgate Connect. [Archive identity and expected hashes](android-releases.md) · [Local data clearing in Connect](android-retirement-test.md)
 
 ## Install the Android preview
 
@@ -11,31 +19,34 @@ Download `hum-local-android-preview.1.apk` to an ARM64 phone running Android 15 
 Use Android SDK Platform 35, Build Tools 36.0.0, Python 3.11 or newer and a JDK. This build was verified with JDK 21. Set `ANDROID_HOME` to the installed Android SDK. From the repository root, build and install the APK.
 
 ```sh
-python tools/android-model-lab/build.py --standalone "$ANDROID_HOME" HumLocal.apk
-adb install HumLocal.apk
+mkdir -p private
+python tools/android-model-lab/build.py --standalone "$ANDROID_HOME" private/HumLocal.apk
+adb install private/HumLocal.apk
 ```
 
-The build defaults to a local development signing key. Keep the key for future updates so Android can install them over the existing app and retain the saved history.
+The build defaults to a local development signing key beside the APK. Keep the key private for future updates so Android can install them over the existing app and retain the saved history.
 
 ## Connect a brush
 
-1. Open **Hum Local** and tap **Choose archive**. Select the 2.27.0 XAPK in Android's file picker and wait for **Offline model ready**. Hum Local checks the archive and copies the required files into its private storage. [Android system file picker](https://developer.android.com/training/data-storage/shared/documents-files)
-2. Tap **Find brushes**, grant **Nearby devices** access and choose the handle to use. The list recognizes the Hum Electric HE1 advertisement and normal device service. When two handles advertise the same name, the final bytes of their Bluetooth addresses help identify them. [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions)
-3. Select the brushing hand and tap **Start coaching**. Wait for the prompt, then press the brush's power button. The app checks that the selected handle is in normal mode before enabling its motion stream. The prompts advance with observed motor time. Pauses freeze the timer, and movement feedback requires a fresh, consecutive motion window. [Prompts, timing and movement cues](android-bluetooth-coach.md#run-the-full-guided-sequence)
+1. For coaching or scoring, tap **Choose archive**. Select the 2.27.0 XAPK in Android's file picker and wait for **Offline model ready**. Hum Local checks the archive and copies the required files into its private storage. You can skip this step to [read a stored brushing](#read-one-stored-brushing-over-bluetooth). [Android system file picker](https://developer.android.com/training/data-storage/shared/documents-files)
+2. Turn on Bluetooth and wake one handle. Tap **Find brushes**, grant **Nearby devices** access and select the handle. The nine-second scan looks for both HE1 model code 6 and the normal Device service. It omits the replaceable-battery HB1. If names match, use the displayed address suffix to tell handles apart. Selecting a result stops the scan. It does not change the handle's owner or transfer a profile. [Discovery code](../tools/android-model-lab/BrushPicker.java) · [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions)
+3. For a live trial, select the brushing hand and tap **Start coaching**. Wait for the prompt, then press the brush's power button. The app checks that the selected handle is in normal mode before enabling its motion stream. The prompts advance with observed motor time. Pauses freeze the timer, and movement feedback requires a fresh, consecutive motion window. [Prompts, timing and movement cues](android-bluetooth-coach.md#run-the-full-guided-sequence)
 
 ## Keep a local history
 
 After a session ends normally, **History** shows the brush's advertised name, when coaching was launched, and the observed motor-on time. The app also records whether the two-minute goal completed and how many model updates met the movement rule. That count measures feedback events. Per-surface coverage, original brush recordings and old Colgate Connect sessions are outside this history.
 
-Choose **Export JSON** in History and save the file in Android's file picker to make a portable copy. The export preserves the summary fields without raw motion samples or Bluetooth addresses.
+Choose **Export JSON** in History and save the file in Android's file picker to make a portable copy. The export preserves the summary fields without raw motion samples or Bluetooth addresses. It includes the brush display name and no person field. Keep it private. If a handle changes users, record who used it and when so earlier sessions stay separate.
 
 ## Read one stored brushing over Bluetooth
 
+Start on a handle with only a disposable test brushing. A read issues file commands even though it omits the erase command. If the handle may contain [someone else’s sessions](brush-setup.md#previously-used-by-someone-else), skip both read buttons.
+
 1. Wake your Hum Electric HE1 and leave its motor off. In Hum Local, tap **Find brushes**, grant **Nearby devices** access, and select the handle.
-2. Tap **Read stored brushing**. The app checks the firmware response and pending count, reads one Classic file, and saves the original in private app storage after checking its CRC. It then rechecks the pending count and closes the session. This path sends no erase command. [Classic file-transfer protocol](android-ble.md#file-transfer-for-he1-and-hb1) · [Android Bluetooth transfer](https://developer.android.com/develop/connectivity/bluetooth/ble/transfer-ble-data)
+2. Tap **Read stored brushing**. The app checks the firmware response and pending count, requests one file and saves a supported Classic v2 original in private storage after checking the format and CRC. It then rechecks the pending count and closes the session. This path sends no erase command. [Classic file-transfer protocol](android-ble.md#file-transfer-for-he1-and-hb1) · [Android Bluetooth transfer](https://developer.android.com/develop/connectivity/bluetooth/ble/transfer-ble-data)
 3. Open **Stored recordings** to revisit a saved original. Choose **Export original recording** to copy the exact CRC-bearing `.brush` bytes. With the offline model imported, the app can score the original immediately after a read or from its saved receipt.
 
-Saving and exporting originals work before importing the model. **Read stored brushing** reads one queue entry. Repeat reads can return the same recording, in which case the app keeps one receipt per brush. If the post-read queue check or close is unconfirmed, a successfully saved original stays available.
+Saving and exporting originals work before importing the model. **Read stored brushing** reads one queue entry. Repeat reads can return the same recording. The app keeps one receipt per combination of Bluetooth identifier and recording hash. If the post-read queue check or close is unconfirmed, a successfully saved original stays available.
 
 ## Try successive queued recordings
 
@@ -70,11 +81,13 @@ Open **Stored recordings → Export stored recordings backup** to save the entir
 
 Open a receipt under **Stored recordings** or its check-up, then choose **Export recording backup**. Android saves one portable JSON file with the complete original recording and its check-up when available. With the model imported, exporting from a receipt can calculate its score. Without the model you can still save the original in a backup. [Android system file picker](https://developer.android.com/training/data-storage/shared/documents-files)
 
-On iPhone, copy the file into Files and use **History → Restore history backup** in Hum Coach. Assign the restored brushing under **Person** if you want it in a specific family member's history. On Windows, choose **Open source → Hum Coach iPhone backup** and select the same file. [iPhone restore](iphone-coach.md#restore-coach-history-on-an-iphone) · [Windows history viewer](windows-quickstart.md#view-brushing-history)
+On iPhone, copy the file into Files and use **History → Restore history backup** in Hum Coach. Recordings exported from Android start unassigned. Use **Person** to assign a restored brushing when you know who brushed. On Windows, choose **Open source → Hum Coach iPhone backup** and select the same file. [iPhone restore](iphone-coach.md#restore-coach-history-on-an-iphone) · [Windows history viewer](windows-quickstart.md#view-brushing-history)
 
 Re-exporting the same Android receipt keeps its backup identity. A later backup can add a score to an already restored recording while keeping its iPhone family assignment. A separately captured iPhone receipt uses that phone's Bluetooth identity and may appear as a second copy. Older Android receipts had no save timestamp saved by the app. Their backups use the export time for that field and retain the brush's own session timestamp in the original bytes.
 
 ## Score a phone history backup
+
+Use a portable Hum Coach history backup containing original brush recordings. The separate **Recovered Colgate history** report contains historical measurements and cannot be rescored here. [iPhone backup contents](iphone-coach.md#back-up-the-iphone-coachs-history)
 
 1. On the iPhone, open **History → Export history backup** in Hum Coach and copy the JSON file to Android.
 2. In Hum Local for Android, import the offline model if needed. Choose **Score Hum Electric phone backup**, select **Identified Hum Electric HE1 recordings**, and pick the JSON file. Review the counts for new check-ups, existing check-ups, and originals kept without a score.
@@ -85,6 +98,8 @@ The scored copy keeps the original brush IDs, model codes, recording fingerprint
 By default, Android scores recordings with Bluetooth model code 6, the code observed on the rechargeable Hum Electric HE1 handles. Explicitly labeled other models stay in the output as originals. Older backups and some iPhone recordings lack a model code. Choose **Include unlabeled recordings from known HE1 brushes** only when you know those source handles were HE1 brushes. The HE1 and HB1 can use the same Classic file layout. [Classic file format](android-ble.md#file-transfer-for-he1-and-hb1)
 
 ## Verification
+
+The [published preview](https://github.com/qayshp/hum-local/releases/tag/android-v0.1.0-preview.1) passed APK signature, manifest and package content checks. The runs below used earlier builds. The [runtime test of the published APK](#verify-a-published-apk-in-an-offline-emulator) remains open.
 
 On an offline ARM64 Android 16 emulator, the app imported the original model through the file picker, scanned for a synthetic Hum Electric, and coached a short session using the left-handed stream. The fixture sent 525 notifications and acknowledged stream shutdown. The app saved 9,011 milliseconds of observed motor time and three movement feedback events. After a force-stop and relaunch, the app still showed the imported model and saved session. The JSON selected in Android's save dialog contained that same record.
 

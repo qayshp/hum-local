@@ -31,9 +31,9 @@ jadx --no-res -d local-java com.colgate.hum.apk
 
 The 2.27.0 default English string `appRetirement_popUp_body_text` gives December 11, 2026 as the date the app becomes inaccessible. The final retirement screen uses `appRetirement_finalNote_body_text` and points to Colgate's FAQ. [Colgate retirement FAQ](https://shop.colgate.com/pages/colgate-connect-retirement)
 
-Android 2.27.0 also implements retirement on the phone. `v00.c.b` checks whether the phone's local calendar date is December 12, 2026 or later. `v00.k.a` also considers a stored Android component state. The manifest's `DecommissionedAppComponentFactory` routes Colgate and Kolibree activities to a retirement screen when that state is active. `v00.e` checks the cutoff while the app is running. This is evidence from that Android build alone. Colgate asks customers to export data before December 11 and gives no service shutdown hour.
+Android 2.27.0 also implements retirement on the phone. `v00.c.b` checks whether the phone's local calendar date is December 12, 2026 or later. `v00.k.a` also considers a stored Android component state. The manifest's `DecommissionedAppComponentFactory` routes Colgate and Kolibree activities to a retirement screen when that state is active. `v00.e` checks the cutoff while the app is running. Colgate's December 11 export deadline has passed. The notice gave no service shutdown hour. **Closing the retirement screen with Back triggered local app-data clearing in an offline emulator.** Preserve any existing installation. [Test and cleanup conditions](android-retirement-test.md)
 
-A scan of the four DEX files, manifest, and compiled resources of 2.11.0 and 2.13.0 found none of those retirement class names, preference keys, resource keys, or the December 12 literal. The same search found them in 2.27.0. This comparison establishes a change in the sampled builds. Continued use of older builds after the service closes remains unverified.
+A scan of the four DEX files, manifest, and compiled resources of 2.11.0 and 2.13.0 found none of those retirement class names, preference keys, resource keys, or the December 12 literal. The same search found them in 2.27.0. This comparison establishes a change in the sampled builds. Whether older builds can still sign in, pair or sync after the deadline remains unverified.
 
 ## Version comparison
 

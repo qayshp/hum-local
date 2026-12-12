@@ -2,11 +2,13 @@
 
 ## Set the clock on one brush
 
+This is an optional **write** to the handle. First confirm the brush identity and your computer's time. The CLI checks for normal firmware but does not restrict this command to HE1. A clock write has no demonstrated role in transferring ownership or enabling first use. [Brush setup and previously used handles](brush-setup.md)
+
 ```powershell
 python -m hum_local sync-clock BRUSH_ID
 ```
 
-This command writes the computer's current UTC date and time to the selected handle. Run it if the brush assigns incorrect dates to new sessions. Keep the original archive if an older brushing has an incorrect date. The app code establishes no operation that adjusts timestamps already stored in a brushing. An acknowledged write reports the UTC value sent. After a timeout the brush may already have accepted the write. The command makes one attempt.
+This command writes the computer's current UTC date and time to the selected handle. Consider it if the brush assigns incorrect dates to new sessions. Keep the original archive if an older brushing has an incorrect date. The app code establishes no operation that adjusts timestamps already stored in a brushing. An acknowledged write reports the UTC value sent. After a timeout the brush may already have accepted the write. The command makes one attempt.
 
 The Android app sets the clock while establishing a normal connection. The preservation client requires an explicit `sync-clock` invocation. It reads device versions first to confirm normal firmware, subscribes to Device service 04 / characteristic 02, samples the host clock, writes the packet, and waits for a notification starting with `33` on the same characteristic. The Android client accepts a matching opcode and consumes no additional status fields. A later session with a known start time provides a separate check of the result.
 
@@ -14,9 +16,11 @@ The seven wire bytes are `33`, year minus 2000, month (1–12), day (1–31), ho
 
 ## Read a handle's motion calibration
 
+The first command queries stored coefficients. The second changes stream state for a bounded motion capture. Use a private output directory that already exists.
+
 ```powershell
 python -m hum_local calibration BRUSH_ID
-python -m hum_local imu BRUSH_ID --profile example --hand right --seconds 10 --with-calibration --out capture.jsonl
+python -m hum_local imu BRUSH_ID --profile example --hand right --seconds 10 --with-calibration --out private/capture.jsonl
 ```
 
 The app reads sensitivity factors and magnetometer corrections supplied by each handle. The supported read path supplies the following values on Device 04 / 02. Keep the calibration associated with its source handle when comparing captures.

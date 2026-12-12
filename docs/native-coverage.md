@@ -1,6 +1,8 @@
 # Coverage from a processed brushing
 
-Android Colgate Connect 2.27.0 can turn a compatible stored brushing into a 16-zone checkup. Predicting the zone for each interval requires a model and motion features. Calculating coverage from already assigned zone passes requires the processed brushing and checkup settings. An offline ARM64 Android lab reproduced the full process with the original trained HE1 model from the archived 2.27.0 release. Earlier runs compared the 2.16.0 and 2.27.0 native engines with invented model inputs. [Replay with the archived model](android-offline-scorer.md) · [Comparison with invented inputs](native-replay-coverage.md#run-the-complete-native-scorer-on-an-invented-recording)
+If you have **processed surface data** from a saved session, Hum Local can read its recorded times offline. For a complete version-1 session with all 16 zones, it can also calculate a percentage using the Android default goal. The calculation needs no Colgate account or app. Keep the original score separately. Your settings and the app's displayed score may differ.
+
+A **raw Classic recording** contains motion features and activity flags. Assigning zones requires a model. An offline ARM64 Android lab ran the trained HE1 model from archived Colgate Connect 2.27.0 on synthetic recordings. Earlier comparisons used the 2.16.0 and 2.27.0 native engines with invented model inputs. Neither experiment establishes accuracy on real teeth. [Replay with the archived model](android-offline-scorer.md) · [Comparison with invented inputs](native-replay-coverage.md#run-the-complete-native-scorer-on-an-invented-recording)
 
 ## What the coverage percentage means
 
@@ -14,15 +16,16 @@ Android's `vo0.b` passes a configurable goal to `CheckupCalculatorConfig.setGoal
 
 ## Input identity and time units
 
-The native serializer's version-1 root has integer `version`, an array named `capabilities`, and 16 case-sensitive zone names. Each zone has `passes` and `expected_time`. This is an app-side format. Whether a particular emailed export includes it requires inspecting that export.
+The native serializer's version-1 root has integer `version`, an array named `capabilities`, and 16 case-sensitive zone names. Each zone has `passes` and `expected_time`. Look for these data in a [recovered iPhone row](ios-local-history.md) or [saved Android database](timeline-android-room.md). The [account PDFs examined](export-fields.md) contained no brushing sessions.
 
 `effective_time` uses tenths of a second. The complete session timestamp and duration are separate arguments to the native JSON reader, in Unix seconds and milliseconds. Preserve the raw `pass_datetime` value in an archive. When the test supplied 60, the native pass getter returned 6,000 despite the getter name `getStartTimestampInSeconds`. A separate trial supplied 17,000,000,000, a plausible modern epoch timestamp in deciseconds. The native pass getter returned 1,700,000,000,000, and the writer serialized −179,869,184. Inferring an absolute calendar date from that field alone would be unreliable.
 
 In Android 2.27.0's native pass-construction routine, an assigned range beginning at sample 6 produces `pass_datetime: 30` (3 seconds into the supplied half-second sample sequence). The result carries the session's epoch timestamp separately. The converter assigns durations from the half-open sample ranges. Repeated visits to one zone remain separate passes. The test starts after classification with synthetic assignments. It establishes the origin for this construction path and leaves the origin of older imported payloads and alignment with pauses in the original raw file open. [Native pass timing comparison](native-replay-coverage.md#reproduce-the-timing-of-assigned-passes)
 
-Use `--passes` to keep the saved values from a supported processed session or iPhone Realm row. The CSV groups passes by zone, gives each pass its saved position within that zone, preserves the original integer `pass_datetime`, and converts `effective_time` to milliseconds.
+Use `--passes` to keep the saved values from a supported processed session or iPhone Realm row. Supply one JSON object per file. The CSV groups passes by zone, gives each pass its saved position within that zone, preserves the original integer `pass_datetime`, and converts `effective_time` to milliseconds. Try the synthetic fixture below for an 8% default checkup.
 
 ```sh
+python -m hum_local.surfaces tests/fixtures/native-processed-v1.json --checkup
 python -m hum_local.surfaces private/session.json --passes > private/passes.csv
 ```
 
@@ -59,7 +62,7 @@ The manifest exposes the stock app UI and a system-bound companion-device servic
 
 In the stock 2.27.0 path, the reader validates the trailing CRC separately, then loads the file header and payload into the `ShortVector` accepted by `processBrushing`. The Java byte-to-short conversion sign-extends each byte. A stock-app interoperability test could reproduce that transfer using an isolated virtual HE1 peripheral and Android's emulator Bluetooth transport. It requires reaching the stock app's ordinary brush setup and sync screen. A successful transfer followed by a uniquely dated check-up would establish that the app can process the synthetic file offline. Establishing anatomical accuracy would require independent observations of a real brushing. [Reader and file framing](stored-files.md) · [Bumble's Android emulator transport](https://google.github.io/bumble/platforms/android.html)
 
-The English enrollment resources across all 38 archived forms state that brushing statistics require an email address. The visible skip options traced in later builds refer to shopping or connecting the brush later. Signed 2.16.0 and 2.27.0 reached onboarding in fresh offline Android guests. The 2.16.0 welcome and email screens led only to the account path in the controls exercised. Access to sync on an already signed-in installation after cutoff remains unverified. The synthetic HE1 fixture passed discovery and complete file transfer over Google's Netsim with a test client as the receiving central. [Emulator observations](android-retirement-test.md#observed-launches) · [Stock Android replay fixture](bluetooth-lab.md#stock-android-replay-fixture)
+The English enrollment resources across all 38 archived forms state that brushing statistics require an email address. The visible skip options traced in later builds refer to shopping or connecting the brush later. Signed 2.16.0 and 2.27.0 reached onboarding in fresh offline Android guests before the retirement screen took effect. The 2.16.0 welcome and email screens led only to the account path in the controls exercised. With a simulated local date of December 12, 2026, 2.27.0 showed the retirement screen and cleared local app data on Back. Access to sync on an already signed-in installation after retirement remains unverified. The synthetic HE1 fixture passed discovery and complete file transfer over Google's Netsim with a test client as the receiving central. [Emulator observations](android-retirement-test.md#observed-launches) · [Stock Android replay fixture](bluetooth-lab.md#stock-android-replay-fixture)
 
 ### Model resources in the Android archives
 

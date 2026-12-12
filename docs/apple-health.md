@@ -1,6 +1,6 @@
 # Recover toothbrushing times from Apple Health
 
-If Apple Health integration was already enabled in Colgate Connect, the iPhone may have a second copy of session times. Colgate says it writes a brushing to Health when Connect processes the session. Data from before Health integration was enabled is excluded. [Colgate's Apple Health instructions](https://shop.colgate.com/pages/colgate-connect)
+You can export previously shared brushing intervals from Apple Health without reopening Colgate Connect. The [US account deadline](retirement.md) has passed. Colgate described writing a brushing to Health when Connect processed the session, provided integration was already enabled. Earlier activity was excluded. [Colgate's Apple Health instructions](https://shop.colgate.com/pages/colgate-connect)
 
 1. On each iPhone holding the relevant Health data, open **Health → Summary → profile picture or initials → Export All Health Data**. Save the export to a private location. The archive contains all Health categories. [Apple's export instructions](https://support.apple.com/guide/iphone/iph5ede58c3d/ios)
 2. In the Windows bundle, open **History.cmd → Open source → Apple Health export** and select the original ZIP or `export.xml`. The viewer reads it locally, shows only brushing records, and keeps the source app on each record. It leaves the person unassigned because the export may come from a phone shared by several Colgate profiles. You can also use the original export directly in a [family timeline](timeline-apple-health.md).

@@ -41,6 +41,8 @@ On December 4, a fresh left-hand run on Windows ARM64 with WSL repeated the full
 
 Bumble 0.0.236's local relay used the most recent random scan address as the source of data even after BlueZ used a public address to connect. The lab bridge takes the sender address from that virtual connection so the synthetic peripheral can receive the data. The change is confined to the virtual controller.
 
+In a separate MacBook test with the 604-byte fixture, Core Bluetooth reported that Bluetooth permission had yet to be decided. The app was stopped before it confirmed an advertisement. Physical radio timing, the firmware's effect on the queue after a read, live surface coverage and iPhone Bluetooth still need verification. [Bluetooth stack lab source](../tools/bluetooth-lab)
+
 ## Stock Android replay fixture
 
 The separate `HumLabR1` fixture connects only to a loopback Android Netsim endpoint. It advertises a lab name, normal Device service, and manufacturer model code 6 for hum electric. It uses an invented Bluetooth address and serial. The file-sync channels have the notification properties observed on HE1 handles. The fixture accepts the traced bootloader version request, idle status request, clock sync, and selected profile and owner settings. It operates on one synthetic Classic file in memory. The test never uses a physical Bluetooth adapter. [Device commands](device-communication.md) · [Android BLE emulator transport](https://google.github.io/bumble/platforms/android.html)
@@ -68,7 +70,9 @@ python tools/bluetooth-lab/verify_stock_netsim.py --port 8877 --after-setup
 
 ### Connect an isolated Android guest
 
-Use a disposable emulator and a normally authorized test profile. Enable its virtual Bluetooth controller and find the port for the same Netsim process. Start the fixture with that port. Use `--after-setup` for first-time pairing. The fixture starts with an empty queue and inserts its recording after receiving the stock app's `13` and `11 00` setup writes from the same connection. This describes the simulated queue. The effect of those commands on a physical brush's stored files remains unverified. [Bumble emulator setup](https://google.github.io/bumble/platforms/android.html#connecting-to-netsim) · [Signed-app preflight](native-coverage.md#where-the-raw-file-path-still-depends-on-colgate)
+This experiment requires a disposable emulator with an authorized test profile that can still reach brush setup. That path is unverified after [retirement](retirement.md). Keep existing installations with valuable data out of this experiment. Stock Android 2.27.0 can clear its local data even offline. The two-client test above works independently of stock app access.
+
+Enable the guest's virtual Bluetooth controller and find the port for the same Netsim process. Start the fixture with that port. Use `--after-setup` for first-time pairing. The fixture starts with an empty queue and inserts its recording after receiving the stock app's `13` and `11 00` setup writes from the same connection. This describes the simulated queue. The effect of those commands on a physical brush's stored files remains unverified. [Bumble emulator setup](https://google.github.io/bumble/platforms/android.html#connecting-to-netsim) · [Signed-app preflight](native-coverage.md#where-the-raw-file-path-still-depends-on-colgate)
 
 ```sh
 PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --port 8877 --after-setup
@@ -89,14 +93,12 @@ PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --hci-tcp --port 
 
 The signed 2.16.0 app in that network-disabled guest opened the account path before brush setup. The Bluetooth pairing and file transfer results establish separate prerequisites for replay. A checkup generated through the stock app remains unverified. [Fresh-install observations](android-retirement-test.md#observed-launches)
 
-The same fixture compiled on the MacBook. Core Bluetooth reported that Bluetooth permission had yet to be decided, so the app was stopped before it confirmed an advertisement. Physical radio timing, the firmware's effect on the queue after a read, live surface coverage, and iPhone Bluetooth are separate measurements still to be verified. [Bluetooth stack lab source](../tools/bluetooth-lab)
-
 ## Android queue fixture
 
 The separate queue fixture uses the same synthetic Hum Electric advertisement and file-service characteristics. It creates three invented Classic recordings with different timestamps. Run one behavior at a time on the loopback H4 port of a disposable Android emulator.
 
 ```sh
-python tools/bluetooth-lab/queue_virtual_brush.py --port 6501 --hci-tcp --behavior advance
+PYTHONPATH=. python tools/bluetooth-lab/queue_virtual_brush.py --port 6501 --hci-tcp --behavior advance
 ```
 
 In Hum Local, choose the fixture and tap **Read queued brushings**. The **advance** mode serves each original in order. The **repeat** mode keeps returning the first original. The **count-change** mode reports two pending files after the first transfer instead of three. For a stop-button test, add `--stream-delay 8` to the advancing fixture. At shutdown the fixture prints the sequence of writes, counts, and digests. The fixture represents separate hypothetical queue behaviors. [Queue fixture source](../tools/bluetooth-lab/queue_virtual_brush.py) · [Android controls](android-standalone-coach.md#try-successive-queued-recordings)
