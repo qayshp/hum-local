@@ -1,6 +1,6 @@
 # Bluetooth interfaces across the Colgate Connect iPhone releases
 
-The survey covers all 71 external version IDs listed by the US account on December 2, 2026. The delivered packages span 62 version/build pairs from 1.0.2 (2) to 2.20.0 (69065) and 62 distinct Bluetooth SDK executable fingerprints. Every inspected SDK has an arm64 slice with encryption flag `cryptid=1`. All 71 contain readable names for file retrieval, record retrieval, raw motion and local stored-brushing processing. Each external ID has its own row in the evidence. [Per-download Bluetooth inventory](../evidence/ios-bluetooth.tsv)
+The survey covers all 71 external version IDs listed by the US account on December 2, 2026. The delivered packages span 62 version/build pairs from 1.0.2 (2) to 2.20.0 (69065) and 62 distinct Bluetooth SDK executable fingerprints. Every inspected SDK has an arm64 slice with encryption flag `cryptid=1`. All 71 contain readable names for file retrieval, record retrieval, raw motion and local stored-brushing processing. Each external ID has its own row in the evidence. [Per-download Bluetooth inventory](../evidence/ios-bluetooth.tsv) · [Firmware downloads and recovery](firmware.md)
 
 ## Changes visible in the delivered SDKs
 
