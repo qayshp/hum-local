@@ -133,27 +133,66 @@ private enum RecoveredPersonFilter: Hashable {
     case all, unassigned, person(String)
 }
 
+private struct RecoveredSelectionSummary: Sendable {
+    var dateRange: ClosedRange<String>?
+    var sessionsWithSurfaceMeasurements = 0
+
+    mutating func add(day: String?, hasSurfaceMeasurements: Bool) {
+        if let day {
+            dateRange = min(dateRange?.lowerBound ?? day, day)...max(dateRange?.upperBound ?? day, day)
+        }
+        if hasSurfaceMeasurements { sessionsWithSurfaceMeasurements += 1 }
+    }
+}
+
 private struct RecoveredPeopleIndex: Sendable {
     let people: [String]
     private let records: [RecoveredBrushing]
     private let recordsByPerson: [String: [RecoveredBrushing]]
     private let unassigned: [RecoveredBrushing]
+    private let summaries: [RecoveredPersonFilter: RecoveredSelectionSummary]
 
     init(records: [RecoveredBrushing]) {
         let ordered = Self.withNewestFirst(records)
         var recordsByPerson: [String: [RecoveredBrushing]] = [:]
         var unassigned: [RecoveredBrushing] = []
+        var summaries: [RecoveredPersonFilter: RecoveredSelectionSummary] = [:]
+        let dayFormatter = DateFormatter()
+        dayFormatter.calendar = Calendar(identifier: .gregorian)
+        dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dayFormatter.timeZone = .gmt
+        dayFormatter.dateFormat = "yyyy-MM-dd"
+
+        func calendarDay(_ value: String?) -> String? {
+            guard let value else { return nil }
+            let day = String(value.prefix(10))
+            guard day.count == 10, value.count == 10 || value.dropFirst(10).first == "T",
+                  let date = dayFormatter.date(from: day), dayFormatter.string(from: date) == day else { return nil }
+            return day
+        }
+
         for record in ordered {
+            let filter: RecoveredPersonFilter
             if let person = record.person {
                 recordsByPerson[person, default: []].append(record)
+                filter = .person(person)
             } else {
                 unassigned.append(record)
+                filter = .unassigned
             }
+            // Prefer Colgate's assigned day and preserve the calendar day in any fallback timestamp.
+            let day = calendarDay(record.assignedDate) ?? calendarDay(record.createdByUserAt)
+                ?? calendarDay(record.endDate)
+            let hasMeasurements = record.coverageStatus == .decoded
+                && record.surfaces.contains { $0.effectiveMS != nil }
+            summaries[.all, default: RecoveredSelectionSummary()].add(day: day, hasSurfaceMeasurements: hasMeasurements)
+            summaries[filter, default: RecoveredSelectionSummary()].add(day: day, hasSurfaceMeasurements: hasMeasurements)
         }
         self.records = ordered
         self.people = recordsByPerson.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         self.recordsByPerson = recordsByPerson
         self.unassigned = unassigned
+        self.summaries = summaries
     }
 
     func records(for filter: RecoveredPersonFilter) -> [RecoveredBrushing] {
@@ -162,6 +201,10 @@ private struct RecoveredPeopleIndex: Sendable {
         case .unassigned: return unassigned
         case .person(let name): return recordsByPerson[name] ?? []
         }
+    }
+
+    func summary(for filter: RecoveredPersonFilter) -> RecoveredSelectionSummary {
+        summaries[filter] ?? RecoveredSelectionSummary()
     }
 
     private static func withNewestFirst(_ records: [RecoveredBrushing]) -> [RecoveredBrushing] {
@@ -215,6 +258,7 @@ private struct RecoveredReportView: View {
 
             if let index {
                 let records = index.records(for: filter)
+                let summary = index.summary(for: filter)
                 Section {
                     Picker("Show brushings", selection: $filter) {
                         Text("All").tag(RecoveredPersonFilter.all)
@@ -227,6 +271,21 @@ private struct RecoveredReportView: View {
                     .accessibilityIdentifier("recovered-history-person-filter")
                     LabeledContent("Sessions", value: records.count.formatted())
                         .accessibilityIdentifier("recovered-history-session-count")
+                    LabeledContent("Date range") {
+                        if let range = summary.dateRange {
+                            if range.lowerBound == range.upperBound {
+                                Text(verbatim: range.lowerBound)
+                            } else {
+                                Text("\(range.lowerBound) to \(range.upperBound)")
+                            }
+                        } else {
+                            Text("Unavailable")
+                        }
+                    }
+                    .accessibilityIdentifier("recovered-history-date-range")
+                    LabeledContent("Sessions with surface measurements",
+                                   value: summary.sessionsWithSurfaceMeasurements.formatted())
+                        .accessibilityIdentifier("recovered-history-surface-session-count")
                 }
 
                 Section {
