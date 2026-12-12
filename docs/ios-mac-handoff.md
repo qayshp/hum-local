@@ -56,7 +56,7 @@ The command above leaves people unassigned. To label them, first [check the prof
 | [Saved check-up screenshots](save-checkup-screens.md) | Session details and surface feedback visible at capture time. |
 | [Apple Health export](apple-health.md) | Previously shared brushing intervals, source app and any available raw metadata. Family attribution and per-surface coverage remain unverified. |
 | [Weekly results emails](export-fields.md#recover-weekly-summaries-from-email) | Period-level averages and frequency. The separate personal-data PDFs tested contained account and profile details only. |
-| [A preserved Android guest](export-fields.md#preserve-a-running-android-guest) | A snapshot may retain cached sessions. The stock emulator blocked direct access to the private databases. |
+| [A preserved Android guest](export-fields.md#offline-restore-on-the-mac) | A copy of the named 2.17.0 checkpoint restored the cached Journal offline. Stock Android blocked direct access to the private databases. |
 | [A saved Watch store](ios-local-history.md#apple-watch-brushing-history-in-core-data) | Another local schema if a compatible SQLite store was preserved. Inclusion in a computer backup and coverage interpretation remain unverified. |
 | [Pending Hum recordings](../README.md#read-stored-brushings) | Sessions that are still on a connected handle. Physical queue retention and successive selection await a disposable-brushing trial. |
 

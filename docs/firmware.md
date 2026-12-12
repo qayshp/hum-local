@@ -33,6 +33,21 @@ On December 12, 2026, one anonymous request to the production v3 catalog for mod
 
 **iPhone.** Across all 71 deliveries, the web services framework exposes `ToothbrushUpdateProvider.getToothbrushUpdates` with model, hardware, serial and installed-version inputs. Its cache holds `KLSDKToothbrushUpdateFile` objects with data, model, type, filename and version. The Bluetooth framework exposes `NRFToothbrushUpdater` taking firmware data and references Nordic DFU. In 2.20.0 (69065), the arm64 function labels are at `0x17BBDC` in `KLWebServices` and `0x49598` in `KLToothbrush`, respectively. We could not establish a persistent iPhone cache location.
 
+## What the client authenticates
+
+The firmware service is a compatibility catalog. The app asks whether a particular brush should receive a package. It can then fetch an offered file separately. Calling this a public archive would imply that an arbitrary past version can be downloaded. We found no evidence of that capability.
+
+| Question | Evidence | Limit |
+| --- | --- | --- |
+| Which brush is the check about? | The normal Android check includes model, hardware revision, serial and current firmware. The service declaration also has a model and hardware variant. Historical iPhone diagnostics confirm the four inputs on actual requests. | Two declared inputs in one variant do not establish an accessible manual lookup or a way to dispense with a brush. |
+| How does the app identify itself? | In Android 2.17.0 and 2.27.0 the metadata request goes through the app's shared HTTP client. Its configuration handles app identification and a client signature. The anonymous server error specifically identified missing client identification or signature. | The 401 came from a request without client credentials. It provides no evidence that Colgate revoked or rejected a genuine installation's credentials. |
+| Does a signed-in account matter? | The Android client also supports account tokens through its authentication layer. The [sign-in and game catalog study](android-games.md#android-2170-sign-in-catalog-and-bundle-loading) describes the separate account flow. | A configured token handler cannot tell us whether a particular firmware request carried a token or whether this catalog requires one. No authenticated Android firmware request was captured. |
+| How would the file be authorized? | The metadata response can supply a file link. The Android downloader uses a separate HTTP client and checks its local cache. | No firmware link was recovered. Its lifetime, access requirements and contents remain unknown. |
+
+**Two different HTTP outcomes.** Historical iPhone diagnostics recorded [204 No Content](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.5) for HE1 hardware 3.2 already running 2.0.18. These responses contained no update package. The later anonymous lookup received [401 Unauthorized](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.2). It did not establish update eligibility. The two observations differ in date, client context and inputs. Neither establishes what an authorized client would receive today or what an older firmware version would have been offered.
+
+**How we checked.** For every archived Android base package we compared the manifest version and build to the [archive index](../evidence/android-archives.json) and checked the DEX string tables for the catalog path, cache directory and update errors. Eighteen forms reference v2 and twenty reference v3. All 38 have the cache name. We also reviewed the disassembly of the 2.17.0 ARM64 and 2.27.0 bases. Both catalog implementations reference the response models, handle 204 and call a separate file service that checks cached file length. These are static observations. Source names can disappear in optimized builds. A matching string cannot establish that a network transaction occurred.
+
 ## When the app checks for an update
 
 An installed app and saved account alone did not expose a way to request firmware in the Android test. The distinction between checking, downloading and installing matters for preservation.

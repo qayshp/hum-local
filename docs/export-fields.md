@@ -56,6 +56,14 @@ The Mac's signed Android **2.17.0 (6825)** package contains both database names 
 
 If the signed-in app already displays brushing check-ups, save the important views too. A successful sign-in establishes account access at that moment. The rows in a recovered database show what is cached, which can be a subset of the account's history. Report counts and availability of dates, durations, profiles and surface data. Keep the snapshot, databases, credentials and individual records private. [Save check-up screens](save-checkup-screens.md)
 
+### Offline restore on the Mac
+
+On December 12, 2026, a separate working copy of a signed-in Android 16 ARM64 guest ran the original Colgate Connect 2.17.0 (6825). The host blocked external network access. Android reported no active default network. A cold boot reopened the home screen. A separate load of the named December 11 history checkpoint then restored the cached Journal. In both tests **Devices** showed no devices. The emulator accepted the checkpoint load, and the restored UI provided an independent check of the result.
+
+The test used the preserved AVD directory and matching emulator and system image. The other exported snapshot archive was checked for integrity separately. We did not test restoring from that export. All 40 files in the preserved AVD copy matched their recorded hashes after shutdown. The disposable working copy was removed.
+
+This verifies local access to the Journal interface on that guest. It leaves direct access to the private Room databases, server-side session validity and history completeness unresolved. The [firmware test](firmware.md#when-the-app-checks-for-an-update) stopped at the missing brush. Keep any guest that contains account state private.
+
 ### Export the saved rows
 
 Use this path if you already have a consistent copy of an Android app database. Keep its original name and put any matching `-wal` or `-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps the saved profile and device fields, any deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)

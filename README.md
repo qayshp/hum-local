@@ -18,6 +18,8 @@ Use a Colgate hum toothbrush without a Colgate account, recover history from sav
 
 Physical testing so far covers HE1 information reads. A complete live coaching session, reliable [backlog retrieval](#read-stored-brushings) and surface accuracy still need physical tests. See the [component review and open questions](docs/project-handoff.md) for the evidence behind each claim.
 
+To continue the Colgate Connect investigation on another computer, use the [preservation handoff](docs/preservation-handoff.md). It separates the app archives, recovered history, game downloads and firmware evidence.
+
 ## Try the local coach
 
 | Platform | What you can try | Evidence and requirements |
