@@ -109,7 +109,7 @@ For a device-information test use `--empty-queue` instead of `--after-setup`. It
 PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --hci-tcp --port 6497 --empty-queue
 ```
 
-Keep the guest offline. Even with an empty queue, connecting a signed-in copy to the internet can associate synthetic equipment with the real account. The [one authorized online observation](firmware.md#virtual-he1-in-the-stock-app) is separate from this local test. Never substitute a real brush identity.
+Keep the guest offline. Even with an empty queue, connecting a signed-in copy to the internet can associate synthetic equipment with the real account. The [two authorized online observations](firmware.md#virtual-he1-in-the-stock-app) are separate from this local test. Never substitute a real brush identity.
 
 The [offline GoPirate experiment](android-games.md#offline-gopirate-with-a-virtual-he1) combined the empty-queue fixture with a separate local harness for motor notifications and synthetic motion. In the multi-brush test, the peripheral that received the raw subscription differed from the one most recently paired. Check the subscription on each peripheral.
 

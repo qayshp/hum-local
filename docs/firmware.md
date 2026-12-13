@@ -194,6 +194,8 @@ The December 13 Linux report on `research/firmware-recovery` records the service
 - The attempted application-only grant failed. The results support a session requirement for the tested requests. They do not establish whether a valid session would still work, whether the catalog contains any HE1 updates or whether every client has the same requirements.
 - Dashboard captures yielded errors or redirects. Storage access denials cannot establish whether particular files exist. Common Crawl index errors left that search inconclusive. No verified firmware or bootloader link emerged.
 
+The [Linux follow-up at `0fe64be`](https://github.com/qayshp/hum-local/blob/0fe64be075be851af05d526242282fa0e1d01134/docs/firmware-recovery.md#limits) described proposed authenticated requests. It supplied no signed-in catalog result or image. For the separate Mac trials, see [virtual HE1 in the stock app](#virtual-he1-in-the-stock-app).
+
 Two corrections matter for attribution. The eight historical iPhone checks span 2024 and 2026, despite a 2022 reference in the Linux notes. The [haxrob evidence](#did-haxrob-publish-the-files) points to Pulse and cannot establish an update for the tested HE1 handles. The Linux report cites the earlier package review. Count that review once.
 
 ## When the app checks for an update
@@ -212,7 +214,7 @@ The 38 archived Android hum base manifests target API levels 31–36. None decla
 
 ### Virtual HE1 in the stock app
 
-**December 13, 2026, Mac, Android 16 ARM64, Connect 2.17.0 (6825), local changes based on `42489e2`.** After the no-device trials, we [paired the Surface fixture](bluetooth-lab.md#connect-2170-pairing-on-the-mac) with the unmodified app offline. For one owner-authorized online trial we started over from a fresh copy of the same signed-in checkpoint. Its device list was initially empty. The simulated handle used an invented address and serial and kept an empty queue throughout. No physical brush participated.
+**December 13, 2026, Mac, Android 16 ARM64, Connect 2.17.0 (6825), local changes based on `42489e2`.** After the no-device trials, we [paired the Surface fixture](bluetooth-lab.md#connect-2170-pairing-on-the-mac) with the unmodified app offline. For the first owner-authorized online trial we started over from a fresh copy of the same signed-in checkpoint. Its device list was initially empty. The simulated handle used an invented address and serial and kept an empty queue throughout. No physical brush participated.
 
 | Observation | What it establishes |
 | --- | --- |
@@ -222,6 +224,12 @@ The 38 archived Android hum base manifests target API levels 31–36. None decla
 | No update offer appeared in Devices, settings or Device info. The app log contained no identifiable catalog result. No matching file surfaced in the accessible external app files. | The private [download cache](#bootloader-evidence) remained inaccessible. No firmware or bootloader package was recovered. Whether the catalog was queried, accepted the session or returned a result remains unknown. Do not count this as another HTTP 204. |
 
 The guest went offline after the observation. We removed both disposable guests and verified all 40 original files against the preservation manifest. No token extraction, request replay, traffic decryption, app patch, firmware transfer to a device or installation was performed. The next useful evidence would be a matching catalog response or a cached package from an authorized, already readable source.
+
+**Second online observation, December 13, 2026, Mac at `d7f448c`.** We used the stock app’s own sign-in on another independently restored guest. This test had separate owner authorization. The gameplay copies stayed offline throughout.
+
+- Android reported a validated network **before** the empty virtual HE1 began advertising. The stock 2.17.0 app showed no devices before pairing. It then displayed **Connected**, read the version record once and showed the same simulated versions in Device info. No install action was taken. The synthetic queue stayed empty.
+- A transient message again included “try again”. A forced network statistics poll showed 32,460 bytes received and 12,303 sent above the app’s starting totals. These are application-wide counts. No matching catalog status, firmware download or update offer was visible. The one readable file in the external app folder had the same path and size before and after the check. The private download cache was inaccessible.
+- The session ended offline. We removed the copy and verified all 40 original files. No package was recovered. Neither online trial establishes what the catalog returned or whether the server registered this virtual brush. Repeating this setup alone is unlikely to distinguish an empty catalog result from a failed or skipped check.
 
 ## Where to look next
 
