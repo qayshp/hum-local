@@ -1,6 +1,8 @@
 # GoPirate scenes in the earlier Android apps
 
-**December 13, 2026 · Static preservation on Apple Silicon.** Nineteen signed Android packages contain six built Unity scenes and supporting game data. Five distinct Unity data sets survive. The clearest example is **Colgate Connect 1.0.6 (1848)**, package `com.colgate.colgateconnect`. These are earlier builds of the game. The [later hum app](android-games.md) expects separate project and scene downloads. We have no evidence that it can load these files, that the game version is identical or that a hum handle can play the earlier game.
+**December 13, 2026 · Archive inspection and an [offline launch on Apple Silicon](#offline-test-of-colgate-connect-106).** Nineteen signed Android packages contain six built Unity scenes and supporting game data. Five distinct Unity data sets survive. The clearest example is **Colgate Connect 1.0.6 (1848)**, package `com.colgate.colgateconnect`. These are earlier builds of the game. The [later hum app](android-games.md) expects separate project and scene downloads. We have no evidence that it can load these files, that the game version is identical or that a hum handle can play the earlier game.
+
+Fresh offline setup in 1.0.6 stopped at a network error. [Search history](game-asset-search.md) · [Private archive and restore](game-asset-search.md#preserving-the-binaries) · [Scene and package checksums](../evidence/game-asset-evidence.json)
 
 ## Which files to look for
 
@@ -35,13 +37,13 @@ For each distinct data fingerprint we opened one representative with UnityPy 1.2
 
 The other 13 packages contain only `Assets/BundleLoader/loader.unity` in the scene list and have the Android asset catalog route in DEX. Eleven specify Loader 2.0.5, GoPirate 2.5 and Rabbids 2.6. The two 3.x Colgate packages specify Loader 3.0.3, GoPirate 2.5 and Rabbids 2.7. Their complete Unity data fingerprint matches the [ARM64 hum 2.17.0 archive](android-games.md#surface-archive-and-runtime-check). The earlier six-scene packages lack that version manifest. Assigning them GoPirate 2.5 would be speculative.
 
-The [hum catalog study](android-games.md#catalog-and-eligibility) established separate project and scene URL fields. An independent follow-up reported unsuccessful requests using an older client. No verifiable catalog response or bundle files accompanied the report. Failure alone cannot establish credential revocation, server shutdown or deletion of content. This archive study used no Kolibree credentials or service calls.
+The [hum catalog study](android-games.md#catalog-and-eligibility) established separate project and scene URL fields. An early attempt with an older client failed. A later [successful catalog and download](game-asset-search.md#catalog-evidence) recovered GoPirate 2.5 and two other games for Loader 3.0.3. Map and Runner have the same GameObject counts as the earlier sets. That similarity cannot establish byte identity or compatibility with the earlier player.
 
 ## Rabbids Smart Brush
 
 Kolibree's [2016 announcement](https://lidt_ces.vporoom.com/Kolibree/index.php?item=122511&s=34335) and [launch release](https://eldiariony.com/latinowire/kolibree-and-ubisoft-team-up-to-help-kids-prevent-cavities/) distinguish a standalone iOS app from Go Pirate inside Kolibree. [The former store link](https://www.producthunt.com/products/rabbids-smart-brush) identifies Apple ID `1108446377`. All 71 [hum iPhone deliveries](ios-games.md) declare the `iOSKolibreeRabbidsSmile` query scheme. That permits checking for another app. It supplies no evidence of its installed contents.
 
-On December 13, Apple's public ID lookup returned zero results in the US, France, UK, Canada, Germany, Japan and Australia. Internet Archive metadata searches for the title, ID and scheme returned no match. Licensed redownload was not tested. No standalone Rabbids package was inspected. Some six-scene builds contain Rabbids script names, including Colgate Connect 1.0.6, but none lists a Rabbids scene. No separate verified Rabbids download source was found.
+On December 13, Apple's public ID lookup returned zero results in the US, France, UK, Canada, Germany, Japan and Australia. Internet Archive metadata searches for the title, ID and scheme returned no match. Licensed redownload was not tested. No standalone Rabbids package was inspected. Some six-scene builds contain Rabbids script names, including Colgate Connect 1.0.6, but none lists a Rabbids scene. The [recovered Rabbids 2.7 bundles](game-asset-search.md#catalog-evidence) are for Connect. The standalone app remains a separate lead.
 
 ## Recheck without a phone
 
@@ -69,8 +71,36 @@ PY
 
 For object inspection, join each `.split0`, `.split1`, … series in numeric order in memory before loading it under the unsplit filename. Keep the originals intact. Check the BuildSettings scene list, GameObject counts in each numbered file and AudioClip resource offsets and sizes against their companion files.
 
+## Offline test of Colgate Connect 1.0.6
+
+**Fresh offline setup stopped before the game.** On December 13, 2026 the unmodified [build 1848](../evidence/legacy-android-games.tsv) launched offline on an Apple M2 Max. Package Manager reported `versionName=1.0.6` and `primaryCpuAbi=armeabi-v7a`. The installed base APK from the first guest matched the archive SHA-256. A fresh install and a process cold start before profile entry both reached **Start the experience** and **Already have an account? Log in**. The login screen offered email and Facebook. We entered no credentials.
+
+In another fresh headless guest we chose **Start the experience**, entered a fictional adult profile with permission for the terms and privacy choices, and selected **Join Colgate Connect**. Completing the birth date produced **Network unavailable**. Dismissing the error returned to welcome. Repeating the flow produced the same error. We stopped the test before confirming any post-error cold start. No brush selection, game card, Map or Runner appeared. This identifies a first-run dependency in these conditions. It leaves the behavior of an already provisioned installation unknown.
+
+The APK contains a no-brush option and a prompt to connect a toothbrush for GoPirate. We did not reach either. The separate [2.17.0 hum test](android-games.md#mac-emulator-launch) reached a brush prompt after sign-in.
+
+**Test environment.** A separate AOSP Android 7.0 image (API 24, `armeabi-v7a`, revision 7, build NYC) ran without a SIM, paired brush, Play services or restored data. The standard Android Emulator 36.1.9 launcher rejected the ARM target. The same SDK's native `qemu/darwin-aarch64/qemu-system-armel-headless` ran it with the emulator's `lib64` and `lib64/qt/lib` on the dynamic library path, `ANDROID_EMULATOR_LAUNCHER_DIR` set to the emulator directory and `-accel off -gpu host -feature -Vulkan -no-sim -no-snapshot`. This is a version-specific workaround. The guest's clock started in 1970. Avoid drawing conclusions about date-sensitive behavior.
+
+**Verification record.** We blocked outbound Internet access at the host before boot, allowing loopback for local control. With the disposable guest explicitly selected, airplane mode read `1`, Ethernet was down and Android reported `Active default network: none`. Recheck after each boot. The following commands summarize the checks and launch with a dedicated ADB server. Substitute the test server port, disposable emulator serial and [verified private APK path](#recheck-without-a-phone). Stop before installation if the target, network isolation or APK identity is uncertain.
+
+```sh
+adb -P "$PORT" -s "$SERIAL" emu avd name
+adb -P "$PORT" -s "$SERIAL" shell getprop ro.product.cpu.abilist
+adb -P "$PORT" -s "$SERIAL" shell settings get global airplane_mode_on
+adb -P "$PORT" -s "$SERIAL" shell dumpsys connectivity | grep 'Active default network'
+adb -P "$PORT" -s "$SERIAL" shell ip route
+adb -P "$PORT" -s "$SERIAL" shell 'su 0 ip link show eth0 | head -1'
+```
+
+The privileged link check above used the disposable AOSP debug image. We used the manifest launcher after verifying isolation.
+
+```sh
+adb -P "$PORT" -s "$SERIAL" install --no-streaming "$APK"
+adb -P "$PORT" -s "$SERIAL" shell am start -W -n com.colgate.colgateconnect/com.kolibree.android.app.ui.welcome.WelcomeActivity
+```
+
 ## What would establish offline play
 
 All 19 embedded versions ship Unity for 32-bit `armeabi-v7a` and `x86`. The installed Android 16 (API 36) ARM64 image on the Mac listed no 32-bit ABI. The Android SDK model enum in Kolibree 2.2.3 and Colgate Connect 1.0.6 and 1.1.4 lists Kolibree, Ara and Connect M1/E1/E2. No hum HE1 or HB1 entry was present. The [vendor FAQ](https://filecache.vporoom.com/mr5vpo_showstoppers_mwc/179335/download/Kolibree-FAQ-2-17.pdf#page=2) documents Ara support. A shared game interface alone cannot establish HE1 support.
 
-A future test needs a fresh, isolated Android environment with a matching 32-bit ABI. Start with the unmodified 1.0.6 package, which parsed cleanly. Keep the network disabled. Record the first screen reached and whether Map and Runner actually open after cold launch. If onboarding blocks play, preserve that result separately. A later hardware test would require permission and a spare with disposable data. Verify brush recognition, motor start, zone-driven lane changes and completion separately. Leave preserved phones and signed-in guests untouched. For the hum-specific download, the useful new evidence would be a preserved game cache with both matching bundles or an official delivery.
+Repeating the same fresh install is unlikely to answer the gameplay question. A useful new test would need a safely preserved, already configured copy on a disposable target. Check whether Map and Runner open after a cold offline launch. A hardware test would require permission and a spare with disposable data. Verify brush recognition, motor start, zone-driven lane changes and completion separately. Leave preserved phones and signed-in guests untouched. A preserved hum game cache could establish how the official app stored and selected the recovered [download pair](android-games.md#android-catalog-and-bundle-files).
