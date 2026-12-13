@@ -2,7 +2,7 @@
 
 **December 13, 2026 · Live API probing on Linux and a local macOS pass.** The firmware catalog route exists and still answers. It needs a signed-in account token, not only the app credential that opened the game catalog. I found no public image. A local read-only pass on a preserved December 11 Android guest recovered the account record from the snapshot RAM, refreshed the token through the app's GET route, and downloaded firmware 2.0.18 and bootloader 3.0.9 from the live catalog. The files are private and not committed. The `kolibree-firmware` S3 bucket denies public listing. A second pass found a public 2020 dashboard for other device types; its APIs are gone.
 
-This record follows the method in [the Unity asset recovery](unity-asset-recovery.md). The exact requests and responses are in [the probe evidence](../evidence/firmware-catalog-probes.json) and the sanitized [success record](../evidence/firmware-catalog-success.json). No brush was connected, no update was started and nothing was flashed.
+This record follows the method in [the Unity asset recovery](unity-asset-recovery.md). The request shapes and results are in [the probe evidence](../evidence/firmware-catalog-probes.json) and the sanitized [success record](../evidence/firmware-catalog-success.json). No brush was connected, no update was started and nothing was flashed.
 
 ## Result at a glance
 
@@ -193,7 +193,7 @@ That makes four conditions for a download: a signed-in account, a valid app sign
 
 **Preserve first.** Copy the AVD or phone backup and verify its hashes before you open anything. Do not launch, reinstall or clear Colgate Connect. The [retirement screen test](android-retirement-test.md) cleared app data even offline. Work on the copy. Do not press Back from the retirement screen.
 
-The local Mac held a preserved `GoPirate_Test` AVD copy with `colgate-signed-in-2026-12-11`, `colgate-journal-2026-12-11` and `colgate-history-2026-12-11`. All 40 files matched `SHA256SUMS`. The `colgate-history` snapshot RAM held an `AccountInternal(...)` record with `refreshToken=` and `accessToken=`; the access token expired at 2026-12-11 10:32 UTC. The scan was read-only and needed no root or `run-as`.
+The local Mac held a preserved `GoPirate_Test` AVD copy with `colgate-signed-in-2026-12-11`, `colgate-journal-2026-12-11` and `colgate-history-2026-12-11`. All 40 files matched `SHA256SUMS`. The `colgate-history` snapshot RAM held an `AccountInternal(...)` record with `refreshToken=` and `accessToken=`; the access token expired at 2026-12-11 10:32 UTC. The scan was read-only and needed no root or `run-as`. The local copy stays read-only; step 5 is a network exchange that rotates the account token, not a write to the AVD.
 
 Read-only checklist:
 
@@ -201,8 +201,8 @@ Read-only checklist:
 2. Do not open the app. If you boot the copy, use `-read-only` and `-no-snapshot-save`. Do not press Back from the retirement screen.
 3. If ADB cannot read `com.colgate.hum` (the stock Play Store image blocks `run-as` and `adb backup`), scan `snapshots/<name>/ram.bin` for `AccountInternal(`, `refreshToken=`, `accessToken=` and `x-access-token`. The RAM is plaintext. Keep the output private.
 4. The account database is under `/data/user/0/com.colgate.hum/databases/`. Read the `account` row's `refresh_token` and `access_token` from a copy. Do not write to the original.
-5. Refresh with `GET https://api.p.kolibree.com/v3/accounts/refresh_token/?access_token=<old>&refresh_token=<refresh>` and the app `x-client-id`/`x-client-sig`. Sign the exact URL. The OAS `POST /oas/api/v1/auth/kolibree/tokens` route rejects this app refresh token. `connect.api.colgate.com` does not resolve; the live host is `api.p.kolibree.com`.
-6. Call `GET https://api.p.kolibree.com/v3/gruware/?model=he1&hw=3.2&serial=<serial>&fw=<installed>` with the fresh token. `fw=2.0.18` returned 204. `fw=0.0.0` returned 200; that lower value was supplied by the caller, not read from the brush.
+5. Refresh with the signed app `GET /v3/accounts/refresh_token/` route. The exact URL, headers and signature are in [the request recipe](firmware-catalog-request.md#the-app-refresh-route-confirmed). The OAS `POST` route rejects this app token. `connect.api.colgate.com` does not resolve; the live host is `api.p.kolibree.com`.
+6. Call `GET /v3/gruware/` with `model=he1`, `hw=3.2`, the serial and `fw=<installed>`. The exact URL and field rules are in [the request recipe](firmware-catalog-request.md#parameters). `fw=2.0.18` returned 204; `fw=0.0.0` returned 200. The lower value was supplied by the caller, not read from the brush.
 7. Look under `cache/kolibree_cached_files/` in a readable data copy. The preservation notes report that ADB could not read the private data; the catalog route supplied the files without it.
 8. Keep the token, serial, presigned links and files private. Do not flash or connect a brush.
 
@@ -215,7 +215,7 @@ The catalog returned these on December 13, 2026. They are kept in the ignored pr
 | Firmware | 2.0.18 | `pmm-ce2-2.0.18.zip` | 156,056 | `9afdd78f55f01a2b3f6552114ffab4ed4ec4f9dd245259fdc5f5358e11b39350` | `encrypted.bin` 155,412 `e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45`; `encrypted.dat` 173 `361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc` |
 | Bootloader | 3.0.9 | `pmm-bootloader-ce2-3.0.9.zip` | 24,759 | `bff755afbf623109cad449423881bd399318d7a7c42328b81df8e18c036f47b3` | `encrypted.bin` 24,116 `21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d`; `encrypted.dat` 173 `71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721` |
 
-Each ZIP also has a `manifest.json` that only names `encrypted.bin` and `encrypted.dat`. The vendor encrypts the package. No decryption or flashing was attempted; the filenames and catalog metadata identify the version.
+Each ZIP also has a `manifest.json` that only names `encrypted.bin` and `encrypted.dat`. No decryption or flashing was attempted; the names and catalog metadata identify the version, not a readable image.
 
 ## Every path tried
 
@@ -329,7 +329,7 @@ This is the full log, productive or not. **Worked** means the path gave a fact I
 - The 2.17.0 APKs were used locally for static review and are not committed. The verified digests are in [the Android inventory](../evidence/android-archives.json).
 - The account token came from a preserved snapshot, not a new sign-in. The access token had expired; the app refresh route accepted the old pair once and rotated the refresh token. The token values are not recorded.
 - The `fw=0.0.0` value was supplied by the caller to ask for the current package. It is not a reading from the brush. The installed 2.0.18 returned 204.
-- The downloaded ZIPs contain encrypted files. No decryption or flashing was attempted.
+- The downloaded ZIPs contain files named `encrypted.bin` and `encrypted.dat`. No decryption or flashing was attempted; they are not a plaintext or flashable image.
 - The preservation notes report that ADB could not read the private cache; I did not boot this copy. No `kolibree_cached_files/` file was compared.
 - The presigned S3 links and the AWS access key are not recorded. They expire.
 - The local AVD copy is private and is not in Git.

@@ -1,6 +1,7 @@
 {
   "date": "2026-12-13",
   "environment": "macOS arm64, Freebuff local workspace",
+  "scope": "authenticated follow-up to firmware-catalog-probes.json; only queries with a recorded result are listed",
   "source": {
     "kind": "preserved Android AVD copy",
     "avd": "GoPirate_Test",
@@ -50,10 +51,6 @@
     "queries": [
       {
         "query": "?model=he1&hw=3.2",
-        "status": 204
-      },
-      {
-        "query": "?model=he1&hw=3.2&serial=<serial>",
         "status": 204
       },
       {
@@ -174,8 +171,8 @@
     "The account token came from a preserved snapshot, not a new sign-in.",
     "The old access token was expired; the app refresh route accepted the old pair once and rotated the refresh token.",
     "The installed 2.0.18 returned 204; fw=0.0.0 was supplied by the caller, not read from the brush.",
-    "The ZIP entries are encrypted; no decryption or flashing was attempted.",
-    "The stock AVD did not allow ADB access to the private cache, so no kolibree_cached_files file was compared.",
+    "The ZIP entries are named encrypted.bin and encrypted.dat; no decryption or flashing was attempted.",
+    "The preservation notes report that ADB could not read the private cache in the stock AVD; I did not boot this copy, so no kolibree_cached_files file was compared.",
     "Presigned S3 links, the AWS access key, tokens and the serial are not recorded."
   ],
   "checks": {

@@ -1,6 +1,6 @@
 {
   "checked": "2026-12-13",
-  "scope": "live firmware catalog probing and public-source search",
+  "scope": "pre-token live firmware catalog probing and public-source search; the later authenticated success is in firmware-catalog-success.json",
   "endpoint": "https://api.p.kolibree.com/v3/gruware/",
   "credential": "The app-level client credential recorded in evidence/unity-asset-bundles.json. It is included there at the owner's request.",
   "authentication": {
@@ -351,5 +351,5 @@
     "connectsupport": "TLS handshake failure on connectsupport.colgate.com.",
     "jira": "kolibree.atlassian.net redirects to baracoda.atlassian.net. KLTB002-3812 returns 404 'Issue does not exist or you do not have permission to see it.' Anonymous search returns 410."
   },
-  "note": "No brush was connected, no update was started and nothing was flashed. No firmware or bootloader image was recovered. The second pass added account token routes, a public dashboard for other device types, and new negative search results."
+  "note": "No brush was connected, no update was started and nothing was flashed. No firmware or bootloader image was recovered in this pre-token search. The later authenticated recovery is in firmware-catalog-success.json. The second pass added account token routes, a public dashboard for other device types, and new negative search results."
 }
