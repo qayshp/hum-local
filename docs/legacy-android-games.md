@@ -35,7 +35,7 @@ For each distinct data fingerprint we opened one representative with UnityPy 1.2
 
 The other 13 packages contain only `Assets/BundleLoader/loader.unity` in the scene list and have the Android asset catalog route in DEX. Eleven specify Loader 2.0.5, GoPirate 2.5 and Rabbids 2.6. The two 3.x Colgate packages specify Loader 3.0.3, GoPirate 2.5 and Rabbids 2.7. Their complete Unity data fingerprint matches the [ARM64 hum 2.17.0 archive](android-games.md#surface-archive-and-runtime-check). The earlier six-scene packages lack that version manifest. Assigning them GoPirate 2.5 would be speculative.
 
-The [hum catalog study](android-games.md#catalog-and-eligibility) established separate project and scene URL fields. An independent follow-up reported unsuccessful requests using an older client. No verifiable catalog response or bundle files accompanied the report. Failure alone cannot establish credential revocation, server shutdown or deletion of content. This archive study used no Kolibree credentials or service calls.
+The [hum catalog study](android-games.md#catalog-and-eligibility) established separate project and scene URL fields. A later follow-up with the production client returned HTTP 200 on December 13, 2026 and recovered the separate bundles; see [Unity asset recovery](unity-asset-recovery.md). The earlier archive study used no Kolibree credentials or service calls.
 
 ## Rabbids Smart Brush
 

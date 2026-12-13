@@ -1,6 +1,6 @@
 # Games in Colgate Connect for iPhone
 
-**39 of the 71 inspected App Store deliveries contain compiled gameplay methods for GoPirate, Rabbids and Archaeology.** The 71 external IDs span 62 distinct marketing-version strings in the delivered adult iPhone bundles. The last inspected release containing the Unity player is **2.13.2, build 66135**, App Store external ID `867994139`. It preserves the games' methods, version manifest, Unity metadata and a loader scene. The loader also has a separate asset-bundle download path. A complete offline installation of any of the three games remains unverified. The [catalog and offline test notes](#catalog-and-offline-test) record the follow-up on GoPirate. [Per-archive game evidence](../evidence/ios-games.tsv) · [iPhone release inventory](ios-release-history.md)
+**39 of the 71 inspected App Store deliveries contain compiled gameplay methods for GoPirate, Rabbids and Archaeology.** The 71 external IDs span 62 distinct marketing-version strings in the delivered adult iPhone bundles. The last inspected release containing the Unity player is **2.13.2, build 66135**, App Store external ID `867994139`. It preserves the games' methods, version manifest, Unity metadata and a loader scene. The loader also has a separate asset-bundle download path. A complete offline installation of any of the three games remains unverified. The production catalog returned the six iOS bundles on December 13, 2026; see [Unity asset recovery](unity-asset-recovery.md). The [catalog and offline test notes](#catalog-and-offline-test) record the follow-up on GoPirate. [Per-archive game evidence](../evidence/ios-games.tsv) · [iPhone release inventory](ios-release-history.md)
 
 ## What changed between releases
 
@@ -39,11 +39,50 @@ The [earlier Android packages](legacy-android-games.md) preserve built GoPirate 
 
 ## Catalog and offline test
 
-In 2.13.2 build 66135, the iPhone game bridge imports `KLWebServices.UnityAssetsService`. That service accepts the loader version through `assets(loader:completion:)` and returns `KLAsset` records with `game`, `version`, `assetUrl` and `sceneUrl`. The bridge uses both URLs in its `UnityAssetUpdate` record. In `UnityGames.framework/UnityGames`, `UnityStartDownloadMessage` and `UnityStartGameMessage` take the project and scene URLs separately. The Unity player also has an `AssetBundleManager_LoadDependencies` export. These interfaces show how the app receives and passes the URLs. The readable iPhone metadata did not identify the exact catalog request or a fixed CDN path for GoPirate.
+In 2.13.2 build 66135, the iPhone game bridge imports `KLWebServices.UnityAssetsService`. That service accepts the loader version through `assets(loader:completion:)` and returns `KLAsset` records with `game`, `version`, `assetUrl` and `sceneUrl`. The bridge uses both URLs in its `UnityAssetUpdate` record. In `UnityGames.framework/UnityGames`, `UnityStartDownloadMessage` and `UnityStartGameMessage` take the project and scene URLs separately. The Unity player also has an `AssetBundleManager_LoadDependencies` export. These interfaces show how the app receives and passes the URLs. The Android implementation identifies the production route and host; the live iOS request below supplies the parameter and CDN path.
 
-The Android implementation identifies the production route `https://api.p.kolibree.com/v1/assetbundle/` and the `loader_version` and `os_device` parameters. On December 11, 2026, plain HTTPS GET requests with Loader `3.0.3` and both `os_device=ANDROID` and the candidate `os_device=IOS` returned HTTP **401**, error **E01**, which reports missing client credentials. The candidate tests reachability and authentication. The response does not establish the iPhone parameter spelling, the status of an authorized request, or the availability of the CDN objects. Neither response supplied a bundle URL. The 19 already-bundled Unity data files and the promo video were copied and hashed locally. No separately delivered game files were recovered. [Android route and response fields](android-games.md#game-downloads-and-previously-installed-copies)
+The Android implementation identifies the production route `https://api.p.kolibree.com/v1/assetbundle/` and the `loader_version` and `os_device` parameters. On December 11, 2026, anonymous requests with Loader `3.0.3` and both `os_device=ANDROID` and the candidate `os_device=IOS` returned HTTP 401 E01. On December 13, 2026 the production client credential returned **HTTP 200** for `os_device=IOS`. `os_device=IPHONE` returns 400 E70. The request uses `x-client-id` and `x-client-sig`; the signature is `base64(HMAC-SHA256(secret, full URL))`. The exact credential and signing code are in [Unity asset recovery](unity-asset-recovery.md#authentication) and [the evidence file](../evidence/unity-asset-bundles.json).
 
-The iPhone host passes a profile ID, toothbrush ID and toothbrush model into `KLSDKGamesController.start`. It has a model-rejection message, and `KLToothbrushInteractorProvider` exposes a raw-data handler. The bundled middleware has supervised session interfaces for 8, 12 and 16 mouth zones. These interfaces suggest a local route from brush motion to the game. Which hum models are admitted, whether an existing profile can start offline, and whether a clean installation can obtain the content are open. Colgate's December 11, 2026 US account deadline has passed. The catalog response on that date leaves current server availability unknown. [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
+### Verified catalog response
+
+```json
+{
+  "os_device": "IOS",
+  "loader_version": "3.0.3",
+  "asset_bundle": {
+    "rabbids": {
+      "version": "2.7",
+      "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_rabbids_2-7",
+      "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_rabbids_2-7"
+    },
+    "gopirate": {
+      "version": "2.5",
+      "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_gopirate_2-5",
+      "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_gopirate_2-5"
+    },
+    "archaeology": {
+      "version": "2.3",
+      "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_archaeology_2-3",
+      "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_archaeology_2-3"
+    }
+  }
+}
+```
+
+The six iOS bundles are:
+
+| Game | Bundle | Bytes | SHA-256 | URL |
+| --- | --- | ---: | --- | --- |
+| GoPirate | scenes | 225,220 | `d7fbd3565bf7b9fdb4304561a32db99a7f40bd9868c3d8f9ef19841c3d421d86` | `https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_gopirate_2-5` |
+| GoPirate | project assets | 21,029,631 | `41c53d5537c5aad3145a3692d98f3a7c4b2684548f615e534562bb3981eb467c` | `https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_gopirate_2-5` |
+| Rabbids | scenes | 189,190 | `a9d41e8c8e5374fdba351d67379ddbbd6cf9fec8da55be0881e1109e61863022` | `https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_rabbids_2-7` |
+| Rabbids | project assets | 21,674,557 | `fe57c4af5fa6da80a192021b7b8d6c45786a6fbc0b0a25e1aa22cf23ea3926ac` | `https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_rabbids_2-7` |
+| Archaeology | scenes | 124,845 | `9b545f7d8d4927a1226ab8bd107d8a1e0578029b14a642dd4241f4c113ff7c19` | `https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_archaeology_2-3` |
+| Archaeology | project assets | 37,682,330 | `71fdf9a9aa0555d54903495fce7506635c82d548733468bf504bca464e719fa4` | `https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_archaeology_2-3` |
+
+All six files start with `UnityFS\0`. UnityPy 1.25.4 read the same object counts as the Android bundles. The full 12-file table, including the six Android bundles, is in [Unity asset recovery](unity-asset-recovery.md#all-12-bundles).
+
+The iPhone host passes a profile ID, toothbrush ID and toothbrush model into `KLSDKGamesController.start`. It has a model-rejection message, and `KLToothbrushInteractorProvider` exposes a raw-data handler. The bundled middleware has supervised session interfaces for 8, 12 and 16 mouth zones. These interfaces suggest a local route from brush motion to the game. Which hum models are admitted, whether an existing profile can start offline, and whether a clean installation can obtain the content are open. Colgate's December 11, 2026 US account deadline has passed. The catalog answered on December 13, 2026; long-term availability remains unknown. [Colgate retirement notice](https://shop.colgate.com/pages/colgate-connect-retirement)
 
 The only connected physical iPhone inspected on December 11 had 2.20.0 (69065), which lacks the GoPirate player. No installation, app launch or physical game session was performed. A previously configured iPhone with 2.13.2 and GoPirate still downloaded would test the cached path. A compatible spare on iOS or iPadOS 15 or later can test whether the archived IPA can still be installed with its existing Apple license and whether the official app can provision a game from scratch. [Apple Configurator app workflow](https://support.apple.com/guide/apple-configurator-mac/cad4cd08c03/mac) · [iMazing local IPA import and install](https://imazing.com/guides/how-to-manage-apps-without-itunes)
 

@@ -2,7 +2,7 @@
 
 **Earlier Android apps include the game scenes.** We preserved [19 builds with embedded GoPirate content](legacy-android-games.md) from the original Kolibree and earlier Colgate Connect apps. The rest of this page describes `com.colgate.hum`, whose Unity implementation uses separate downloads.
 
-**Offline GoPirate play remains unverified.** The December 11, 2026 US retirement deadline has passed. The sign-in described below worked on that date. The test stopped at the connected-brush requirement, and we recovered neither the game bundles nor a playable session. Preserve any existing installation and cache before experimenting. [Retirement and preservation options](retirement.md) · [Mac emulator observations](#mac-emulator-launch)
+**Offline GoPirate play remains unverified.** The December 11, 2026 US retirement deadline has passed. The sign-in described below worked on that date. The test stopped at the connected-brush requirement. On December 13, 2026 the production catalog returned the six Android bundles. They are recorded below and in [Unity asset recovery](unity-asset-recovery.md). A playable session is still unverified. Preserve any existing installation and cache before experimenting. [Retirement and preservation options](retirement.md) · [Recovered bundles](#verified-catalog-response) · [Mac emulator observations](#mac-emulator-launch)
 
 Go! Pirate was a brushing game inside `com.colgate.hum`, the app for the family's BLE handles. The signed Android 2.11.0 and 2.13.0 packages contain its launcher, Unity runtime and brush-driven game logic. The game also needs separately downloaded scenes and assets. Android 2.27.0 retains the guided-brushing activities and several older game images, but the Pirate activities and Unity runtime are absent. Colgate's US iOS release history independently names removal of the game in **2.14.3 on October 16, 2024**. Android has its own version numbering. [Signed Android archives](android-releases.md) · [US listing and release dates](ios-release-history.md#us-listing-and-release-dates)
 
@@ -35,7 +35,46 @@ During a Pirate session, `rf0.o` (`BasePirateFragment.kt`) registers a raw-data 
 
 In 2.13.0, `hs.b.refreshAssets` reads the bundled minimum versions and asks the server for compatible bundles. `is.a.a` declares the relative Retrofit GET path `v1/assetbundle/?os_device=ANDROID` with query parameter `loader_version`. The production environment in `ed0.g$e.a` uses `https://api.p.kolibree.com`. For each game the response schema (`is.c`) carries a version, `projectassets_url` and `scenes_url`. The downloaded project assets and scene data are therefore separate from the bootstrap code in the APK.
 
-One ordinary anonymous HTTPS request with `loader_version=3.0.3` returned **HTTP 401** on December 2, 2026 Pacific time. The server returned JSON error E01 reporting missing client credentials. This establishes that the route responded and withheld the bundle catalog. No credentials were supplied, no bundle URLs were returned, and no game files were retrieved. Whether a previously configured official app can still fetch them remains untested. [Production catalog route](https://api.p.kolibree.com/v1/assetbundle/?os_device=ANDROID&loader_version=3.0.3)
+On December 2, 2026 an anonymous request returned HTTP 401 E01. On December 13, 2026 the same route returned **HTTP 200** with the production app-level client credential. The request used `x-client-id` and `x-client-sig`; the signature is `base64(HMAC-SHA256(secret, full absolute URL))`. The app also accepts `http-x-client-id` and `http-x-client-sig`. The exact credential, signing code and full response are in [Unity asset recovery](unity-asset-recovery.md#authentication) and [the evidence file](../evidence/unity-asset-bundles.json).
+
+### Verified catalog response
+
+```json
+{
+  "os_device": "ANDROID",
+  "loader_version": "3.0.3",
+  "asset_bundle": {
+    "rabbids": {
+      "version": "2.7",
+      "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_rabbids_2-7",
+      "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_rabbids_2-7"
+    },
+    "gopirate": {
+      "version": "2.5",
+      "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_gopirate_2-5",
+      "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_gopirate_2-5"
+    },
+    "archaeology": {
+      "version": "2.3",
+      "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_archaeology_2-3",
+      "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_archaeology_2-3"
+    }
+  }
+}
+```
+
+The six Android bundles are:
+
+| Game | Bundle | Bytes | SHA-256 | URL |
+| --- | --- | ---: | --- | --- |
+| GoPirate | scenes | 128,038 | `ec7b7ad5bf4596942b472a2c72aeb120553f78f7b4b530cb7e35baedf6c20ff2` | `https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_gopirate_2-5` |
+| GoPirate | project assets | 19,910,927 | `1d478a9e901dc2327aa57def9455d030c595b3b5e13ffedef7bc2f5ceedfd550` | `https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_gopirate_2-5` |
+| Rabbids | scenes | 117,965 | `9acf1fdc8cbb8c551a8c33e21ef2a684229da438e9db9e623461d76520ad41ff` | `https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_rabbids_2-7` |
+| Rabbids | project assets | 18,179,281 | `728207b4d4bd28a787b645b97e2a08859625b62e08f9f72f7a77b2854e4bda9d` | `https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_rabbids_2-7` |
+| Archaeology | scenes | 71,548 | `31c9434a649c14da9cb84e665837d7b75635d7d73de9e4ae7f951156303d9fbe` | `https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_archaeology_2-3` |
+| Archaeology | project assets | 30,393,910 | `fa1d55ee5724a11685a59858ae2d6151992f9e3ab83f09fe7fb7cee9fa498602` | `https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_archaeology_2-3` |
+
+All six files start with `UnityFS\0`. UnityPy 1.25.4 read 23,052 objects from the GoPirate project bundle, 3,837 from its scenes bundle, 14,878/3,676 for Rabbids and 5,601/2,587 for Archaeology. The iOS catalog returned the same three versions and six iOS bundles. The full 12-file table is in [Unity asset recovery](unity-asset-recovery.md#all-12-bundles).
 
 The app stores separate server and local bundle records in SharedPreferences (`hs.a`). When Unity reports a ready download, the game service records its URLs and version as local. `es.b.c` distinguishes `NotInstalled`, `MandatoryUpdateRequired`, `UpdateAvailable` and `Ready`. Its `start` method retrieves the local record. The bridge (`es.a`) sends `StartDownload` or `StartGame` with the game ID, project-asset URL and scene URL to Unity's `GameLoader`. A failed catalog refresh is caught in `hs.b.c`. A preserved installation with matching downloaded data therefore has a plausible route into an existing game, but the local preference record alone does not prove the scene bytes still exist. The [2.17.0 loader](#bundle-transfer-and-cache) suggests a cache path. We have yet to confirm its contents on an installation with the game downloaded, launch offline or verify account behavior after retirement.
 
@@ -45,7 +84,7 @@ On December 11, 2026, a fresh scan opened all 38 archived Android forms, includi
 
 The last game-bearing Android release is **2.17.0 (6825)**. For an ARM64 guest, use the signed `2.17.0-55155d90.xapk` form with `config.arm64_v8a.apk`. The local archive measured 142,035,991 bytes and matched its recorded SHA-256 `5f1b4119850c924ccc9988f0164491aba08c6445f80d367a39dcd371bae2e375`. The shorter `2.17.0.xapk` form contains the ARMv7 Unity library. Use the base and splits from one verified archive together. The signed standalone `2.16.0.apk` contains Unity libraries for ARM64, ARMv7, x86 and x86-64. An earlier offline launch of that build reached email and Google onboarding. [Earlier launch observations](android-retirement-test.md#observed-launches)
 
-The Surface had no compatible Android guest available for the official download run. The Mac's December 11 anonymous probe of the Android route returned HTTP 401 with no URLs. The Mac follow-up below reached the authenticated app and found a toothbrush requirement ahead of the download. Preserve any already configured installation before testing a fresh one. If the official app completes a download, record the app build and each recovered bundle's path, length and SHA-256 without publishing its bytes or credentials. Check actual play in a cold offline launch. A separate test with a Hum is needed to verify brushing controls. [Google's Windows host requirements](https://developer.android.com/studio/install#windows) · [Mac catalog response](ios-games.md#catalog-and-offline-test)
+The Surface had no compatible Android guest available for the official download run. The Mac's December 11 anonymous probe of the Android route returned HTTP 401 with no URLs. The Mac follow-up below reached the authenticated app and found a toothbrush requirement ahead of the download. Preserve any already configured installation before testing a fresh one. The authenticated catalog returned the six Android URLs on December 13, 2026; the public files downloaded and parsed. Record the app build and each recovered bundle's path, length and SHA-256. The catalog copies and hashes are in [Unity asset recovery](unity-asset-recovery.md). Check actual play in a cold offline launch. A separate test with a Hum is needed to verify brushing controls. [Google's Windows host requirements](https://developer.android.com/studio/install#windows) · [Mac catalog response](ios-games.md#catalog-and-offline-test)
 
 ## Mac emulator launch
 
@@ -55,7 +94,7 @@ A cold launch reached `com.kolibree.android.app.ui.onboarding.OnboardingActivity
 
 The app sent a normal account sign-in link. The owner reported HTTP 500 when opening it in a browser. The 2.17.0 manifest declares a verified Android App Link for `www.kolibree.com/validate_code/hum/` on `OnboardingActivity`, and Android reported the domain as verified. The owner entered a fresh link locally. A standard Android `VIEW` intent targeted to `com.colgate.hum` delivered the original link to that activity. The app authenticated and opened `HomeScreenActivity`. [Android App Links verification](https://developer.android.com/training/app-links/verify-applinks)
 
-The signed-in **Activities** tab displayed **GoPirate**. Tapping it showed **Connect a smart toothbrush to enjoy these activities, insights, and more!** with **Shop smart toothbrushes** and **Not now**. Bluetooth was on and the guest had no connected brush. The app showed no download control at this point. The readable per-app external storage contained no Unity bundle header, and the stock package's private storage was inaccessible to ADB's `run-as`. Asset acquisition and offline gameplay remain unverified.
+The signed-in **Activities** tab displayed **GoPirate**. Tapping it showed **Connect a smart toothbrush to enjoy these activities, insights, and more!** with **Shop smart toothbrushes** and **Not now**. Bluetooth was on and the guest had no connected brush. The app showed no download control at this point. The readable per-app external storage contained no Unity bundle header, and the stock package's private storage was inaccessible to ADB's `run-as`. Asset acquisition is verified through the catalog; offline gameplay remains unverified. [Recovered bundles](unity-asset-recovery.md).
 
 ## Android 2.17.0 sign-in, catalog and bundle loading
 
@@ -73,14 +112,14 @@ The account service has a code-validation operation, `ew0.c.q` and `ew0.a.h` at 
 | --- | --- |
 | Determine which game cards to show | `jv.g.k` checks `ShowPirateFeature`. `jv.g.m` subscribes to game state for the card, and `jv.g.n` filters disabled items. `ms.b.stateObservableForGame` can use an existing state or invoke `refreshAssets`. This makes refresh possible when Activities renders, before the separate brush check. |
 | Request the game catalog | `ps.b` reads the minimum game and loader versions from `assets/versions.json`. `qs.a.a` declares `GET v1/assetbundle/?os_device=ANDROID` with `loader_version`. The bundled loader is 3.0.3 and GoPirate is 2.5. `od0.g$e.a` supplies `https://api.p.kolibree.com` for the production environment. |
-| Apply normal API authorization | `ns.a` receives the shared Retrofit instance. The `sd0.s` provider delegates to `sd0.n.e`, and `sd0.n.c` configures the OkHttp client with the app's header interceptor and token authenticator. The anonymous 401 establishes a client-credential check. The APK uses its configured HTTP client for the catalog, and the successful sign-in establishes an account session. A visible card does not establish whether the authorized catalog returned usable URLs. |
+| Apply normal API authorization | `ns.a` receives the shared Retrofit instance. The `sd0.s` provider delegates to `sd0.n.e`, and `sd0.n.c` configures the OkHttp client with the app's header interceptor and token authenticator. The anonymous 401 establishes a client-credential check. The APK uses its configured HTTP client for the catalog, and the successful sign-in establishes an account session. The authorized catalog returned usable URLs on December 13, 2026; the account session is separate. |
 | Choose a game operation | `qs.c` maps `version`, `projectassets_url` and `scenes_url` in the catalog. `ms.b.download` needs a server record, while `ms.b.start` needs a saved local record. `fu.p.A/B` consult the profile's brushes and known connections during the launch path. In the signed-in Mac test the card was visible, then tapping it displayed the toothbrush requirement. |
 
 ### Bundle transfer and cache
 
 The Java bridge `ms.a` passes a game ID and both URLs to Unity's `GameLoader`. In the verified ARM64 binary, `BundleLoaderAndDownloader.StartDownload` (ELF virtual address `0x8af85c`) and `StartGame` (`0x8afc34`) both enter `SetGame` (`0x8af8e0`). The download-only flag distinguishes those entry points. The loading coroutine at `0x8b07f8` creates or selects a Unity cache under `Application.persistentDataPath/gopirate`, then issues versioned Unity AssetBundle requests for the project bundle and scene bundle in that order. Its Unity cache version is 1. That is a separate version from the catalog's GoPirate 2.5. On Android, Unity usually resolves the persistent directory to the app's external files directory, which gives `/storage/emulated/0/Android/data/com.colgate.hum/files/gopirate` as the expected cache location. [Unity persistent data path](https://docs.unity3d.com/2019.4/Documentation/ScriptReference/Application-persistentDataPath.html) · [Unity versioned AssetBundle requests](https://docs.unity3d.com/2019.4/Documentation/ScriptReference/Networking.UnityWebRequestAssetBundle.GetAssetBundle.html)
 
-Download-only mode reports success to `gameLoader_downloadFinish` after both requests complete. The Java callback `ms.c.gameLoader_downloadFinish` publishes a `Ready` state, and `ms.b.i` updates the local record through `AssetBundlePreferences.saveDownloaded`. Start mode retrieves the first scene path from the scene bundle and opens it with `SceneManager.LoadSceneAsync`. Both modes enter the same cache-aware loader. This supplies a route for using a valid existing cache offline, while a saved app-side record can exist without the cached payload. The game bridge supplies the URLs to Unity, and the examined request construction has no explicit account-header argument. The authorization requirements and lifetime of the CDN URLs remain unverified. The ARM64 code also includes a generic dependency loader. Which additional files the delivered Pirate bundles might reference remains open because the test never reached a transfer. The expected cache directory was absent from readable emulator storage.
+Download-only mode reports success to `gameLoader_downloadFinish` after both requests complete. The Java callback `ms.c.gameLoader_downloadFinish` publishes a `Ready` state, and `ms.b.i` updates the local record through `AssetBundlePreferences.saveDownloaded`. Start mode retrieves the first scene path from the scene bundle and opens it with `SceneManager.LoadSceneAsync`. Both modes enter the same cache-aware loader. This supplies a route for using a valid existing cache offline, while a saved app-side record can exist without the cached payload. The game bridge supplies the URLs to Unity, and the examined request construction has no explicit account-header argument. The catalog authorization is verified: the production credential returned HTTP 200 on December 13, 2026, and the six Android CDN objects were public. The app's own loader and cache path remain untested. [Recovered bundles](unity-asset-recovery.md). The ARM64 code also includes a generic dependency loader. The delivered bundles parse, but their dependency graph and play behavior remain untested. The expected cache directory was absent from readable emulator storage.
 
 ### Separate account data export
 
