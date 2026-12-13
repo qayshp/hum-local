@@ -14,7 +14,7 @@ brush or flash anything.
 Usage::
 
     KOLIBREE_ACCESS_TOKEN=... python -B tools/request_gruware.py
-    KOLIBREE_ACCESS_TOKEN=... python -B tools/request_gruware.py --serial SERIAL --candidates
+    KOLIBREE_ACCESS_TOKEN=... python -B tools/request_gruware.py --serial SERIAL --fw 0.0.0 --candidates
     python -B tools/request_gruware.py --self-test
 
 The token comes from ``KOLIBREE_ACCESS_TOKEN`` or from the first line of the
@@ -40,7 +40,7 @@ CLIENT_ID = "SWNta3JHcjJJcDZZS1pCeXB1TmMxYnA0ekxyNnNiR3hwbjNabm5JT0JFMA=="
 CLIENT_SECRET = "8CIuV7M0UykkDApYAM1Sdxxd7k6YOet3Jn7ZZLbw8r3PXMVqai1-zt9gLtVUjdVRO78TWjzB13smW7s-SgSNAg"
 
 BASE_URL = "https://api.p.kolibree.com/v3/gruware/"
-DEFAULT_URL = BASE_URL + "?model=he1&hardware=3.2"
+DEFAULT_URL = BASE_URL + "?model=he1&hw=3.2"
 
 # Known-good pair from the Unity asset catalog, used to check the signing code.
 SELF_TEST_URL = "https://api.p.kolibree.com/v1/assetbundle/?os_device=IOS&loader_version=3.0.3"
@@ -59,34 +59,27 @@ def catalog_url(**params: str) -> str:
     return BASE_URL + "?" + urllib.parse.urlencode(params)
 
 
-def candidate_urls(serial: str | None) -> list[tuple[str, str]]:
-    """Return (label, url) pairs in the order worth trying."""
+def candidate_urls(serial: str | None, firmware: str = FIRMWARE) -> list[tuple[str, str]]:
+    """Return (label, url) pairs in the order worth trying.
+
+    The server names the fields ``model`` and ``hw``. The four-input form adds
+    ``serial`` and ``fw``. ``fw_version``, ``firmware`` and ``firmwareVersion``
+    are rejected as not allowed.
+    """
     candidates = [
         ("no query: ask the server which inputs it wants", BASE_URL),
-        ("two inputs, names used in the first probe", DEFAULT_URL),
-        ("two inputs, hardwareVersion spelling", catalog_url(model="he1", hardwareVersion="3.2")),
-        ("v2 route, two inputs", "https://api.p.kolibree.com/v2/gruware/?model=he1&hardware=3.2"),
+        ("two inputs: model and hardware", DEFAULT_URL),
     ]
     if serial:
-        candidates += [
+        candidates.append(
             (
-                "four inputs, serial and fw_version",
-                catalog_url(model="he1", hardware="3.2", serial=serial, fw_version=FIRMWARE),
-            ),
-            (
-                "four inputs, serialNumber and firmwareVersion",
-                catalog_url(
-                    model="he1",
-                    hardwareVersion="3.2",
-                    serialNumber=serial,
-                    firmwareVersion=FIRMWARE,
-                ),
-            ),
-            (
-                "four inputs, serial and firmware",
-                catalog_url(model="he1", hardware="3.2", serial=serial, firmware=FIRMWARE),
-            ),
-        ]
+                "four inputs: model, hardware, serial and installed firmware",
+                catalog_url(model="he1", hw="3.2", serial=serial, fw=firmware),
+            )
+        )
+    candidates.append(
+        ("v2 route: model and hardware", "https://api.p.kolibree.com/v2/gruware/?model=he1&hw=3.2")
+    )
     return candidates
 
 
@@ -144,6 +137,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", action="append", help="exact URL to sign and send; repeatable")
     parser.add_argument("--serial", help="handle serial for the four-input variants; not stored")
+    parser.add_argument(
+        "--fw",
+        default=FIRMWARE,
+        help="installed firmware for the four-input query; a lower value asks for the current package",
+    )
     parser.add_argument("--candidates", action="store_true", help="send the documented candidate forms")
     parser.add_argument("--token-file", help="file whose first line holds the account token")
     parser.add_argument("--save", metavar="DIR", help="write each answer, without the token, to DIR")
@@ -166,7 +164,7 @@ def main() -> int:
     if args.url:
         targets = [(f"given URL {index + 1}", url) for index, url in enumerate(args.url)]
     elif args.candidates:
-        targets = candidate_urls(args.serial)
+        targets = candidate_urls(args.serial, args.fw)
     else:
         targets = [("default two-input request", DEFAULT_URL)]
 
@@ -186,6 +184,8 @@ def main() -> int:
         if args.save:
             path = save_record(args.save, index, url, status, headers, body)
             print(f"  saved {path}")
+        if status == 200:
+            break
     return 1 if failures else 0
 
 

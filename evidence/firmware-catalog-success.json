@@ -1,0 +1,188 @@
+{
+  "date": "2026-12-13",
+  "environment": "macOS arm64, Freebuff local workspace",
+  "source": {
+    "kind": "preserved Android AVD copy",
+    "avd": "GoPirate_Test",
+    "snapshot": "colgate-history-2026-12-11",
+    "app": "com.colgate.hum 2.17.0 (6825), arm64-v8a",
+    "image": "Android 36 Google Play Store ARM64, revision 7",
+    "emulator": "36.1.9, build 13823996",
+    "integrity": "40 of 40 files matched SHA256SUMS",
+    "read_method": "read-only strings scan of the snapshot ram.bin",
+    "root_or_run_as": false
+  },
+  "account_token": {
+    "found_in": "AccountInternal(...) record in the snapshot RAM",
+    "access_token_expired_utc": "2026-12-11T10:32:59Z",
+    "refresh_token_rotated": true,
+    "values_recorded": false
+  },
+  "refresh": {
+    "method": "GET",
+    "url": "https://api.p.kolibree.com/v3/accounts/refresh_token/?access_token=<old>&refresh_token=<refresh>",
+    "headers": [
+      "x-client-id",
+      "x-client-sig",
+      "Accept: application/json",
+      "User-Agent: okhttp/4.12.0"
+    ],
+    "signature": "base64(HMAC-SHA256(secret, exact absolute URL))",
+    "status": 200,
+    "response_fields": [
+      "access_token",
+      "refresh_token",
+      "token_expires",
+      "id"
+    ],
+    "values_recorded": false,
+    "rejected_alternative": {
+      "method": "POST",
+      "url": "https://api.p.kolibree.com/oas/api/v1/auth/kolibree/tokens",
+      "status": 400,
+      "message": "Invalid Refresh Token"
+    },
+    "dead_host": "connect.api.colgate.com"
+  },
+  "catalog": {
+    "method": "GET",
+    "base_url": "https://api.p.kolibree.com/v3/gruware/",
+    "queries": [
+      {
+        "query": "?model=he1&hw=3.2",
+        "status": 204
+      },
+      {
+        "query": "?model=he1&hw=3.2&serial=<serial>",
+        "status": 204
+      },
+      {
+        "query": "?model=he1&hw=3.2&serial=<serial>&fw=2.0.18",
+        "status": 204
+      },
+      {
+        "query": "?model=he1&hw=3.2&serial=<serial>&fw=0.0.0",
+        "status": 200
+      },
+      {
+        "query": "?model=he1&hardware=3.2",
+        "status": 400,
+        "body": {
+          "hw": [
+            "This field is required."
+          ]
+        }
+      },
+      {
+        "query": "?model=he1&hw=3.2&serial=<serial>&fw_version=2.0.18",
+        "status": 400,
+        "body": {
+          "fw_version": [
+            "Not allowed"
+          ]
+        }
+      },
+      {
+        "query": "?model=he1&hw=3.2&serial=<serial>&firmware=2.0.18",
+        "status": 400,
+        "body": {
+          "firmware": [
+            "Not allowed"
+          ]
+        }
+      },
+      {
+        "query": "?model=he1&hw=3.2&serial=<serial>&firmwareVersion=2.0.18",
+        "status": 400,
+        "body": {
+          "firmwareVersion": [
+            "Not allowed"
+          ]
+        }
+      }
+    ],
+    "response": {
+      "fw": {
+        "fw": "2.0.18",
+        "filename": "pmm-ce2-2.0.18.zip",
+        "beta": false,
+        "firmware_active": true,
+        "mandatory": false,
+        "crc_16": null,
+        "crc_32": null,
+        "link": "<presigned-s3-url>"
+      },
+      "bootloader": {
+        "bootloader": "3.0.9",
+        "filename": "pmm-bootloader-ce2-3.0.9.zip",
+        "beta": false,
+        "link": "<presigned-s3-url>"
+      },
+      "gru": {},
+      "dsp": {}
+    }
+  },
+  "files": [
+    {
+      "component": "firmware",
+      "version": "2.0.18",
+      "file": "pmm-ce2-2.0.18.zip",
+      "bytes": 156056,
+      "sha256": "9afdd78f55f01a2b3f6552114ffab4ed4ec4f9dd245259fdc5f5358e11b39350",
+      "entries": [
+        {
+          "name": "encrypted.bin",
+          "bytes": 155412,
+          "sha256": "e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45"
+        },
+        {
+          "name": "encrypted.dat",
+          "bytes": 173,
+          "sha256": "361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc"
+        },
+        {
+          "name": "manifest.json",
+          "bytes": 143
+        }
+      ]
+    },
+    {
+      "component": "bootloader",
+      "version": "3.0.9",
+      "file": "pmm-bootloader-ce2-3.0.9.zip",
+      "bytes": 24759,
+      "sha256": "bff755afbf623109cad449423881bd399318d7a7c42328b81df8e18c036f47b3",
+      "entries": [
+        {
+          "name": "encrypted.bin",
+          "bytes": 24116,
+          "sha256": "21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d"
+        },
+        {
+          "name": "encrypted.dat",
+          "bytes": 173,
+          "sha256": "71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721"
+        },
+        {
+          "name": "manifest.json",
+          "bytes": 142
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "The account token came from a preserved snapshot, not a new sign-in.",
+    "The old access token was expired; the app refresh route accepted the old pair once and rotated the refresh token.",
+    "The installed 2.0.18 returned 204; fw=0.0.0 was supplied by the caller, not read from the brush.",
+    "The ZIP entries are encrypted; no decryption or flashing was attempted.",
+    "The stock AVD did not allow ADB access to the private cache, so no kolibree_cached_files file was compared.",
+    "Presigned S3 links, the AWS access key, tokens and the serial are not recorded."
+  ],
+  "checks": {
+    "signing_self_test": "passed",
+    "preserved_copy_sha256sums": "40 of 40 OK",
+    "files_downloaded": true,
+    "flash_attempted": false,
+    "brush_connected": false
+  }
+}

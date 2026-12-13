@@ -1,8 +1,8 @@
 # Firmware and bootloader search for hum handles
 
-**December 13, 2026 · Live API probing and public-source search on Linux.** The firmware catalog route exists and still answers. It needs a signed-in account token, not only the app credential that opened the game catalog. I found no public firmware or bootloader image. The `kolibree-firmware` S3 bucket exists but denies listing and object reads. A second pass mapped the two account token routes and found a public 2020 firmware dashboard frontend for other device types. Its APIs are gone, and it does not cover HE1.
+**December 13, 2026 · Live API probing on Linux and a local macOS pass.** The firmware catalog route exists and still answers. It needs a signed-in account token, not only the app credential that opened the game catalog. I found no public image. A local read-only pass on a preserved December 11 Android guest recovered the account record from the snapshot RAM, refreshed the token through the app's GET route, and downloaded firmware 2.0.18 and bootloader 3.0.9 from the live catalog. The files are private and not committed. The `kolibree-firmware` S3 bucket denies public listing. A second pass found a public 2020 dashboard for other device types; its APIs are gone.
 
-This record follows the method in [the Unity asset recovery](unity-asset-recovery.md). The exact requests and responses are in [the probe evidence](../evidence/firmware-catalog-probes.json). No brush was connected, no update was started and nothing was flashed.
+This record follows the method in [the Unity asset recovery](unity-asset-recovery.md). The exact requests and responses are in [the probe evidence](../evidence/firmware-catalog-probes.json) and the sanitized [success record](../evidence/firmware-catalog-success.json). No brush was connected, no update was started and nothing was flashed.
 
 ## Result at a glance
 
@@ -12,7 +12,9 @@ This record follows the method in [the Unity asset recovery](unity-asset-recover
 | Does the app credential alone open it? | No. It returns HTTP 404 with E531 "Missing access token". | Observed |
 | Which header carries the token? | `x-access-token`. A dummy value changes the error to 401 E05 "Invalid access token". | Observed |
 | Can the app mint an app-only token? | No. The documented account routes need a refresh token or a Google ID token. Client-credentials and password grants are rejected. | Observed |
-| Is there a public image? | None found in APKs, IPAs, archives, buckets or web search. | Observed, with the limits below |
+| Is there a public image? | None found in APKs, IPAs, archives, buckets or web search. A preserved account token opened the live catalog. | Observed, with the limits below |
+| Does the catalog return HE1 files? | Yes. `GET /v3/gruware/?model=he1&hw=3.2&serial=<serial>&fw=0.0.0` returned 200 with firmware 2.0.18 and bootloader 3.0.9. `fw=2.0.18` returned 204. | Observed |
+| How was the token obtained? | Read from the `colgate-history-2026-12-11` snapshot RAM, then refreshed with `GET /v3/accounts/refresh_token/`. | Observed |
 | Is there a public dashboard? | Yes, the 2020 frontend for NAB, UBM, VAK and RAP. Its APIs no longer resolve, and it does not list HE1. | Observed |
 | Is a bucket named for firmware? | Yes. `kolibree-firmware` in `us-east-1` denies `ListBucket` and the object keys I tried. | Observed |
 
@@ -26,6 +28,10 @@ This record follows the method in [the Unity asset recovery](unity-asset-recover
 - The public dashboard source gives the firmware store layout: S3 keys under `<device type>/<version>`, listed by a Lambda for a rollout dashboard.
 - `OPTIONS` confirms the catalog route accepts only `GET`. The earlier POST fallback is ruled out.
 - GitHub code search found no public copy of the catalog URL, the bucket name or the client code outside this repository. This is a useful negative result.
+- The preserved December 11 AVD copy is on the local Mac. All 40 files match `SHA256SUMS`, and the `colgate-history-2026-12-11` snapshot RAM holds the account record.
+- The app's refresh route is a signed `GET` with `access_token` and `refresh_token` as query parameters. It returned a new pair; the OAS `POST` route rejects the app token.
+- The catalog fields are `model`, `hw`, `serial` and `fw`. The server names `hw`, and rejects `hardware`, `fw_version`, `firmware` and `firmwareVersion`.
+- With `fw=0.0.0`, the catalog returned firmware 2.0.18 and bootloader 3.0.9. The files are in the ignored private folder and are not committed.
 
 ## Chronology
 
@@ -179,9 +185,37 @@ The Cognito pool and identity pool are public configuration, not credentials. I 
 
 The v3 catalog is a compatibility check, not a file server. The inputs in the app code are model, hardware, serial and installed firmware. It answers with a link, filename and checksums for the files. The live route adds two requirements: a valid app signature and a user access token in `x-access-token`. It accepts only `GET`.
 
-That makes four conditions for a download: a signed-in account, a valid app signature, the brush identity fields, and a live link in the answer. We have the second condition. On December 13 a serial was reported from the search; it is not recorded here. We lack only a signed-in account token. The token must come from a refresh token issued before retirement or from Google sign-in; the app pair cannot mint one.
+That makes four conditions for a download: a signed-in account, a valid app signature, the brush identity fields, and a live link in the answer. We have the second condition. The local pass supplied the first, third and fourth: an account record from the preserved AVD, the serial at call time, and a live 200 response. The installed 2.0.18 returned 204; the caller-supplied `fw=0.0.0` returned the current package. The app refresh route uses both the old access token and the refresh token; the OAS route rejects that app token.
 
-[The request recipe](firmware-catalog-request.md) gives the exact URL, headers, signing check, token routes and a tool that sends the candidate forms. A token holder can make the call without sharing the token.
+[The request recipe](firmware-catalog-request.md) gives the exact URL, headers, signing check, token routes and a tool that sends the candidate forms. A token holder can make the call without sharing the token. The successful call used the app refresh route in [Local access on a Mac](#local-access-on-a-mac).
+
+## Local access on a Mac
+
+**Preserve first.** Copy the AVD or phone backup and verify its hashes before you open anything. Do not launch, reinstall or clear Colgate Connect. The [retirement screen test](android-retirement-test.md) cleared app data even offline. Work on the copy. Do not press Back from the retirement screen.
+
+The local Mac held a preserved `GoPirate_Test` AVD copy with `colgate-signed-in-2026-12-11`, `colgate-journal-2026-12-11` and `colgate-history-2026-12-11`. All 40 files matched `SHA256SUMS`. The `colgate-history` snapshot RAM held an `AccountInternal(...)` record with `refreshToken=` and `accessToken=`; the access token expired at 2026-12-11 10:32 UTC. The scan was read-only and needed no root or `run-as`.
+
+Read-only checklist:
+
+1. Make a disposable copy. Record the source, date, size and SHA-256. Keep the copy and output outside Git.
+2. Do not open the app. If you boot the copy, use `-read-only` and `-no-snapshot-save`. Do not press Back from the retirement screen.
+3. If ADB cannot read `com.colgate.hum` (the stock Play Store image blocks `run-as` and `adb backup`), scan `snapshots/<name>/ram.bin` for `AccountInternal(`, `refreshToken=`, `accessToken=` and `x-access-token`. The RAM is plaintext. Keep the output private.
+4. The account database is under `/data/user/0/com.colgate.hum/databases/`. Read the `account` row's `refresh_token` and `access_token` from a copy. Do not write to the original.
+5. Refresh with `GET https://api.p.kolibree.com/v3/accounts/refresh_token/?access_token=<old>&refresh_token=<refresh>` and the app `x-client-id`/`x-client-sig`. Sign the exact URL. The OAS `POST /oas/api/v1/auth/kolibree/tokens` route rejects this app refresh token. `connect.api.colgate.com` does not resolve; the live host is `api.p.kolibree.com`.
+6. Call `GET https://api.p.kolibree.com/v3/gruware/?model=he1&hw=3.2&serial=<serial>&fw=<installed>` with the fresh token. `fw=2.0.18` returned 204. `fw=0.0.0` returned 200; that lower value was supplied by the caller, not read from the brush.
+7. Look under `cache/kolibree_cached_files/` in a readable data copy. The preservation notes report that ADB could not read the private data; the catalog route supplied the files without it.
+8. Keep the token, serial, presigned links and files private. Do not flash or connect a brush.
+
+## Recovered files
+
+The catalog returned these on December 13, 2026. They are kept in the ignored private folder, not in Git. No file was flashed.
+
+| Component | Version | File | Bytes | SHA-256 | Inner files |
+| --- | --- | --- | --- | --- | --- |
+| Firmware | 2.0.18 | `pmm-ce2-2.0.18.zip` | 156,056 | `9afdd78f55f01a2b3f6552114ffab4ed4ec4f9dd245259fdc5f5358e11b39350` | `encrypted.bin` 155,412 `e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45`; `encrypted.dat` 173 `361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc` |
+| Bootloader | 3.0.9 | `pmm-bootloader-ce2-3.0.9.zip` | 24,759 | `bff755afbf623109cad449423881bd399318d7a7c42328b81df8e18c036f47b3` | `encrypted.bin` 24,116 `21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d`; `encrypted.dat` 173 `71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721` |
+
+Each ZIP also has a `manifest.json` that only names `encrypted.bin` and `encrypted.dat`. The vendor encrypts the package. No decryption or flashing was attempted; the filenames and catalog metadata identify the version.
 
 ## Every path tried
 
@@ -206,6 +240,19 @@ This is the full log, productive or not. **Worked** means the path gave a fact I
 | OAS Google route with a dummy ID token | 400 "Invalid client" | **Worked**: the route is live. |
 | OAS revoke route without a token | 401 | The route is live. |
 | `GET /oas/api/v1/openapi.yaml` | 200, 69,456 bytes, 15 paths | **Worked**: no firmware route in the spec. |
+
+### Local access
+
+| Path | Result | Status |
+| --- | --- | --- |
+| Preserved `GoPirate_Test` AVD copy | 40 files match `SHA256SUMS`; three snapshots | **Worked**: the December 11 guest is available locally. |
+| `colgate-history-2026-12-11` snapshot RAM | `AccountInternal` with an expired access token and a refresh token | **Worked**: no root or `run-as` needed. |
+| OAS refresh route with the app refresh token | 400 "Invalid Refresh Token" | Dead end: this is a Colgate Connect token, not an OAS token. |
+| `GET /v3/accounts/refresh_token/` with both tokens and the app signature | 200, new access and refresh pair | **Worked**: the app route is live. |
+| Catalog with `hardware` or `fw_version` | 400 `hw` required; `fw_version` not allowed | Ruled out: use `hw` and `fw`. |
+| Catalog with `fw=2.0.18` | 204 | No update for the installed version. |
+| Catalog with `fw=0.0.0` | 200 with firmware 2.0.18 and bootloader 3.0.9 | **Worked**: files downloaded privately. |
+| `cache/kolibree_cached_files/` in the stock AVD | Preservation notes: ADB could not read the private data | Not extracted; the catalog route supplied the files. |
 
 ### App code
 
@@ -254,30 +301,35 @@ This is the full log, productive or not. **Worked** means the path gave a fact I
 | haxrob write-up, February 2024 | Describes the update flow, no file or URL | Negative. |
 | Baracoda customer story and GitHub organisation | No firmware release | Negative. |
 | Vendor preservation request | Not sent | The authorised path. |
-| A phone that once downloaded an update | Not available | Next useful check. |
-| The December 11 emulator | Not available in this environment | Next useful check. |
+| A phone that once downloaded an update | Not available; the catalog route supplied the files. | The cache comparison is still open. |
+| The December 11 emulator | Found in the local application support folder. | **Worked**: the snapshot RAM held the account record. |
 | Google sign-in with the embedded client ID | Needs the account owner and consent | Not tried. |
 
 ## Next useful checks
 
-1. **A signed-in account token (main gap).** Send it as `x-access-token` with the signed GET. Success condition: HTTP 200 with a JSON body, or 204 for a current brush. Do not share the password; a token is enough. Accounts may already be deleted. The ready request and a signing self-test are in [the request recipe](firmware-catalog-request.md).
-2. **A refresh token from the old app data.** The account route `POST /oas/api/v1/auth/kolibree/tokens` exchanges a refresh token for an access token. Look in the old Android app data or the December 11 emulator for the account record. Use the refresh token at call time; do not commit it.
-3. **A Google ID token for the app client.** The 2.17.0 APK embeds the client ID. If the account owner can still complete Google sign-in for that client, exchange the ID token at `POST /oas/api/v1/auth/kolibree/google`. This needs the owner and consent. I did not test it.
-4. **A recorded serial.** The response may differ by serial. A serial was reported on December 13 from the search. It is not recorded here; pass it at call time. The four-input variants are in [the request recipe](firmware-catalog-request.md).
-5. **A phone that once updated a brush.** Look for `kolibree_cached_files/` in the Android app data, or for the iOS update cache. Success condition: a ZIP or `.bin` with a Nordic manifest or a version string. Keep the original and its SHA-256.
-6. **A token from the signed-in emulator.** Read `accounts.access_token` and `accounts.refresh_token` from `com.colgate.hum` in the December 11 emulator. If the access token is expired, use the refresh route. A proxy capture of the app's own update request carries the same header if the database is gone.
-7. **Ask the vendor.** Baracoda and Colgate are the rights holders. A preservation request is the only path that can produce an authorised image.
+1. **A repeatable token source.** The preserved snapshot supplied one token pair. A fresh token from a working account would confirm the route is repeatable. The app refresh route is `GET /v3/accounts/refresh_token/` with both tokens and the app signature. Do not commit the token.
+2. **A readable cache copy.** Compare `cache/kolibree_cached_files/` from a readable app data copy with the catalog package. The stock AVD blocked ADB access.
+3. **A disposable verification.** Check the ZIP manifest, sizes and hashes on a copy. Do not flash. A vendor confirmation of the package and version would close the provenance gap.
+4. **A recorded serial.** The catalog accepted the serial at call time; the `fw=0.0.0` value was supplied by the caller, not read from the brush.
+5. **A Google ID token for the app client.** The 2.17.0 APK embeds the client ID. If the account owner can still complete Google sign-in for that client, exchange the ID token at `POST /oas/api/v1/auth/kolibree/google`. This needs the owner and consent. I did not test it.
+6. **Ask the vendor.** Baracoda and Colgate are the rights holders. A preservation request remains the authorized path for provenance and redistribution.
 
 ## Limits
 
 - I did not sign in, connect a brush, start an update or flash anything.
 - The route may return 204 for a current brush, as the 2022 iPhone diagnostics did. A 204 would not mean the service is empty.
-- I did not test the v2 catalog with a token.
+- I did not test the v2 catalog with the confirmed `hw` fields.
 - The bucket answers cannot separate "no such object" from "not allowed".
 - The app-level credential is app-level. A token from it is not proof that a user session is required; it is evidence from the error codes.
-- The account token routes were tested only with dummy values. A real refresh token or Google ID token is untested.
+- The app refresh route was tested with the recovered token. The OAS refresh route rejected that token. A real Google ID token is still untested.
 - The public dashboard is for NAB, UBM, VAK and RAP. It gives the store pattern, not an HE1 file.
 - The POST fallback is ruled out. The catalog accepts only GET.
 - GitHub code search covers public default branches only. grep.app was blocked, so that negative result has a gap.
 - The dashboard's Cognito and identity pool values are public configuration. I did not create an account or request AWS credentials.
 - The 2.17.0 APKs were used locally for static review and are not committed. The verified digests are in [the Android inventory](../evidence/android-archives.json).
+- The account token came from a preserved snapshot, not a new sign-in. The access token had expired; the app refresh route accepted the old pair once and rotated the refresh token. The token values are not recorded.
+- The `fw=0.0.0` value was supplied by the caller to ask for the current package. It is not a reading from the brush. The installed 2.0.18 returned 204.
+- The downloaded ZIPs contain encrypted files. No decryption or flashing was attempted.
+- The preservation notes report that ADB could not read the private cache; I did not boot this copy. No `kolibree_cached_files/` file was compared.
+- The presigned S3 links and the AWS access key are not recorded. They expire.
+- The local AVD copy is private and is not in Git.
