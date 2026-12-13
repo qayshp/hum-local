@@ -6,7 +6,7 @@
 
 ## Search history
 
-Dates are Pacific time. The sequence uses commits, preserved responses and local archive checks. Separate reports are labeled where there was no file to verify. The Surface and Mac sometimes examined different apps with similar names.
+Dates are Pacific time. The sequence uses commits, preserved responses and local archive checks. Separate reports are labeled where there was no file to verify. The Surface and Mac sometimes examined different apps with similar names. See [how the two AI investigations worked together](parallel-ai-investigations.md) for what each contributed and how to repeat the approach.
 
 ### December 2, 2026 · Establishing which builds to keep
 

@@ -24,6 +24,8 @@ Physical testing so far covers HE1 information reads. A complete live coaching s
 2. Use [Contributing](CONTRIBUTING.md) for the source map, a no-device baseline, platform checks and data boundaries. [AGENTS.md](AGENTS.md) gives coding agents the short version.
 3. For Colgate Connect archives, games, account history or firmware, use the [preservation handoff](docs/preservation-handoff.md). The detailed [references](#research-and-verification) are organized by topic.
 
+Considering a second AI session? [How two investigations found the game files](docs/parallel-ai-investigations.md) explains when to split the work, what to share and how to check the results.
+
 ## Try the local coach
 
 | Platform | What you can try | Evidence and requirements |
