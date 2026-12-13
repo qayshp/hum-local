@@ -1,5 +1,7 @@
 # Go! Pirate in the Android Connect app
 
+**Earlier Android apps include the game scenes.** We preserved [19 builds with embedded GoPirate content](legacy-android-games.md) from the original Kolibree and earlier Colgate Connect apps. The rest of this page describes `com.colgate.hum`, whose Unity implementation uses separate downloads.
+
 **Offline GoPirate play remains unverified.** The December 11, 2026 US retirement deadline has passed. The sign-in described below worked on that date. The test stopped at the connected-brush requirement, and we recovered neither the game bundles nor a playable session. Preserve any existing installation and cache before experimenting. [Retirement and preservation options](retirement.md) · [Mac emulator observations](#mac-emulator-launch)
 
 Go! Pirate was a brushing game inside `com.colgate.hum`, the app for the family's BLE handles. The signed Android 2.11.0 and 2.13.0 packages contain its launcher, Unity runtime and brush-driven game logic. The game also needs separately downloaded scenes and assets. Android 2.27.0 retains the guided-brushing activities and several older game images, but the Pirate activities and Unity runtime are absent. Colgate's US iOS release history independently names removal of the game in **2.14.3 on October 16, 2024**. Android has its own version numbering. [Signed Android archives](android-releases.md) · [US listing and release dates](ios-release-history.md#us-listing-and-release-dates)
@@ -10,7 +12,7 @@ The parallel iPhone archive study found GoPirate gameplay methods through iOS **
 
 ## What the packages contain
 
-Across all recovered Android releases the last one with the Pirate activities and Unity player was **2.17.0** (6825). The next archived build, **2.18.0** (6829), drops them. Both architecture variants of 2.17.0 are in the archive. The 1.16.1 and 2.17.0 bases each include the same four loader/game version declarations and 33 Unity data entries totaling 10,767,285 uncompressed bytes. The catalog request code is present in both. [Per-release feature matrix](android-feature-matrix.md)
+Among the inspected `com.colgate.hum` releases the last one with the Pirate activities and Unity player was **2.17.0** (6825). The next archived build, **2.18.0** (6829), drops them. Both architecture variants of 2.17.0 are in the archive. The 1.16.1 and 2.17.0 bases each include the same four loader/game version declarations and 33 Unity data entries totaling 10,767,285 uncompressed bytes. The catalog request code is present in both. [Per-release feature matrix](android-feature-matrix.md)
 
 | Artifact | Android 2.11.0 | Android 2.13.0 | Android 2.27.0 |
 | --- | --- | --- | --- |

@@ -35,6 +35,8 @@ The only readable `Assets/….unity` scene path in the examined Unity player dat
 
 The 2.13.2 native bridge exports `KLSDKGamesController.startDownload(forGame:progressHandler:completion:)` and an `assetBundleDownload(forGame:didProgress:)` callback. The Unity player exports `AssetBundleManager_LoadAssetBundle` and `BundleLoaderAndDownloader_gameLoader_downloadFinish`. English UI text offers to download GoPirate and handles a missing game. Together these explain why the IPA can preserve gameplay code without establishing that every world, character or level can be played from a clean offline install. The initial package comparison did not attempt a network request or a physical launch.
 
+The [earlier Android packages](legacy-android-games.md) preserve built GoPirate scenes. Their compatibility with this iPhone runtime is unknown. The [standalone Rabbids investigation](legacy-android-games.md#rabbids-smart-brush) covers the separate iOS listing and the scheme found in all 71 deliveries.
+
 ## Catalog and offline test
 
 In 2.13.2 build 66135, the iPhone game bridge imports `KLWebServices.UnityAssetsService`. That service accepts the loader version through `assets(loader:completion:)` and returns `KLAsset` records with `game`, `version`, `assetUrl` and `sceneUrl`. The bridge uses both URLs in its `UnityAssetUpdate` record. In `UnityGames.framework/UnityGames`, `UnityStartDownloadMessage` and `UnityStartGameMessage` take the project and scene URLs separately. The Unity player also has an `AssetBundleManager_LoadDependencies` export. These interfaces show how the app receives and passes the URLs. The readable iPhone metadata did not identify the exact catalog request or a fixed CDN path for GoPirate.
