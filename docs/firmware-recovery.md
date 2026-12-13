@@ -115,6 +115,9 @@ S3 returns 403 for a missing key when the caller cannot list the bucket, so thes
 | urlscan.io for `kolibree.com` | 0 public scans. |
 | APK and IPA file review | No image. Repeated from [the firmware page](firmware.md). |
 | Web search for Kolibree, Baracoda and Colgate firmware | No download. Baracoda describes handling the firmware and backend, and its GitHub organisation has no firmware release. |
+| GitHub repository search for `gruware`, `kolibree toothbrush` and `kolibree firmware` | 0 repositories. |
+| archive.org advanced search for `kolibree`, `gruware` and `colgate hum firmware` | 5 unrelated Kolibree videos and news items; 0 for `gruware` and the firmware query. |
+| Search for the dashboard and bucket names | No indexed page or object name. |
 | haxrob, February 2024 | A researcher hit the forced firmware update on this brush and set out to capture the file. The published write-up shows the app flow, not the package or its URL. |
 
 ## What the endpoint wants
