@@ -119,8 +119,37 @@
         "shape": "HTTP Basic with base64 or raw client ID plus secret",
         "status": 400,
         "body": "invalid_request"
+      },
+      {
+        "shape": "form grant_type=client_credentials with the 2.17.0 default client pair",
+        "status": 400,
+        "body": "{\"details\": \"\", \"message\": \"Invalid client\"}"
       }
-    ]
+    ],
+    "default_client_pair": "Recovered from resources.arsc. The secret decrypts with AES-CBC IV A1496678BE2F59B59A1BA6644F85248E to an 86-character value. The values are not recorded because the pair is rejected.",
+    "dev_client_pair": "Client ID resource is the placeholder 17. Not tested."
+  },
+  "apk_analysis": {
+    "source": "Both 2.17.0 XAPKs re-downloaded on 2026-12-13 and verified against evidence/android-archives.json.",
+    "base_apk_sha256": "402b1702981fc32215f6ab6f3043bc6331bc47c47be1518df7befa922bf6ee7c",
+    "interface": "com.kolibree.sdkws.api.gruware.c",
+    "methods": [
+      {
+        "name": "a",
+        "arguments": ["String", "String"],
+        "returns": "retrofit2 Call (z01.y)"
+      },
+      {
+        "name": "b",
+        "arguments": ["String", "String", "String", "String"],
+        "returns": "retrofit2 Call (z01.y)"
+      }
+    ],
+    "path": "/v3/gruware/",
+    "annotations": "Each method carries @Signature and a custom annotation Lh41/f; with an opaque byte-string value. Standard Retrofit annotations are absent.",
+    "account_header": "http-x-access-token",
+    "dagger_factory": "GruWareApiModule_ProvidesAccountApiServiceFactory",
+    "key_fields": ["toothbrushModel", "hardwareVersion", "serialNumber", "firmwareVersion"]
   },
   "hosts": {
     "certificate_subdomains": [

@@ -61,6 +61,25 @@ The token route is `POST /oas/auth/oauth/tokens`. The app also uses `POST /oas/a
 
 `invalid_client` means the endpoint read the grant and rejected the client. The catalog client is not registered for this OAuth route, or it is not allowed the client-credentials grant. The 400 answers show the body shape was wrong. I did not test a password grant, because that needs an account and I have no account credentials.
 
+### What the 2.17.0 build sends
+
+Both 2.17.0 XAPKs downloaded again on December 13 and matched their recorded SHA-256 values. The base APK is 78,368,538 bytes, SHA-256 `402b1702981fc32215f6ab6f3043bc6331bc47c47be1518df7befa922bf6ee7c`.
+
+`classes4.dex` defines `com.kolibree.sdkws.api.gruware.c` with two calls:
+
+| Method | Arguments | Returns |
+| --- | --- | --- |
+| `a` | two strings | Retrofit call (`z01.y`) |
+| `b` | four strings | Retrofit call (`z01.y`) |
+
+The argument count matches the two catalog variants in [the firmware page](firmware.md): model and hardware, then model, hardware, serial and installed firmware. A data class named `GruwareKey` carries `toothbrushModel`, `hardwareVersion`, `serialNumber` and `firmwareVersion`. The path `/v3/gruware/` sits in the same DEX.
+
+The HTTP annotations are not readable as standard Retrofit annotations. Each method carries `@Signature` and one custom annotation, `Lh41/f;`, whose value is an opaque byte string. So the exact query names are encoded, not plain text. The strings `model`, `serial`, `fw_version`, `hardwareVersion` and `firmwareVersion` are in the DEX, but I cannot say which call uses which.
+
+The Dagger factory is `GruWareApiModule_ProvidesAccountApiServiceFactory`, and the OkHttp interceptor adds `http-x-access-token`. The call therefore uses the **account** HTTP client and the account token. That agrees with the E531 answer.
+
+The default client pair in `resources.arsc` (`kolibree_client_id` plus `kolibree_client_secret`, AES-CBC with IV `A1496678BE2F59B59A1BA6644F85248E`) decrypts to an 86-character secret. The OAS token route rejects it with HTTP 400 "Invalid client", as it rejects the production pair. The dev pair has the placeholder ID `17` and was not tested. The values are not recorded here because they add nothing.
+
 ### Hosts and buckets
 
 The certificate log lists these names under `kolibree.com`: `api.p`, `api.production`, `api.s`, `api.d`, `test.api`, `api`, `app.p`, `app.s`, `app.d`, `confluence`, `jira`, `staging`, `cdn1.website`, plus wildcards for `production`, `new`, `us` and `internal`.
@@ -124,7 +143,7 @@ That makes four conditions for a download: a signed-in account, a valid app sign
 1. **A signed-in account token.** Log in with the app or the OAS token route, read the access token from the client, and send it as `x-access-token` with the signed request. Success condition: HTTP 200 or 204 with a JSON body. Do not share the password; a token is enough. Accounts may already be deleted.
 2. **A recorded serial.** The response may differ by serial. A serial from a handle the owner keeps is enough. Treat it as private data.
 3. **A phone that once updated a brush.** Look for `kolibree_cached_files/` in the Android app data, or for the iOS update cache. Success condition: a ZIP or `.bin` with a Nordic manifest or a version string. Keep the original and its SHA-256.
-4. **The exact app request.** The 2.17.0 build would confirm the parameter names and whether the token comes from the account session. It would also give the default OAuth client pair.
+4. **A token from the signed-in emulator.** The December 11 emulator still holds the app data. Read `accounts.access_token` from `com.colgate.hum` in that emulator, then send it as `x-access-token`. A proxy capture of the app's own update request carries the same header if the database is gone.
 5. **Ask the vendor.** Baracoda and Colgate are the rights holders. A preservation request is the only path that can produce an authorised image.
 
 ## Limits
@@ -134,3 +153,4 @@ That makes four conditions for a download: a signed-in account, a valid app sign
 - I did not test the v2 catalog with a token.
 - The bucket answers cannot separate "no such object" from "not allowed".
 - The app-level credential is app-level. A token from it is not proof that a user session is required; it is evidence from the error codes.
+- The 2.17.0 APKs were used locally for static review and are not committed. The verified digests are in [the Android inventory](../evidence/android-archives.json).
