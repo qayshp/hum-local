@@ -573,7 +573,8 @@ class HistoryWindowIntegration(TestCase):
                 record_frame(connection, classic(), 1)
             roster = base / "roster.json"
             alias = handle_alias(identifier)
-            roster.write_text(json.dumps({"people": [{"id": "Alex", "handles": [{"id": alias}]}]}),
+            roster.write_text(json.dumps({"people": [{"id": "Alex", "handles": [], "archives": [
+                {"file": archive.name, "handle_id": alias}]}]}),
                               encoding="utf-8")
             self.window = HistoryWindow(self.root)
             with patch("hum_local.history_viewer.filedialog.askopenfilename",

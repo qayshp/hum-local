@@ -151,11 +151,11 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
 root = Path(sys.argv[1])
-with ZipFile(sys.argv[2], "x", compression=ZIP_DEFLATED) as archive:
+with ZipFile(sys.argv[2], 'x', compression=ZIP_DEFLATED) as archive:
     archive.write(root, root.name)
-    for path in sorted(root.rglob("*")):
+    for path in sorted(root.rglob('*')):
         member = path.relative_to(root.parent)
-        if "__pycache__" in member.parts or path.suffix in {".pyc", ".pyo"}:
+        if '__pycache__' in member.parts or path.suffix in {'.pyc', '.pyo'}:
             continue
         archive.write(path, member)
 '@

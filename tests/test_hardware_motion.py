@@ -31,7 +31,10 @@ def sample(number):
 
 class MotionTrialTests(IsolatedAsyncioTestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.prepare(Path(self.enterContext(TemporaryDirectory())))
+
+    def prepare(self, root):
+        self.root = root
         self.directory = self.root / "trial"
         body = (b"\xff" + bytes(64)) * 8 + b"\x3f" + bytes(48)
         self.frame = fixture(1, 2, 70, body)

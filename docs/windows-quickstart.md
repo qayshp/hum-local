@@ -57,7 +57,7 @@ The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Preserve older b
 
 Use **Record check-up** to save the displayed values and one or more original screenshots from Colgate Connect. Choose **Open source → Check-up archive** to reopen it. [Save check-up screens](https://github.com/qayshp/hum-local/blob/main/docs/save-checkup-screens.md)
 
-Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Choose **Use roster** to map people to local captures, archives, or saved phone and Watch history. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline)
+Filter by person, handle, or source and select a session to see where its duration and coverage came from. The viewer shows **Unassigned** for rows without a person or handle ID. Before combining archives from a reassigned brush, check [roster compatibility](https://github.com/qayshp/hum-local/blob/main/docs/brush-setup.md#keep-two-users-history-separate). Choose **Use roster** to map people to local captures, archives, or saved phone and Watch history. To open a different file, folder, or roster at startup, use the options below. [Family roster and timeline](https://github.com/qayshp/hum-local#keep-a-family-timeline)
 
 ```powershell
 .\runtime\python.exe -I -X utf8 -m hum_local.history_viewer --report "C:\path\family-history.csv"
@@ -78,7 +78,9 @@ The command line can check a brush's pending count or export a family timeline. 
 .\runtime\python.exe -I -X utf8 -m hum_local.timeline "$env:LOCALAPPDATA\HumLocal\captures"
 ```
 
-To save a timeline CSV, use PowerShell 7.7 or Command Prompt and append `> family-history.csv` to a `timeline` command. Use a private output path if the extracted folder is shared. In Command Prompt use `%LOCALAPPDATA%` in place of `$env:LOCALAPPDATA`. Choose a new filename since `>` replaces existing files. Check for exit code 0 (`$LASTEXITCODE` in PowerShell or `echo %ERRORLEVEL%` in Command Prompt) and reopen the CSV in **History.cmd** to verify the rows.
+With current source, run `python -m hum_local.timeline captures --output family-history.csv` from the checkout with your own input path and a new private filename. Python writes UTF-8 directly and refuses to overwrite a file. Avoid `>` in Windows PowerShell 5.1 because the shell can re-encode redirected output.
+
+With preview 2, use PowerShell 7.7 or Command Prompt and append `> family-history.csv` to a `timeline` command. Use a private output path if the extracted folder is shared. In Command Prompt use `%LOCALAPPDATA%` in place of `$env:LOCALAPPDATA`. Choose a new filename since `>` replaces existing files. Check for exit code 0 (`$LASTEXITCODE` in PowerShell or `echo %ERRORLEVEL%` in Command Prompt) and reopen the CSV in **History.cmd** to verify the rows.
 
 On December 13, 2026, both preview 2 packages on Windows 11 ARM64 wrote only the header before failing on a synthetic non-ASCII alias without `-X utf8`. With that flag, PowerShell 7.7 preserved the alias in both packages. Windows PowerShell 5.1 still wrote UTF-16 with `>`, which the viewer rejected. Command Prompt passed the same UTF-8 check with the ARM64 package.
 
@@ -133,7 +135,7 @@ After a completed trial, use `hum_local.stored_alignment` to compare pauses in `
 
 ## Build from source
 
-Use PowerShell 7.7 (`pwsh`) with its default argument handling. On December 13, 2026, we ran the final Python ZIP step from the [builder](https://github.com/qayshp/hum-local/blob/main/tools/build_windows_bundle.ps1) at `f97491d` on Windows 11 ARM64. PowerShell 7.7 packaged a test folder. Windows PowerShell 5.1 stripped quotes and caused a Python syntax error. The downloaded `.cmd` launchers work without PowerShell 7.
+The [builder](https://github.com/qayshp/hum-local/blob/main/tools/build_windows_bundle.ps1) at `f97491d` failed in Windows PowerShell 5.1 because it stripped double quotes in the Python ZIP command. The updated command uses single quotes inside Python. On December 13, 2026, Windows PowerShell 5.1 and PowerShell 7.7 both packaged a fixture folder successfully on Windows 11 ARM64. This check covered the final ZIP step only.
 
 Run the following in a Windows checkout on a machine that can run the target executable. Building initially downloads Python and the pinned dependency wheels. The builder supports local copies with `-RuntimeZip` and `-DependencyDirectory`. Use a new build-directory path. The archive and its SHA-256 file appear in the output directory.
 

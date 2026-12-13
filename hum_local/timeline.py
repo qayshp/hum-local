@@ -80,6 +80,7 @@ def _roster(path):
     if not isinstance(roster, dict) or not isinstance(roster.get("people"), list):
         raise ValueError("The roster must contain a people list.")
     people, owners, room_people, ios_people, watch_people = set(), {}, {}, {}, {}
+    archive_people = {}
     for person in roster["people"]:
         person_id = person.get("id") if isinstance(person, dict) else None
         if not isinstance(person_id, str) or not person_id.strip():
@@ -96,6 +97,18 @@ def _roster(path):
             if alias in owners:
                 raise ValueError(f"Duplicate roster handle id {alias!r}. List each capture folder under one person.")
             owners[alias] = person_id
+        archives = person.get("archives", [])
+        if not isinstance(archives, list):
+            raise ValueError("Expected an archives list.")
+        for entry in archives:
+            if not isinstance(entry, dict) or not all(
+                isinstance(entry.get(key), str) and entry[key].strip() for key in ("file", "handle_id")
+            ):
+                raise ValueError("Each archive mapping requires a file and handle_id.")
+            archive = (path.parent / entry["file"]).resolve()
+            if archive in archive_people:
+                raise ValueError(f"Duplicate archive mapping for {archive.name!r}.")
+            archive_people[archive] = (entry["handle_id"], person_id)
         room_profiles = person.get("android_room", [])
         if not isinstance(room_profiles, list):
             raise ValueError(f"Roster person {person_id!r} needs an android_room list.")
@@ -134,7 +147,7 @@ def _roster(path):
             if key in watch_people:
                 raise ValueError(f"Duplicate Apple Watch remote profile {remote_id} for {store!r}.")
             watch_people[key] = person_id
-    return owners, room_people, ios_people, watch_people, people
+    return owners, room_people, ios_people, watch_people, people, archive_people
 
 
 def roster_handles(path):
@@ -467,8 +480,8 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
     rows = []
     seen = set()
     stored_indexes = {}
-    owners, room_people, ios_people, watch_people, people = (
-        _roster(roster) if roster is not None else (None, {}, {}, {}, set())
+    owners, room_people, ios_people, watch_people, people, archive_people = (
+        _roster(roster) if roster is not None else (None, {}, {}, {}, set(), {})
     )
     archive_inputs = list(archives)
     room_inputs = list(android_room)
@@ -534,7 +547,7 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                 content_hash = hashlib.sha256(canonical).digest()
             else:
                 content_hash = _hash(path)
-            digest = (profile, path.suffix.lower(), content_hash)
+            digest = (profile, path.suffix.lower(), content_hash, (owners or {}).get(profile))
             if digest in seen:
                 continue
             seen.add(digest)
@@ -557,11 +570,21 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                 rows.append((row, None, activity, None))
         except (ValueError, OSError, KeyError, TypeError) as exc:
             raise ValueError(f"{path}: {exc}") from exc
+    with_person = owners is not None or iphone_coach is not None
+    health_owners = (owners or {}) if with_person else None
+    if with_person:
+        rows = [((*row, (owners or {}).get(row[0])), times, activity, score)
+                for row, times, activity, score in rows]
     for path in archive_inputs:
+        mapping = archive_people.get(path.resolve())
         frames = (archived_scored_frames(path) if include_archive_scores
                   else ((*entry, None) for entry in archived_frames(path)))
         for profile, receipt_id, content_hash, frame, score in frames:
-            digest = (profile, ".brush", content_hash)
+            if mapping and mapping[0] != profile:
+                raise ValueError(f"Archive handle_id does not match {path.name!r}.")
+            person = mapping[1] if mapping else None
+            # Equal bytes cannot transfer a person's assignment between sources.
+            digest = (profile, ".brush", content_hash, person)
             previous = stored_indexes.get(digest)
             if previous is not None and (score is None or rows[previous][3] is not None):
                 continue
@@ -571,17 +594,14 @@ def timeline(root, roster=None, *, archives=(), android_room=(), apple_health=()
                 times, score_values = _model_score_details(score, include_surfaces)
             except (ValueError, OSError) as exc:
                 raise ValueError(f"{file}: {exc}") from exc
+            if with_person:
+                row = (*row, person)
             entry = (row, times, activity, score_values)
             if previous is None:
                 stored_indexes[digest] = len(rows)
                 rows.append(entry)
             else:
                 rows[previous] = entry
-    with_person = owners is not None or iphone_coach is not None
-    health_owners = (owners or {}) if with_person else None
-    if with_person:
-        rows = [((*row, (owners or {}).get(row[0])), times, activity, score)
-                for row, times, activity, score in rows]
     app_fields = _app_columns(room_inputs, health_inputs, ios_inputs, checkup_inputs, watch_inputs, iphone_coach)
     if app_fields:
         source_index = len(FIELDS) + int(with_person)
@@ -658,6 +678,7 @@ def main(argv=None):
                         help="include sample span, inactivity, pauses and active bouts for stored Classic/Glimmer files")
     parser.add_argument("--archive-scores", action="store_true",
                         help="include verified model score columns, including scores in iPhone backups")
+    parser.add_argument("--output", type=Path, help="write UTF-8 CSV to a new file without shell redirection")
     args = parser.parse_args(argv)
     include_archive_scores = bool(args.archive) or args.archive_scores
     try:
@@ -669,13 +690,21 @@ def main(argv=None):
                         on_coach_warning=lambda warning: print(warning, file=sys.stderr))
     except (ValueError, OSError) as exc:
         parser.exit(1, f"Could not build history: {exc}\n")
-    writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
-                                   apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups,
-                                   watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach,
-                                   include_activity=args.stored_activity, include_archive_scores=include_archive_scores))
-    writer.writerows(rows)
+    try:
+        destination = (args.output.open("x", encoding="utf-8", newline="")
+                       if args.output else nullcontext(sys.stdout))
+        with destination as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            writer.writerow(report_columns(roster=args.roster is not None, android_room=args.android_room,
+                                           apple_health=args.apple_health, ios_realm=args.ios_realm, checkups=args.checkups,
+                                           watch_coredata=args.watch_coredata, iphone_coach=args.iphone_coach,
+                                           include_activity=args.stored_activity, include_archive_scores=include_archive_scores))
+            writer.writerows(rows)
+    except (OSError, UnicodeError) as exc:
+        parser.exit(1, f"Could not write history: {exc}\n")
 
 
 if __name__ == "__main__":
+    if sys.stdout is not None and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     main()

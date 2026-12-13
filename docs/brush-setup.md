@@ -74,7 +74,7 @@ Start with the physical button only after the coach is ready. Confirm that the t
 
 On Android, live coaching summaries include the brush name and no person field. Keep a separate private note of who used it and when. [Android history](android-standalone-coach.md#keep-a-local-history)
 
-The desktop roster applies one person to a handle alias across **all** its rows. Reusing an old alias for another person can relabel earlier sessions in the viewer. Keep the old roster and files. For example, to start a separate set of future observations, choose an unused alias such as `blue-next` and use this command instead of the default coach launcher.
+For live captures the desktop roster applies one person to a handle alias across **all** its rows. Reusing an old alias for another person can relabel earlier sessions in the viewer. Keep the old roster and files. For example, to start a separate set of future observations, choose an unused alias such as `blue-next` and use this command instead of the default coach launcher.
 
 ```powershell
 .\runtime\python.exe -I -m hum_local.coach --identifier BRUSH_ID --profile blue-next --archive "$env:LOCALAPPDATA\HumLocal\captures"
@@ -82,9 +82,24 @@ The desktop roster applies one person to a handle alias across **all** its rows.
 
 From a checkout use `python -m hum_local.coach --identifier BRUSH_ID --profile blue-next --archive captures`. Map only that new alias to the new person in the [private roster](../README.md#keep-a-family-timeline). Use this alias on each subsequent run for that person. The default **Coach.cmd** launcher generates its alias from the computer's Bluetooth identifier. [Capture code](../hum_local/coach.py) · [Roster matching](../hum_local/timeline.py)
 
-`--profile` selects the alias for live observations. A [SQLite archive](../hum_local/history_archive.py) derives its `hum-…` alias from the Bluetooth identifier stored inside it. Even a new archive for the same identifier gets the same alias. The timeline matches the roster’s handle `id`. The optional `bluetooth_id` is for [status checks](bluetooth.md#check-a-family-roster).
+`--profile` selects the alias for live observations. A [SQLite archive](../hum_local/history_archive.py) derives its `hum-…` alias from the Bluetooth identifier stored inside it. Even a new archive for the same identifier gets the same alias. The timeline matches live folders by the roster’s handle `id`. The optional `bluetooth_id` is for [status checks](bluetooth.md#check-a-family-roster).
 
-Keep a separate archive and roster for each user of that handle and open each pair separately. One roster in a combined view can assign both archives to the same person. If an archive already mixes users, leave its alias unmapped. Open mixed live captures without a roster. With a roster, every capture folder containing recordings needs a matching handle entry.
+**SQLite archives in current source.** Start a new archive when a handle changes users. Open each archive without a roster to find its `hum-…` alias. Add an `archives` list to each person in your private roster. Replace the sample alias with the one shown for that archive. Paths resolve relative to the roster.
+
+```json
+{"people": [
+  {"id": "person-a", "handles": [{"id": "blue"}],
+   "archives": [{"file": "old.sqlite3", "handle_id": "hum-0123456789abcdef"}]},
+  {"id": "person-b", "handles": [{"id": "blue-next"}],
+   "archives": [{"file": "new.sqlite3", "handle_id": "hum-0123456789abcdef"}]}
+]}
+```
+
+Reload the roster in the viewer or run `python -m hum_local.timeline --archive old.sqlite3 --archive new.sqlite3 --roster family-roster.json` from that folder. Handle-only rosters now leave archive rows without a person. Duplicate paths and mismatched handles raise errors. Update paths after moving files. Replacing a mapped file with another from the same handle reuses its assignment.
+
+Leave mixed archives unmapped. Open mixed live captures without a roster. Regenerate previously exported CSVs from the original sources after correcting assignments.
+
+**Windows preview 2** still applies handle assignments to all matching archives and ignores `archives`. Keep separate archive and roster pairs and open each pair separately in that version.
 
 ## Check whether a new brushing was stored
 

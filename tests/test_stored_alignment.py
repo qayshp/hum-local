@@ -99,8 +99,7 @@ class ExistingPairedFixtureTests(IsolatedAsyncioTestCase):
         # The paired trial fixture deliberately writes 70 continuous active half-second bins,
         # while the observed motor sequence has a pause between seconds 12 and 15.
         paired = test_hardware_motion.MotionTrialTests()
-        paired.setUp()
-        self.addCleanup(paired.doCleanups)
+        paired.prepare(Path(self.enterContext(TemporaryDirectory())))
         trial = await paired.run_fake()
         root = paired.directory
         comparison = compare_trial(root / "history" / "first.brush", root / "motor.jsonl",

@@ -61,6 +61,48 @@ class TimelineArchive(TestCase):
         self.identifier = "fictional-hum"
         self.alias = handle_alias(self.identifier)
 
+    def test_shared_handle_requires_explicit_archive_assignments(self):
+        other = self.root / "replacement.sqlite3"
+        for path in (self.archive, other):
+            write_archive(path, self.identifier, classic())
+        roster = self.root / "roster.json"
+        old = {"id": "old", "handles": [{"id": self.alias}]}
+        new = {"id": "new", "handles": []}
+
+        def read():
+            roster.write_text(json.dumps({"people": [old, new]}), encoding="utf-8")
+            return timeline(None, roster, archives=(self.archive, other))
+
+        self.assertIsNone(read()[0][-1])
+        old["archives"] = [{"file": self.archive.name, "handle_id": self.alias}]
+        self.assertEqual({r[-1] for r in read()}, {"old", None})
+        new["archives"] = [{"file": other.name, "handle_id": self.alias}]
+        self.assertEqual({r[-1] for r in read()}, {"old", "new"})
+        new["archives"][0]["handle_id"] = "wrong"
+        with self.assertRaisesRegex(ValueError, "handle_id"):
+            read()
+        new["archives"] = [{"file": str(self.archive), "handle_id": self.alias}]
+        with self.assertRaisesRegex(ValueError, "Duplicate archive"):
+            read()
+
+    def test_utf8_output_exclusive_and_independent_of_stdout(self):
+        from contextlib import redirect_stderr
+        write_archive(self.archive, self.identifier, classic())
+        roster = self.root / "roster.json"
+        person = {"id": "東", "handles": [], "archives": [
+            {"file": self.archive.name, "handle_id": self.alias}]}
+        roster.write_text(json.dumps({"people": [person]}), encoding="utf-8")
+        output = self.root / "family history.csv"
+        args = ["--archive", str(self.archive), "--roster", str(roster), "--output", str(output)]
+        with redirect_stdout(StringIO()) as stdout:
+            main(args)
+        self.assertEqual(stdout.getvalue(), "")
+        data = output.read_bytes()
+        self.assertEqual(next(csv.DictReader(StringIO(data.decode("utf-8"))))["person"], "東")
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            main(args)
+        self.assertEqual(output.read_bytes(), data)
+
     def test_archive_only_uses_private_alias_and_first_receipt_for_each_frame(self):
         write_archive(self.archive, self.identifier.upper(), classic(), classic(), classic(STAMP + 1))
         other = self.root / "Other brush.sqlite3"
@@ -68,7 +110,8 @@ class TimelineArchive(TestCase):
         other_alias = handle_alias(other_identifier)
         write_archive(other, other_identifier, classic())
         roster = self.root / "roster.json"
-        roster.write_text(json.dumps({"people": [{"id": "person-a", "handles": [{"id": self.alias}]}]}),
+        roster.write_text(json.dumps({"people": [{"id": "person-a", "handles": [], "archives": [
+            {"file": self.archive.name, "handle_id": self.alias}]}]}),
                           encoding="utf-8")
         before = {path.name: path.read_bytes() for path in self.root.iterdir()}
 

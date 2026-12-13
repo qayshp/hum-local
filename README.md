@@ -141,16 +141,16 @@ Choose **View surface times** on a session with decoded area measurements from a
 Create one folder per handle alias in a private directory, for example `captures/blue` and `captures/green`. Save each handle's `.brush` and `.legacy.json` files there, along with `observe` logs whose `--profile` matches the folder name. On Windows, check [CSV encoding and redirection](docs/windows-quickstart.md#capture-and-export-from-powershell) first. To generate the family CSV, run
 
 ```sh
-python -X utf8 -m hum_local.timeline captures > family-history.csv
+python -X utf8 -m hum_local.timeline captures --output family-history.csv
 ```
 
 The CSV keeps the start time, active seconds, alias, original filename and source of each observation. Within each alias, identical device files or observation logs count once. Repeated legacy peeks also count once when the queue grows and the saved session content matches. A live observation and a separately saved device file can describe the same brushing. They appear as separate source rows for comparison.
 
-Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include recordings directly from a saved archive. Repeat `--archive` for other handles. The reader checks each receipt's SHA-256 digest and decodes the stored timestamp and active duration. An unsupported file with valid framing and CRC appears with the reason its measurements are unavailable. The output identifies the source file and, for a database row, its receipt number. It uses the same handle alias as the coach's brush chooser on the computer that made the capture. One `timeline` command counts identical bytes under the same alias once across the supplied archives and capture folder. The viewer loads sources separately, so **Add source** can show the same brushing twice.
+Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include recordings directly from a saved archive. Repeat `--archive` for other handles. The reader checks each receipt's SHA-256 digest and decodes the stored timestamp and active duration. An unsupported file with valid framing and CRC appears with the reason its measurements are unavailable. The output identifies the source file and, for a database row, its receipt number. It uses the same handle alias as the coach's brush chooser on the computer that made the capture. One `timeline` command counts identical bytes with the same alias and person assignment once across the supplied archives and capture folder. The viewer loads sources separately, so **Add source** can show the same brushing twice.
 
 For a Hum Electric HE1 archive, run the offline Android scorer on the saved recordings to add default coverage to those same rows. The Windows viewer can then show the percentage and per-surface times. The original brush timestamp and motor-on time stay available beside the model's processed duration. [Score a saved brush archive](docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
 
-A roster maps every row under an alias to the same person. If a handle changes users, [give future observations a fresh alias](docs/brush-setup.md#keep-two-users-history-separate). If one person has used multiple handles, give each handle its own folder and map both to that person. For example, a `private/family-roster.json` file could contain the following entries.
+For live captures a roster maps every row under a folder alias to the same person. Current source requires [explicit archive mappings](docs/brush-setup.md#keep-two-users-history-separate) for SQLite files. Windows preview 2 still matches archives by handle alone. If a handle changes users, [give future observations a fresh alias](docs/brush-setup.md#keep-two-users-history-separate). If one person has used multiple handles, give each handle its own folder and map both to that person. For example, a `private/family-roster.json` file could contain the following entries.
 
 ```json
 {"people": [
@@ -159,7 +159,7 @@ A roster maps every row under an alias to the same person. If a handle changes u
 ]}
 ```
 
-Run `python -X utf8 -m hum_local.timeline captures --roster private/family-roster.json > family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
+Run `python -X utf8 -m hum_local.timeline captures --roster private/family-roster.json --output family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
 
 Add `--android-room private/com.kolibree.sdkws.db` or `--android-room private/brushings.jsonl` to include Colgate's cached Android sessions with local captures. The CSV preserves app duration, available processed coverage, and the source of each row. [Android Room in the family timeline](docs/timeline-android-room.md)
 

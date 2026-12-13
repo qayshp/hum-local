@@ -164,11 +164,32 @@ class CombinedHistoryWindowTests(TestCase):
         error.assert_called_once()
         self.assertEqual((self.window.records, self.window.loaded_sources), before)
 
+    def test_reassigned_handle_keeps_each_archives_person_in_combined_view(self):
+        first, second = self.scratch / "old.db", self.scratch / "new.db"
+        alias = handle_alias("shared")
+        for path in (first, second):
+            write_archive(path, "shared", classic())
+        roster = self.scratch / "family.json"
+        people = [{"id": "Fern", "handles": [{"id": alias}]},
+                  {"id": "Moss", "handles": []}]
+        roster.write_text(json.dumps({"people": people}), encoding="utf-8")
+        with patch(self.error_dialog, side_effect=AssertionError("Unexpected history error")):
+            self.open_file(self.window.open_archive, first)
+            self.open_file(self.window.open_archive, second, add=True)
+            self.open_file(self.window.open_roster, roster)
+            self.assertEqual([row["person"] for row in self.window.records], [None, None])
+            for person, archive in zip(people, (first, second)):
+                person["archives"] = [{"file": archive.name, "handle_id": alias}]
+            roster.write_text(json.dumps({"people": people}), encoding="utf-8")
+            self.open_file(self.window.open_roster, roster)
+            self.assertEqual([row["person"] for row in self.window.records], ["Fern", "Moss"])
+
     def test_roster_reload_and_saved_source_list_restore_sources_and_export_actions(self):
         first, _, _, realm, health, frames = self.history_files()
         roster = self.scratch / "roster.json"
         roster.write_text(json.dumps({"people": [
-            {"id": "Fern", "handles": [{"id": handle_alias("fictional-first-handle")}]},
+            {"id": "Fern", "handles": [], "archives": [
+                {"file": str(first), "handle_id": handle_alias("fictional-first-handle")}]},
             {"id": "Moss", "handles": [], "ios_realm": [{"file": realm.name, "profile_object_id": 550}]},
         ]}), encoding="utf-8")
         with patch(self.error_dialog, side_effect=AssertionError("Unexpected history error")):
