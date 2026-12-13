@@ -1,0 +1,568 @@
+{
+  "verified_on": "2026-12-13",
+  "time_zone": "America/Los_Angeles",
+  "catalog": {
+    "reported_on": "2026-12-13",
+    "source": "Separate Linux investigation, pull request 9, be68d187e507ca816e78d0ca80fc5b1fd649dcc9",
+    "scope": "Parsed response objects reported by the Linux run. No successful catalog HTTP exchange was captured on the Mac. Mac verified all 12 public file URLs independently.",
+    "method": "GET",
+    "endpoint": "https://api.p.kolibree.com/v1/assetbundle/",
+    "reported_results": {
+      "ANDROID": {
+        "status": 200,
+        "response": {
+          "os_device": "ANDROID",
+          "loader_version": "3.0.3",
+          "asset_bundle": {
+            "rabbids": {
+              "version": "2.7",
+              "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_rabbids_2-7",
+              "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_rabbids_2-7"
+            },
+            "gopirate": {
+              "version": "2.5",
+              "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_gopirate_2-5",
+              "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_gopirate_2-5"
+            },
+            "archaeology": {
+              "version": "2.3",
+              "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_archaeology_2-3",
+              "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_archaeology_2-3"
+            }
+          }
+        }
+      },
+      "IOS": {
+        "status": 200,
+        "response": {
+          "os_device": "IOS",
+          "loader_version": "3.0.3",
+          "asset_bundle": {
+            "rabbids": {
+              "version": "2.7",
+              "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_rabbids_2-7",
+              "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_rabbids_2-7"
+            },
+            "gopirate": {
+              "version": "2.5",
+              "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_gopirate_2-5",
+              "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_gopirate_2-5"
+            },
+            "archaeology": {
+              "version": "2.3",
+              "scenes_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_archaeology_2-3",
+              "projectassets_url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_archaeology_2-3"
+            }
+          }
+        }
+      }
+    }
+  },
+  "downloads": {
+    "verified_on": "2026-12-13",
+    "source": "Independent macOS HTTPS GET of each exact object URL without account, cookies or client authorization",
+    "parser": "UnityPy 1.25.2",
+    "format": "UnityFS",
+    "engine": "2019.4.29f1",
+    "scope": "SHA-256 and bytes cover the original downloaded response body. Object counts are static. No game was run from these files.",
+    "platforms": {
+      "ANDROID": {
+        "target": "Android",
+        "total_bytes": 68801669,
+        "bundles": [
+          {
+            "game": "gopirate",
+            "version": "2.5",
+            "role": "projectassets",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_gopirate_2-5",
+            "http_status": 200,
+            "bytes": 19910927,
+            "sha256": "1d478a9e901dc2327aa57def9455d030c595b3b5e13ffedef7bc2f5ceedfd550",
+            "objects": 23052,
+            "game_objects": 7963,
+            "internal_name": "projectassets_gopirate",
+            "streamed_scene_bundle": false,
+            "declared_dependencies": []
+          },
+          {
+            "game": "gopirate",
+            "version": "2.5",
+            "role": "scenes",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_gopirate_2-5",
+            "http_status": 200,
+            "bytes": 128038,
+            "sha256": "ec7b7ad5bf4596942b472a2c72aeb120553f78f7b4b530cb7e35baedf6c20ff2",
+            "objects": 3837,
+            "game_objects": 919,
+            "scenes": [
+              {
+                "path": "Assets/gopirate/Scenes/0_Splash.unity",
+                "game_objects": 5
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Fake.unity",
+                "game_objects": 7
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Home.unity",
+                "game_objects": 208
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Intro.unity",
+                "game_objects": 94
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Map.unity",
+                "game_objects": 456
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Runner.unity",
+                "game_objects": 149
+              }
+            ],
+            "internal_name": "scenes_gopirate",
+            "streamed_scene_bundle": true,
+            "declared_dependencies": []
+          },
+          {
+            "game": "rabbids",
+            "version": "2.7",
+            "role": "projectassets",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_rabbids_2-7",
+            "http_status": 200,
+            "bytes": 18179281,
+            "sha256": "728207b4d4bd28a787b645b97e2a08859625b62e08f9f72f7a77b2854e4bda9d",
+            "objects": 14878,
+            "game_objects": 5096,
+            "internal_name": "projectassets_rabbids",
+            "streamed_scene_bundle": false,
+            "declared_dependencies": []
+          },
+          {
+            "game": "rabbids",
+            "version": "2.7",
+            "role": "scenes",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_rabbids_2-7",
+            "http_status": 200,
+            "bytes": 117965,
+            "sha256": "9acf1fdc8cbb8c551a8c33e21ef2a684229da438e9db9e623461d76520ad41ff",
+            "objects": 3676,
+            "game_objects": 1278,
+            "scenes": [
+              {
+                "path": "Assets/Rabbids/Scenes/00_entry.unity",
+                "game_objects": 79
+              },
+              {
+                "path": "Assets/Rabbids/Scenes/01_main.unity",
+                "game_objects": 1199
+              }
+            ],
+            "internal_name": "scenes_rabbids",
+            "streamed_scene_bundle": true,
+            "declared_dependencies": []
+          },
+          {
+            "game": "archaeology",
+            "version": "2.3",
+            "role": "projectassets",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/projectassets_archaeology_2-3",
+            "http_status": 200,
+            "bytes": 30393910,
+            "sha256": "fa1d55ee5724a11685a59858ae2d6151992f9e3ab83f09fe7fb7cee9fa498602",
+            "objects": 5601,
+            "game_objects": 1254,
+            "internal_name": "projectassets_archaeology",
+            "streamed_scene_bundle": false,
+            "declared_dependencies": []
+          },
+          {
+            "game": "archaeology",
+            "version": "2.3",
+            "role": "scenes",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/ANDROID/3.0.3/scenes_archaeology_2-3",
+            "http_status": 200,
+            "bytes": 71548,
+            "sha256": "31c9434a649c14da9cb84e665837d7b75635d7d73de9e4ae7f951156303d9fbe",
+            "objects": 2587,
+            "game_objects": 669,
+            "scenes": [
+              {
+                "path": "Assets/Archaeology/scenes/0_init_archaeology.unity",
+                "game_objects": 6
+              },
+              {
+                "path": "Assets/Archaeology/scenes/game_archeology.unity",
+                "game_objects": 257
+              },
+              {
+                "path": "Assets/Archaeology/scenes/intro_archeology.unity",
+                "game_objects": 255
+              },
+              {
+                "path": "Assets/Archaeology/scenes/scenette_archeology.unity",
+                "game_objects": 151
+              }
+            ],
+            "internal_name": "scenes_archaeology",
+            "streamed_scene_bundle": true,
+            "declared_dependencies": []
+          }
+        ],
+        "unity_target_id": 13
+      },
+      "IOS": {
+        "target": "iOS",
+        "total_bytes": 80925773,
+        "bundles": [
+          {
+            "game": "gopirate",
+            "version": "2.5",
+            "role": "projectassets",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_gopirate_2-5",
+            "http_status": 200,
+            "bytes": 21029631,
+            "sha256": "41c53d5537c5aad3145a3692d98f3a7c4b2684548f615e534562bb3981eb467c",
+            "objects": 23052,
+            "game_objects": 7963,
+            "internal_name": "projectassets_gopirate",
+            "streamed_scene_bundle": false,
+            "declared_dependencies": []
+          },
+          {
+            "game": "gopirate",
+            "version": "2.5",
+            "role": "scenes",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_gopirate_2-5",
+            "http_status": 200,
+            "bytes": 225220,
+            "sha256": "d7fbd3565bf7b9fdb4304561a32db99a7f40bd9868c3d8f9ef19841c3d421d86",
+            "objects": 3837,
+            "game_objects": 919,
+            "scenes": [
+              {
+                "path": "Assets/gopirate/Scenes/0_Splash.unity",
+                "game_objects": 5
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Fake.unity",
+                "game_objects": 7
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Home.unity",
+                "game_objects": 208
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Intro.unity",
+                "game_objects": 94
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Map.unity",
+                "game_objects": 456
+              },
+              {
+                "path": "Assets/gopirate/Scenes/Runner.unity",
+                "game_objects": 149
+              }
+            ],
+            "internal_name": "scenes_gopirate",
+            "streamed_scene_bundle": true,
+            "declared_dependencies": []
+          },
+          {
+            "game": "rabbids",
+            "version": "2.7",
+            "role": "projectassets",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_rabbids_2-7",
+            "http_status": 200,
+            "bytes": 21674557,
+            "sha256": "fe57c4af5fa6da80a192021b7b8d6c45786a6fbc0b0a25e1aa22cf23ea3926ac",
+            "objects": 14878,
+            "game_objects": 5096,
+            "internal_name": "projectassets_rabbids",
+            "streamed_scene_bundle": false,
+            "declared_dependencies": []
+          },
+          {
+            "game": "rabbids",
+            "version": "2.7",
+            "role": "scenes",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_rabbids_2-7",
+            "http_status": 200,
+            "bytes": 189190,
+            "sha256": "a9d41e8c8e5374fdba351d67379ddbbd6cf9fec8da55be0881e1109e61863022",
+            "objects": 3676,
+            "game_objects": 1278,
+            "scenes": [
+              {
+                "path": "Assets/Rabbids/Scenes/00_entry.unity",
+                "game_objects": 79
+              },
+              {
+                "path": "Assets/Rabbids/Scenes/01_main.unity",
+                "game_objects": 1199
+              }
+            ],
+            "internal_name": "scenes_rabbids",
+            "streamed_scene_bundle": true,
+            "declared_dependencies": []
+          },
+          {
+            "game": "archaeology",
+            "version": "2.3",
+            "role": "projectassets",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/projectassets_archaeology_2-3",
+            "http_status": 200,
+            "bytes": 37682330,
+            "sha256": "71fdf9a9aa0555d54903495fce7506635c82d548733468bf504bca464e719fa4",
+            "objects": 5601,
+            "game_objects": 1254,
+            "internal_name": "projectassets_archaeology",
+            "streamed_scene_bundle": false,
+            "declared_dependencies": []
+          },
+          {
+            "game": "archaeology",
+            "version": "2.3",
+            "role": "scenes",
+            "url": "https://d17ijkcxbakatu.cloudfront.net/IOS/3.0.3/scenes_archaeology_2-3",
+            "http_status": 200,
+            "bytes": 124845,
+            "sha256": "9b545f7d8d4927a1226ab8bd107d8a1e0578029b14a642dd4241f4c113ff7c19",
+            "objects": 2587,
+            "game_objects": 669,
+            "scenes": [
+              {
+                "path": "Assets/Archaeology/scenes/0_init_archaeology.unity",
+                "game_objects": 6
+              },
+              {
+                "path": "Assets/Archaeology/scenes/game_archeology.unity",
+                "game_objects": 257
+              },
+              {
+                "path": "Assets/Archaeology/scenes/intro_archeology.unity",
+                "game_objects": 255
+              },
+              {
+                "path": "Assets/Archaeology/scenes/scenette_archeology.unity",
+                "game_objects": 151
+              }
+            ],
+            "internal_name": "scenes_archaeology",
+            "streamed_scene_bundle": true,
+            "declared_dependencies": []
+          }
+        ],
+        "unity_target_id": 9
+      }
+    },
+    "total_bytes": 149727442
+  },
+  "bundle_preservation_copy": {
+    "name": "Unity-3.0.3-bundles.zip",
+    "bytes": 149741366,
+    "sha256": "64502c3c86147f50b3653d3bee5ed6aa274b42e46fdec2763bc2644a70515c9e",
+    "scope": "12 original files and 2 formatted catalog objects, manifest and checksums. Restored and verified on the Mac."
+  },
+  "anonymous_probes": {
+    "observed_on": "2026-12-11",
+    "method": "GET",
+    "authorization": "anonymous",
+    "requests_with_normalized_query_order": [
+      {
+        "os_device": "ANDROID",
+        "parameter_source": "Android client code",
+        "url": "https://api.p.kolibree.com/v1/assetbundle/?os_device=ANDROID&loader_version=3.0.3",
+        "status": 401
+      },
+      {
+        "os_device": "IOS",
+        "parameter_source": "candidate only",
+        "url": "https://api.p.kolibree.com/v1/assetbundle/?os_device=IOS&loader_version=3.0.3",
+        "status": 401
+      }
+    ],
+    "shared_response_body": {
+      "bytes": 214,
+      "sha256": "eb350defd915db605c3422ec6769d9555dbdf4c861786b6aef31309903d5ca11",
+      "encoding": "UTF-8, no trailing newline",
+      "text": "{\"internal_error_code\":1,\"message\":\"E01: Need valid client credentials.\",\"detail\":\"Missing client-id or client signature.\",\"http_code\":401,\"display_message\":\"Wrong request (missing client-id or client signature).\"}"
+    },
+    "delivered": false
+  },
+  "packaged_files": {
+    "android_hum": {
+      "version": "2.17.0",
+      "build": 6825,
+      "arm64_xapk": {
+        "bytes": 142035991,
+        "sha256": "5f1b4119850c924ccc9988f0164491aba08c6445f80d367a39dcd371bae2e375"
+      },
+      "base_member": "com.colgate.hum.apk",
+      "base_apk": {
+        "bytes": 78368538,
+        "sha256": "402b1702981fc32215f6ab6f3043bc6331bc47c47be1518df7befa922bf6ee7c"
+      },
+      "selected_uncompressed_base_members": {
+        "assets/versions.json": {
+          "bytes": 71,
+          "sha256": "6c8356f62db73925cab13315727a9066987e9808582ed8d8c714747d840e674c"
+        },
+        "assets/bin/Data/globalgamemanagers": {
+          "bytes": 83924,
+          "sha256": "9b74ee5280d462a8f4479f207096bfbbdbdf0a705e56fe5f6ffe97e705f1591f"
+        },
+        "assets/bin/Data/level0": {
+          "bytes": 137568,
+          "sha256": "8c85e211661a7e1c2ea3ed1a838732337482fd49e7970b610f9f6c75dad715d8"
+        }
+      }
+    },
+    "iphone_connect": {
+      "version": "2.13.2",
+      "build": 66135,
+      "external_id": 867994139,
+      "ipa": {
+        "bytes": 287274711,
+        "sha256": "c40283b433d250d8e1c040825f431e5ba6b114cef9e36beb07cc8c0a0f4de769"
+      },
+      "selected_uncompressed_members": {
+        "Payload/Colgate.app/Frameworks/UnityGames.framework/Data/Raw/versions.json": {
+          "bytes": 71,
+          "sha256": "6c8356f62db73925cab13315727a9066987e9808582ed8d8c714747d840e674c"
+        },
+        "Payload/Colgate.app/Frameworks/UnityGames.framework/Data/globalgamemanagers": {
+          "bytes": 83908,
+          "sha256": "ff7b0d1262441cca289a0dfdad6f8a7ec56ff37e8c902aa0e5f790f9bee6ae9f"
+        },
+        "Payload/Colgate.app/Frameworks/UnityGames.framework/Data/level0": {
+          "bytes": 6344,
+          "sha256": "558d871b00b577fb76d5a2137d6eebfbff30511957839cbdc3b3bed6bcb626a7"
+        },
+        "Payload/Colgate.app/go_pirate_ad.mp4": {
+          "bytes": 1516508,
+          "sha256": "20710d4eee08af079ceb40c912d7ab38ff69ba1947cf5317580f551953e9a77b"
+        }
+      }
+    },
+    "legacy_android": {
+      "package": "com.colgate.colgateconnect",
+      "version": "1.0.6",
+      "build": 1848,
+      "apk": {
+        "bytes": 87524007,
+        "sha256": "967dcbecee2e36c3f058792a41502afb579e3dd2bf36c16606e8372a18ab59b4"
+      },
+      "unity": "2018.2.11f1",
+      "uncompressed_scene_members": {
+        "assets/bin/Data/level0": {
+          "bytes": 6096,
+          "sha256": "b7f2257b0bc2a9629367b1bd02c6626d2059aaeb043709f1a4b31d8106669115",
+          "scene": "Assets/gopirate/Scenes/Splash.unity"
+        },
+        "assets/bin/Data/level1": {
+          "bytes": 7600,
+          "sha256": "dea5b5835991ed98c312cfcbfa977bc1a2f96583f4f00f19311b25a085abbf98",
+          "scene": "Assets/gopirate/Scenes/Fake.unity"
+        },
+        "assets/bin/Data/level2": {
+          "bytes": 137456,
+          "sha256": "2615a74fd3d36622e3f0d5e5284346e77ca9200b5e3ecf46831c1a97d171027c",
+          "scene": "Assets/gopirate/Scenes/Intro.unity"
+        },
+        "assets/bin/Data/level3": {
+          "bytes": 199268,
+          "sha256": "04b18a3c3bf133de5fe325b2ae41afb1f7cb196f30fb8fba76812d263e23b932",
+          "scene": "Assets/gopirate/Scenes/Home.unity"
+        },
+        "assets/bin/Data/level4": {
+          "bytes": 306556,
+          "sha256": "bc7b850bcece5f0349a102eaea5e34649e259ec3d010580ee740a4c913d32186",
+          "scene": "Assets/gopirate/Scenes/Map.unity"
+        },
+        "assets/bin/Data/level5": {
+          "bytes": 97172,
+          "sha256": "f525d5615c4725cc09afd11f19e1767d1e5f1d7d4fbf65eea49edc6ac9fd7388",
+          "scene": "Assets/gopirate/Scenes/Runner.unity"
+        }
+      }
+    }
+  },
+  "embedded_unity_data": {
+    "prefix": "assets/bin/Data/",
+    "fingerprint_method": "SHA-256 over sorted relative filenames, each followed by NUL and the 32 raw digest bytes of that uncompressed member. Original split pieces remain separate.",
+    "representatives": [
+      {
+        "package": "com.kolibree",
+        "version": "2.0.2",
+        "build": 225,
+        "matching_apks": 2,
+        "data_members": 560,
+        "uncompressed_data_bytes": 186533525,
+        "data_sha256": "0f49f2fd77065dccb29cf4ed536c9c634b15d7a491b50381da53c0316eff7d16"
+      },
+      {
+        "package": "com.kolibree",
+        "version": "2.0.6",
+        "build": 246,
+        "matching_apks": 4,
+        "data_members": 560,
+        "uncompressed_data_bytes": 186534033,
+        "data_sha256": "2123916b8b36e9153e1927b8b2ad34f72a531b325063cfaf61dee24de589c305"
+      },
+      {
+        "package": "com.kolibree",
+        "version": "2.11.2",
+        "build": 282,
+        "matching_apks": 6,
+        "data_members": 603,
+        "uncompressed_data_bytes": 190022248,
+        "data_sha256": "90849f90871a699a3cacc40591e9463c6634451557fff9a154b2bfa7029f7b1e"
+      },
+      {
+        "package": "com.colgate.colgateconnect",
+        "version": "1.0.6",
+        "build": 1848,
+        "matching_apks": 1,
+        "data_members": 699,
+        "uncompressed_data_bytes": 270587702,
+        "data_sha256": "881780bd7a4b5bffeb29da452ecfb9194d54ceac9fcc3d08d19e7b0a48d6bb54"
+      },
+      {
+        "package": "com.kolibree",
+        "version": "2.2.3",
+        "build": 2049,
+        "matching_apks": 6,
+        "data_members": 593,
+        "uncompressed_data_bytes": 192271577,
+        "data_sha256": "18534c8f92ed41a4566dca3192619c18d1b31e0a8ba8ee985a24a0ea3565dec5"
+      }
+    ]
+  },
+  "legacy_preservation_copy": {
+    "name": "GoPirate-embedded-originals.zip",
+    "bytes": 1229892592,
+    "sha256": "414efb6d6c1b1d93598ee7e9dc676a224f30950b9411ba5b2024afaa1cd6d090",
+    "apks": 19,
+    "data_sets": 5,
+    "restored_members_checked_across_apks": 11235,
+    "scope": "One local ZIP of the 19 original scene-bearing Android packages with inventory and checksums. Digest identifies this exact ZIP, including its metadata."
+  },
+  "offline_trial": {
+    "date": "2026-12-13",
+    "package": "com.colgate.colgateconnect",
+    "build": 1848,
+    "android_api": 24,
+    "abi": "armeabi-v7a",
+    "system_image_revision": 7,
+    "emulator": "36.1.9",
+    "network": "No active default network, Ethernet down, host egress restricted to loopback",
+    "clock_year": 1970,
+    "profile": "synthetic adult",
+    "attempts": 2,
+    "screen": "birthday",
+    "message": "Network unavailable",
+    "game_reached": false
+  }
+}
