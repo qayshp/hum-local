@@ -2,7 +2,7 @@
 
 **Recovered on December 13, 2026.** GoPirate 2.5, Rabbids 2.7 and Archaeology 2.3 each have a project file and a scene file for each platform. We downloaded all **12 files (149,727,442 bytes)** on the Mac and verified their hashes and Unity contents. See [Android URLs and hashes](android-games.md#android-catalog-and-bundle-files), [iOS URLs and hashes](ios-games.md#ios-catalog-and-bundle-files) and the [catalog responses and evidence](../evidence/game-asset-evidence.json).
 
-**An earlier generation also survives.** Nineteen [older Android packages](../evidence/legacy-android-games.tsv) include six built GoPirate scenes each, in five distinct Unity data sets. We [restored and verified private archives](#preserving-the-binaries) of both generations. The recovered Rabbids files belong to Connect. The standalone Rabbids Smart Brush app remains a separate lead. Offline play and physical brushing controls remain unverified.
+**An earlier generation also survives.** Nineteen [older Android packages](../evidence/legacy-android-games.tsv) include six built GoPirate scenes each, in five distinct Unity data sets. We [restored and verified private archives](#preserving-the-binaries) of both generations. The recovered Rabbids files belong to Connect. The standalone Rabbids Smart Brush app remains a separate lead. The [later GoPirate test](android-games.md#offline-gopirate-with-a-virtual-he1) demonstrated offline play in Android 2.17.0 with simulated input. Physical controls remain unverified.
 
 ## Search history
 
@@ -75,7 +75,7 @@ We rechecked all twelve original files inside the preserved ZIP. Each starts wit
 
 The Mac check reproduced the object counts by type reported in the Linux investigation for both platforms. Each GoPirate project contains 2,435 MeshFilters, 128 Texture2D objects and 41 AudioClips. Its scene file contains 930 MonoBehaviours. Each Rabbids project has 680 meshes and 212 Texture2D objects, and each Archaeology project has 277 Texture2D objects. See `downloads.selected_type_counts` in the evidence. These are subsets of the totals above.
 
-For a future capture, retain the raw response privately with time, platform, loader, game version and source. Record stable public URLs and hash the original responses separately from any cached representation. Keep credentials and links that grant access private. A game in the catalog may still lack a card in a particular app. No stock game session, playback or physical brush test followed the file recovery.
+For a future capture, retain the raw response privately with time, platform, loader, game version and source. Record stable public URLs and hash the original responses separately from any cached representation. Keep credentials and links that grant access private. A game in the catalog may still lack a card in a particular app. File verification ended here. The [later offline experiment](android-games.md#offline-gopirate-with-a-virtual-he1) tested the recovered GoPirate pair in the stock Android app.
 
 ## Preserving the binaries
 
