@@ -10,7 +10,7 @@ Hum Local supports account-free brushing, history recovery and local coaching fo
 
 - Preserve originals and provenance. Verify integrity before attaching derived scores. Keep dates, units, source identity and prior attribution intact. Missing measurements, timeouts and unsupported replies are unknown. A recorded zero is data.
 - Separate prompt time, motor time, processed measurements and estimates. Local assignments do not change firmware ownership. A Bluetooth identifier can change across computers.
-- Use synthetic fixtures by default. Work on copies. Keep personal data, raw logs, identifiers, licensed binaries, credentials, snapshots and signing material out of Git, issues and test output shared with others.
+- Use synthetic fixtures by default. Work on copies. Keep personal data, raw logs, identifiers, licensed binaries out of Git, issues and test output shared with others.
 - Leave preserved installations alone. Use a dedicated disposable simulator. Get explicit authorization before hardware experiments or private recovery. A Classic count opens a file session. Legacy counts use a direct read. Selecting a recording may change the queue. Never automate setup, clock changes, reset, erase, firmware operations, installation on personal devices or publication as routine verification.
 
 ## Definition of done
