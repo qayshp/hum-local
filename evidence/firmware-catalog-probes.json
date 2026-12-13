@@ -1,0 +1,201 @@
+{
+  "checked": "2026-12-13",
+  "scope": "live firmware catalog probing and public-source search",
+  "endpoint": "https://api.p.kolibree.com/v3/gruware/",
+  "credential": "The app-level client credential recorded in evidence/unity-asset-bundles.json. It is included there at the owner's request.",
+  "authentication": {
+    "app_headers": {
+      "x-client-id": "base64 client ID from evidence/unity-asset-bundles.json",
+      "x-client-sig": "base64(HMAC-SHA256(secret, full absolute URL))"
+    },
+    "session_header": "x-access-token",
+    "session_header_evidence": "A dummy value changed the error from E531 Missing access token to E05 Invalid access token."
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "url": "https://api.p.kolibree.com/v3/gruware/?model=he1&hardware=3.2",
+      "status": 404,
+      "body": {
+        "internal_error_code": 531,
+        "message": "E531: Missing access token.",
+        "detail": "Missing access token.",
+        "http_code": 404,
+        "display_message": "Invalid session: Please log in again."
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.p.kolibree.com/v3/gruware/?model=he1&hardware=3.2&firmware=2.0.18",
+      "status": 404,
+      "body": {
+        "internal_error_code": 531,
+        "message": "E531: Missing access token."
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.p.kolibree.com/v2/gruware/?model=he1&hardware=3.2",
+      "status": 404,
+      "body": {
+        "internal_error_code": 531,
+        "message": "E531: Missing access token."
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.p.kolibree.com/v3/gruware",
+      "status": 401,
+      "body": {
+        "internal_error_code": 3,
+        "message": "E03: Need valid client credentials.",
+        "detail": "Wrong signature."
+      },
+      "note": "No trailing slash. Fits a redirect that invalidates the URL signature."
+    },
+    {
+      "method": "GET",
+      "url": "https://api.p.kolibree.com/gruware/?model=he1&hardware=3.2",
+      "status": 404,
+      "content_type": "text/html",
+      "note": "Server HTML Not Found page, so this path is absent."
+    }
+  ],
+  "header_probes": [
+    {
+      "header": "x-access-token",
+      "value": "test",
+      "status": 401,
+      "body": {
+        "internal_error_code": 5,
+        "message": "E05: Invalid access token."
+      }
+    },
+    {
+      "header": "Authorization",
+      "value": "Bearer test",
+      "status": 404,
+      "body": {
+        "internal_error_code": 531,
+        "message": "E531: Missing access token."
+      }
+    },
+    {
+      "headers": [
+        "access-token",
+        "x-access-token",
+        "access_token",
+        "x-auth-token",
+        "auth-token",
+        "token",
+        "x-token",
+        "Authentication",
+        "x-kolibree-token",
+        "session-token"
+      ],
+      "value": "test",
+      "note": "All except x-access-token returned HTTP 404 E531."
+    }
+  ],
+  "token_endpoint": {
+    "url": "https://api.p.kolibree.com/oas/auth/oauth/tokens",
+    "attempts": [
+      {
+        "shape": "form grant_type=client_credentials with client_id and client_secret",
+        "status": 401,
+        "body": "invalid_client"
+      },
+      {
+        "shape": "form grant_type=client_credentials without client fields",
+        "status": 400,
+        "body": "invalid_request"
+      },
+      {
+        "shape": "JSON grant_type=client_credentials with client pair",
+        "status": 400,
+        "body": "invalid_request"
+      },
+      {
+        "shape": "HTTP Basic with base64 or raw client ID plus secret",
+        "status": 400,
+        "body": "invalid_request"
+      }
+    ]
+  },
+  "hosts": {
+    "certificate_subdomains": [
+      "api.d.kolibree.com",
+      "api.dev.internal.kolibree.com",
+      "api.kolibree.com",
+      "api.p.kolibree.com",
+      "api.production.kolibree.com",
+      "api.s.kolibree.com",
+      "api.staging.internal.kolibree.com",
+      "app.d.kolibree.com",
+      "app.p.kolibree.com",
+      "app.s.kolibree.com",
+      "cdn1.website.kolibree.com",
+      "confluence.kolibree.com",
+      "jira.kolibree.com",
+      "staging.kolibree.com",
+      "test.api.kolibree.com"
+    ],
+    "api_production": "api.production.kolibree.com returns the same E531 body.",
+    "api_expired_certificate": "api.kolibree.com returns the same E531 body; its certificate is expired.",
+    "tls_failures": [
+      "api.s.kolibree.com",
+      "api.d.kolibree.com",
+      "test.api.kolibree.com",
+      "confluence.kolibree.com",
+      "jira.kolibree.com"
+    ],
+    "firmware_dashboard": {
+      "host": "firmware-dashboard.kolibree.com",
+      "result": "Live CloudFront distribution; every path returns HTTP 403 with 'Bad request. We can't connect to the server for this app or website at this time.'",
+      "interpretation": "Unreachable origin, not an authentication wall."
+    },
+    "wildcard_hosts": [
+      "firmware.kolibree.com",
+      "ota.kolibree.com",
+      "dfu.kolibree.com",
+      "gruware.kolibree.com",
+      "downloads.kolibree.com",
+      "assets.kolibree.com"
+    ],
+    "wildcard_result": "All resolve and return the same CloudFront origin error."
+  },
+  "buckets": [
+    {
+      "name": "kolibree-firmware",
+      "region": "us-east-1",
+      "list_status": 403,
+      "keys_tried": [
+        "index.html",
+        "manifest.json",
+        "firmware.json",
+        "latest.json",
+        "he1/",
+        "HE1/",
+        "dfu/",
+        "v1/",
+        "robots.txt"
+      ],
+      "key_status": 403
+    },
+    {
+      "name": "firmware-dashboard",
+      "region": "ca-central-1",
+      "list_status": 403
+    }
+  ],
+  "archive_search": {
+    "wayback": "No captures of either bucket or of any firmware object. The firmware dashboard has two revisit captures and one 308.",
+    "common_crawl": "CC-MAIN-2026-47 index returned 502 or 504 for the bucket, dashboard and api.p targets. Inconclusive.",
+    "urlscan": "0 scans for kolibree.com."
+  },
+  "third_party": {
+    "haxrob": "February 2024 write-up documents a forced firmware update and the intent to capture the package. No package or URL was published.",
+    "baracoda": "Describes handling the firmware, backend and part of manufacturing. Its GitHub organisation has no firmware release."
+  },
+  "note": "No brush was connected, no update was started and nothing was flashed. No firmware or bootloader image was recovered."
+}

@@ -1,6 +1,8 @@
 # Can we preserve the firmware on a hum toothbrush?
 
-**As of December 12, 2026, we can read the installed version on tested Hum Electric handles. We have no verified firmware image or method to copy the running code over Bluetooth.** Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. We found no public HE1 release list or verified download for firmware 2.0.18.
+**As of December 12, 2026, we can read the installed version on tested Hum Electric handles. We have no verified firmware image or method to copy the running code over Bluetooth.**
+
+**December 13, 2026.** The v3 firmware catalog route is live. It needs a signed-in account token in `x-access-token`; the app-level credential alone returns E531. A bucket named `kolibree-firmware` exists but is private. No image was recovered. [Firmware and bootloader search](firmware-recovery.md). Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. We found no public HE1 release list or verified download for firmware 2.0.18.
 
 ## What the brush tells us
 
