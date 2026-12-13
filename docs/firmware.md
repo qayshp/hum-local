@@ -1,6 +1,6 @@
 # Can we preserve the firmware on a hum toothbrush?
 
-**As of December 13, 2026, we can read the installed version on tested Hum Electric handles. We have no verified firmware image or method to copy the running code over Bluetooth.** Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. We found no public HE1 release list or verified download for firmware 2.0.18.
+**As of December 13, 2026, we can read the installed firmware version on tested Hum Electric handles. We have no verified HE1 firmware or bootloader image and no demonstrated way to copy the running code over Bluetooth.** Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. For a saved installation, see [which files to preserve](#bootloader-evidence) before opening Connect.
 
 ## What the game recovery tells us about firmware
 
@@ -11,6 +11,20 @@ The [game recovery](game-asset-search.md#catalog-evidence) worked in two steps. 
 - **Published developer interface.** The [Kolibree Connect OpenAPI document](https://api.p.kolibree.com/oas/api/v1/openapi.json) retrieved on December 13 identifies itself as version 1.1.2 (54,855 bytes, SHA-256 `c408ae916c2a3f6e20ec3abc64b59b7ad6fdf354b8ae41296c6f155811021bb8`). Its 15 paths include no firmware download or release history. The `firmware_version` example `1.2.3` describes a field. It is not evidence of a release. The game lookup is also absent, so the document is incomplete as a description of the stock app.
 
 The Linux investigation reported that one app configuration could obtain the game list on December 13. It cannot establish permission or eligibility for a firmware update. We did not reuse embedded client credentials, request a signed firmware link, contact the file store or change a brush. Preserve actual files and metadata together when available. A saved signed URL can expire and should stay private.
+
+### Did haxrob publish the files?
+
+We found **no public follow-up containing a firmware image or bootloader** in the December 13 search. In [post 6 of the thread](https://threadreaderapp.com/thread/1756168235635110288), haxrob mentions an opportunity to save firmware. The later posts show brush communication and discuss app privacy. They leave open whether the author saved a copy.
+
+The [lead photo](https://haxrob.net/_astro/brush.Dsn09U7D_Z1aLPy1.webp) shows Pulse packaging. Its design matches the [Pulse Adopt Series 1 manual](https://fccid.io/2AL5Y-A2000C/User-Manual/A2000C-US-Manual-2022-copy-6346866.pdf). The [author's model table](https://haxrob.net/_astro/GGCxXk0asAAjnaG.CMHCfzJJ_1Y0n6Y.webp) and Android 2.27.0 `if0.i` distinguish Pulse (LC2), [Pulse Series 2](https://fccid.io/2AL5Y-S2000C/User-Manual/S2000C-US-Manual-2022-copy-6346903.pdf) (CE3), hum Smart Rhythm (LC1) and Hum Electric (HE1). **Pulse LC2 is the leading identification for the pictured brush.** The masked request cannot identify the exact target. Even a surviving file from that report would need its own compatibility evidence.
+
+The [December 2024](https://web.archive.org/web/20241214093122/https://haxrob.net/gamified-tooth-brushing/) and [August 2026](https://web.archive.org/web/20260811044314/https://haxrob.net/gamified-tooth-brushing/) copies have the same 22 post IDs as the current article. We checked the [site feed](https://haxrob.net/rss.xml), six later [archived threads](https://threadreaderapp.com/user/haxrob), 38 public posts by the author on [Bluesky](https://bsky.app/profile/haxrob.net), and the metadata for 15 [public GitHub repositories](https://github.com/haxrob?tab=repositories), their releases and six [public gists](https://gist.github.com/haxrob). A keyword check of 7,837 file paths across the 15 default branches turned up no identifiable brush files. This did not inspect all file contents or past revisions. Direct X history was unavailable. Unindexed replies, deleted material and private copies remain unknown.
+
+### A documented earlier rechargeable sample
+
+The US [Colgate hum insert P9941543](https://m.media-amazon.com/images/I/B1RW8lgk1%2BS.pdf) identifies the rechargeable handle as **250RC**. The [FCC filing](https://fccid.io/2AL5Y-250RC) uses the ProClinical name. TÜV Rheinland report 31965475.001, issued January 7, 2020, lists **hardware 3.1 and firmware 1.6.4** for the 250RC test sample. The 4.2 entry is RF software. See [page 48, table 11](https://device.report/m/5e80ff91c5180e365bd2b6fbe0e8f4b1086a680a3290832a8d193a4296f287e3.pdf#page=48) and the [second copy](https://raw.githubusercontent.com/fcc-ea-mirror/2AL5Y/79ee015d20b6e2b136118bce94a07b88e508da24/2AL5Y-250RC/18e5f551896923feea743ec5ca454f97/4606326.pdf#page=48).
+
+These are copies of one report. The version fields agree. The second copy's SHA-256 differed from the [FCCID.io listing](https://fccid.io/2AL5Y-250RC/Test-Report/Test-Report-4606326), so we cannot attest to byte identity with the original filing. We have no direct mapping from that test unit to HE1 hardware 3.2 and no evidence of a public 1.6.4 update. To narrow the model question, compare the printed model on an already identified handle with the insert. Record only the model and regulatory ID. Leave serial numbers and photos of identifying marks private.
 
 ## What the brush tells us
 
@@ -33,6 +47,10 @@ On December 13 we checked **141 archives** against the inventories at [e300927](
 | [iPhone inventory](../evidence/ios-release-history.tsv) | 71 deliveries, 62 distinct builds from 1.0.2 to 2.20.0. Checked 66,095 files under `Payload/`, excluding `SC_Info/`. | The phone and Watch frameworks included 132 identical copies of `centre25.bin`. Its entire contents fit a numerical table. No identifiable brush image. |
 
 The review checked names, Intel HEX and Motorola S-record text, ZIP containers, Nordic manifest fields, UF2 and DfuSe headers, and possible Cortex-M vector tables at the start of files and five additional offsets. ZIP signatures inside Android code, a compression library and iOS ZIPFoundation did not parse as archives. A search of readable strings for update filenames, HTTP file links and the historical storage host yielded no verified package address. It cannot exclude encrypted or custom-packed data, dynamically assembled links or files downloaded after installation. The iPhone executable analysis used readable metadata from the distributed apps.
+
+A second pass at [7ac3d72](https://github.com/qayshp/hum-local/commit/7ac3d72) looked inside those same files for embedded ZIP records, contiguous Base64 or hex ZIP headers, gzip members and possible Cortex-M vectors at arbitrary offsets. It recognized a synthetic embedded ZIP whose central directory was missing, an encoded ZIP and an unaligned synthetic vector table. No matching update surfaced. The vector heuristic assumed a stack in SRAM, low flash addresses and conventional reserved slots. Nonstandard layouts can escape it.
+
+The [2017 Kolibree game jam project](https://github.com/cl4nk/Kolibree_Game_Jam/tree/9b799f44b9f00c8bd222341375c5c2b63cde7915/Assets/KolibreePlugin/Plugins/Android) supplied three additional libraries. We matched the Git blob IDs of `6klopUnityPlugin.aar`, `KolibreeSDK-release.aar` and `android-SDK-API-release.aar` and checked 498 entries including nested JARs. The older `FirmwareUpdate` code recognizes `KolibreeMainApp`, `KLTB002` and `.bin`. The response class exposes a link and version. No image surfaced. These are leads for older Kolibree material only.
 
 `centre25.bin` has SHA-256 `ca2bea2298ac5dc3a6c77b0da661924e7de195c3370d911ad363c4d8f555911d`. The 9,160 bytes decode as 1,145 little-endian doubles. Fifteen `-1.0` separators divide 226 five-value rows into 16 groups. The fifth value in every row is an integer. Its precise role remains unknown.
 
@@ -107,6 +125,47 @@ In 2.27.0, `api.gruware.i.f` passes the firmware link and filename to the downlo
 On December 12, 2026, one anonymous request to the production v3 catalog for model `he1` and hardware `3.2` returned **HTTP 401 (E01)** for missing client credentials. It returned no catalog or download link. The request contained no serial, account data or app credentials. Availability to an authorized client remains unknown.
 
 **iPhone.** Across all 71 deliveries, the web services framework exposes `ToothbrushUpdateProvider.getToothbrushUpdates` with model, hardware, serial and installed-version inputs. Its cache holds `KLSDKToothbrushUpdateFile` objects with data, model, type, filename and version. The Bluetooth framework exposes `NRFToothbrushUpdater` taking firmware data and references Nordic DFU. In 2.20.0 (69065), the arm64 function labels are at `0x17BBDC` in `KLWebServices` and `0x49598` in `KLToothbrush`, respectively. We could not establish a persistent iPhone cache location.
+
+## Bootloader evidence
+
+**Preserve the whole update cache.** Android 2.17.0 ARM64 (6825) and 2.27.0 (7002) can save the bootloader and application firmware as separate files under `cache/kolibree_cached_files/`. In both builds, `com.kolibree.sdkws.api.gruware.i.d` handles the bootloader and `i.f` handles firmware. Both call the same file service, using the supplied filename. Searching only for the literal `bootloader.bin` could miss a download. Keep sibling files, checksums and component labels together.
+
+In 2.17.0 `GruwareDataStore` (`sq0.e`) holds results in a memory map. The file cache has a separate lifetime. The later filter (`jz.d`) can drop a bootloader when the firmware entry is empty. The step validators `jz.g$a.e` in 2.17.0 and `b80.g$a.e` in 2.27.0 reject a list containing only a bootloader. A surviving bootloader file could be one part of a larger update. We have no evidence that an HE1 received such a pair.
+
+On December 13 we rechecked the 71 iPhone deliveries with `dyld_info` and `swift-demangle` on the Mac. All had readable symbols for `otaBootloaderVersion`, `getBootloaderVersion`, `isBootloaderUpdateAvailable` and `bootloaderFile`. In 2.20.0 (69065), `KLToothbrush` has a manager method taking both a bootloader file and a firmware file (arm64 `0x3CB64`). This establishes an interface. Which brush models can use it remains unresolved.
+
+### Distinguish a saved version from a file
+
+The [normal 17-byte version record](bluetooth.md#non-destructive-device-information-reads) does not give us the installed bootloader version. Android also queries a separate version in normal operation. In 2.27.0 `classes3.dex`, `tt0.n2.A2` uses parameter `4D` and `qt0.b.n` reads major, minor and a little-endian two-byte build after the reply tag. The [HE1 driver](android-ble.md#file-transfer-for-he1-and-hb1) checks normal mode and firmware at least 1.4.1 (`tt0.h.v3`, `tt0.i.b`). The observed 2.0.18 meets that comparison. We have no physical reply. The [lab fixture's 1.0.0](../tools/bluetooth-lab/stock_virtual_brush.py#L141-L142) is invented.
+
+For authorized recovery, preserve `databases/kolibree-room-toothbrush-sdk.db` with any matching journals on an already readable copy of Android app data. This is separate from brushing history. The `account_toothbrushes` table has `hardware_version`, `firmware_version`, `bootloader_version` and a distinct `dsp_bootloader_version`. The bootloader column defaults to zero, so a zero cannot establish a real release. The table contains private identifiers. Avoid exporting entire rows.
+
+<details>
+<summary>Read only the distinct HE1 version combinations from a consistent database copy</summary>
+
+Check the schema first and query the copy in read-only mode. The 2.17.0 Room converter `mm0.a` uses `wm0.f` and `wm0.g`. The 2.27.0 counterparts are `qu0.a`, `av0.f` and `av0.g`. They store hardware as two 16-bit parts and software as 8, 8 and 16 bits. This query keeps a recorded zero distinct from a missing value.
+
+```sql
+SELECT DISTINCT
+  CASE WHEN hardware_version IS NOT NULL THEN
+    printf('%d.%d', hardware_version >> 16, hardware_version & 65535)
+  END AS hardware,
+  CASE WHEN firmware_version IS NOT NULL THEN
+    printf('%d.%d.%d', (firmware_version >> 24) & 255,
+           (firmware_version >> 16) & 255, firmware_version & 65535)
+  END AS firmware,
+  CASE WHEN bootloader_version = 0 THEN '0 (possible default)'
+       WHEN bootloader_version IS NOT NULL THEN
+    printf('%d.%d.%d', (bootloader_version >> 24) & 255,
+           (bootloader_version >> 16) & 255, bootloader_version & 65535)
+  END AS bootloader
+FROM account_toothbrushes
+WHERE model = 'HE1';
+```
+
+The query was tested on December 13 with synthetic SQLite 3.54.0 rows, including a duplicate, another model, a missing value, a default zero and a build above 255. No personal database or hardware was used. A row can be stale. It contains no update payload.
+
+</details>
 
 ## What the client authenticates
 
