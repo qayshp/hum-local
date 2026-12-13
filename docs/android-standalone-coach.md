@@ -12,19 +12,22 @@ The Hum Local preview targets ARM64 devices with Android 15 or later. It uses Bl
 
 ## Install the Android preview
 
-Download `hum-local-android-preview.1.apk` to an ARM64 phone running Android 15 or later. Open the APK from the phone's Files app, or install it from a computer with `adb install hum-local-android-preview.1.apk`. The release includes SHA-256 checksums and a synthetic recording for trying the scorer without a brush. It uses a project signing key. Android requires the same signing key to update an existing installation. Export any saved history before switching from a self-built APK signed with your own key. [Android preview downloads](https://github.com/qayshp/hum-local/releases/tag/android-v0.1.0-preview.1)
+Download `hum-local-android-preview.1.apk` to an ARM64 phone running Android 15 or later. Open the APK from the phone's Files app, or identify the intended target with `adb devices` and replace `SERIAL` in `adb -s SERIAL install hum-local-android-preview.1.apk`. The release includes SHA-256 checksums and a synthetic recording for trying the scorer without a brush. It uses a project signing key. Android requires the same signing key to update an existing installation. Before switching signing keys, save both [History → Export JSON](#keep-a-local-history) and [Stored recordings → Export stored recordings backup](#move-a-recording-to-iphone-or-windows) outside the app. This Android build has no in-app restore for either collection. Importing the model again only restores scoring capability. [Android preview downloads](https://github.com/qayshp/hum-local/releases/tag/android-v0.1.0-preview.1)
 
 ## Build from source
 
-Use Android SDK Platform 35, Build Tools 36.0.0, Python 3.11 or newer and a JDK. This build was verified with JDK 21. Set `ANDROID_HOME` to the installed Android SDK. From the repository root, build and install the APK.
+Use Android SDK Platform 35, Build Tools 36.0.0, Python 3.11 or newer and a JDK. This build was verified with JDK 21. Set `ANDROID_HOME` to the installed Android SDK. Build from the repository root in a POSIX shell. Choose a private, unsynced location outside the checkout for `HUM_PRIVATE`. Use a new APK filename on each build.
 
 ```sh
-mkdir -p private
-python tools/android-model-lab/build.py --standalone "$ANDROID_HOME" private/HumLocal.apk
-adb install private/HumLocal.apk
+umask 077
+HUM_PRIVATE="$HOME/HumLocal-private"
+mkdir -p "$HUM_PRIVATE"
+python tools/android-model-lab/build.py --standalone "$ANDROID_HOME" "$HUM_PRIVATE/HumLocal.apk"
 ```
 
-The build defaults to a local development signing key beside the APK. Keep the key private for future updates so Android can install them over the existing app and retain the saved history.
+For an authorized install, choose the target from `adb devices` and run `adb -s SERIAL install "$HUM_PRIVATE/HumLocal.apk"` with its identifier.
+
+Both build modes default to the same development key file beside the APK, `hum-score-lab.p12`, with a fixed development password. This key cannot update the published preview. Use it for local development only. Keep the key private for future updates so Android can install them over the existing app and retain the saved history.
 
 ## Connect a brush
 
@@ -66,7 +69,7 @@ Choose **Export score JSON** to save a copy through Android's document picker. T
 
 ### Verify a published APK in an offline emulator
 
-1. Start a fresh ARM64 Android 15 or later emulator. Enable airplane mode, turn off Wi-Fi and confirm that Colgate Connect is absent. Use the emulator serial from `adb devices` for each command.
+1. Start a fresh ARM64 Android 15 or later emulator. Enable airplane mode, turn off Wi-Fi and confirm that Colgate Connect is absent. Substitute the serial from `adb devices` for `SERIAL`. Confirm the disposable guest with `adb -s SERIAL emu avd name`. Leave any preserved guest intact.
 2. Check the downloaded APK and synthetic file against the release's checksum files. Install the APK with `adb -s SERIAL install hum-local-android-preview.1.apk`. Use `adb -s SERIAL push FILE /sdcard/Download/` to stage the verified 2.27.0 XAPK and `synthetic-he1.brush`.
 3. In Hum Local, import the archive and wait for **Offline model ready**. Quit and reopen Hum Local to check that it remembers the model. Then choose **Score saved recording**, open `synthetic-he1.brush`, and save the result with **Export score JSON** in Downloads.
 4. Pull the saved file with `adb -s SERIAL pull /sdcard/Download/hum-local-brushing-score.json`. Use the actual filename if Android's file picker changed it. From the repository root, run the verifier below. It checks the fixture fingerprint, motor time, model duration, coverage derived from the complete 16-surface report, and all four expected surface passes.

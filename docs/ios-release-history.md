@@ -4,9 +4,13 @@ All **71 external version IDs** listed for the licensed US iPhone app on Decembe
 
 The inventory records historical availability under one license. The [US account deadline](retirement.md) has passed, and the archives do not establish that you can still download an app, sign in or sync. For personal records, use [offline recovery from a computer backup](ios-local-history.md).
 
+## US listing and release dates
+
+The US App Store page for `1505852279` returned HTTP 404 in a December 13, 2026 link check. That result concerns the public page only. Licensed delivery was not retested. The [December 2 catalog snapshot](../evidence/ios-us-catalog.json) preserves the original URL, page fingerprint and 24 version dates. It omits the full release notes. The publisher descriptions below and in the [feature study](ios-features.md) reflect earlier readings. Compare them with [package evidence](../evidence/ios-games.tsv) for the actual presence of game components.
+
 ## Which archives preserve the games?
 
-**2.13.2 (66135), external ID `867994139`, is the last acquired build with compiled GoPirate gameplay.** Its iPhone Unity executable exports callbacks for changing lanes, earning gold and finding treasure. The bundled game manifest identifies GoPirate 2.5, Rabbids 2.7 and Archaeology 2.3. The player includes a loader scene and exposes content-download operations. Playability using only the archived IPA remains unverified. In the next delivered release, **2.14.3 (66574)**, the Unity game frameworks are absent. Colgate dated the removal of GoPirates and Test Your Angles to October 16, 2024. [Game analysis and exact file locators](ios-games.md) · [Publisher's iPhone release notes](https://apps.apple.com/us/app/colgate-connect/id1505852279)
+**2.13.2 (66135), external ID `867994139`, is the last acquired build with compiled GoPirate gameplay.** Its iPhone Unity executable exports callbacks for changing lanes, earning gold and finding treasure. The bundled game manifest identifies GoPirate 2.5, Rabbids 2.7 and Archaeology 2.3. The player includes a loader scene and exposes content-download operations. Playability using only the archived IPA remains unverified. In the next delivered release, **2.14.3 (66574)**, the Unity game frameworks are absent. Colgate dated the removal of GoPirates and Test Your Angles to October 16, 2024. [Game analysis and exact file locators](ios-games.md)
 
 | Delivered versions | Distinct releases | Listed IDs | What the archive preserves |
 | --- | ---: | ---: | --- |
@@ -15,7 +19,7 @@ The inventory records historical availability under one license. The [US account
 | 2.0.2–2.13.2 | 23 | 25 | Unity game suite with Loader 3.0.3 and Archaeology 2.3. GoPirate and Rabbids retain their earlier labels. |
 | 2.14.3–2.20.0 | 9 | 11 | The Unity game suite is absent. Remaining game-related art, text or processing symbols can still be found. |
 
-**2.12.2 (65481), ID `865922560`, is the last acquired release before Colgate announced removal of Mind Your Speed in 2.13.2.** It contains the same three-game manifest as 2.13.2. **2.14.3 (66574)** is the first subsequent build without the Unity player. Both of its external IDs delivered matching app content. [Per-ID game evidence](../evidence/ios-games.tsv) · [Publisher's iPhone release notes](https://apps.apple.com/us/app/colgate-connect/id1505852279)
+**2.12.2 (65481), ID `865922560`, is the last acquired release before Colgate announced removal of Mind Your Speed in 2.13.2.** It contains the same three-game manifest as 2.13.2. **2.14.3 (66574)** is the first subsequent build without the Unity player. Both of its external IDs delivered matching app content. [Per-ID game evidence](../evidence/ios-games.tsv)
 
 ## Bluetooth and brushing history
 
@@ -34,7 +38,7 @@ The iPhone KLKML resource directories have **eight distinct fingerprints** acros
 
 ## Watch, Health and retirement
 
-The first iPhone WidgetKit extension appears in **1.4**, and the first packaged Apple Watch app is in **1.5.2**. The Watch extension links both WatchConnectivity and the HealthKit toothbrushing event. Its stored brushing model initially includes date, duration, a HealthKit identifier and a JSON field. Later schemas add brush identifiers and separate creation and end times. The archive identifies the schema, without exposing any person's brushing records. Colgate's notes announce removal of the Journal and whitening reminders in 2.15.0. Shared frameworks and localized strings can outlive a user-facing feature. [Feature and storage history](ios-features.md) · [Public version history](https://apps.apple.com/us/app/colgate-connect/id1505852279)
+The first iPhone WidgetKit extension appears in **1.4**, and the first packaged Apple Watch app is in **1.5.2**. The Watch extension links both WatchConnectivity and the HealthKit toothbrushing event. Its stored brushing model initially includes date, duration, a HealthKit identifier and a JSON field. Later schemas add brush identifiers and separate creation and end times. The archive identifies the schema, without exposing any person's brushing records. Colgate's notes announce removal of the Journal and whitening reminders in 2.15.0. Shared frameworks and localized strings can outlive a user-facing feature. [Feature and storage history](ios-features.md)
 
 **2.20.0 is the only surveyed build whose main iPhone executable imports the named retirement latch and `AppDecommissionLocalDataWiper.wipe()`.** Its presence matters when choosing an archive for an on-device experiment involving an existing brushing history. The import establishes a link to a local wipe routine. The survey did not establish when it runs, its exact deletion scope, or any deletion on a device. [Per-build symbol evidence](../evidence/ios-features.tsv)
 

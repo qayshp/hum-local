@@ -4,17 +4,17 @@ The Android lab can feed motion notifications from a synthetic Hum Electric into
 
 ## Connect the synthetic brush
 
-Build the current [lab APK](android-offline-scorer.md#run-in-a-disposable-android-emulator). Use an offline Android ARM64 emulator with Bluetooth enabled and a private Netsim radio. Read the radio's loopback HCI TCP port from its startup log. The port shown below is an example from the MacBook test. Use the actual port and emulator serial for the current run. [MacBook Netsim setup](bluetooth-lab.md#android-guest-bluetooth-on-the-macbook)
+Build the current [lab APK](android-offline-scorer.md#run-in-a-disposable-android-emulator). Use an offline Android ARM64 emulator with Bluetooth enabled and a private Netsim radio. Read the radio's loopback HCI TCP port from its startup log. The port shown below is an example from the MacBook test. Install [Bumble for the fixture](bluetooth-lab.md#verify-the-link-and-file-transfer-without-android). Use the actual port and replace `SERIAL` with the disposable guest verified in the lab setup. [MacBook Netsim setup](bluetooth-lab.md#android-guest-bluetooth-on-the-macbook)
 
 ```sh
 PYTHONPATH=. python tools/bluetooth-lab/coach_virtual_brush.py --port 6499
 ```
 
-In a second terminal, run the coach with the same archived XAPK used for stored replay. The runner grants Nearby Devices access to the lab app on the selected emulator. It leaves the network disabled and saves the session report. [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions)
+In a second terminal, set `HUM_PRIVATE` to the same absolute path used for the lab build and run the coach with the same archived XAPK used for stored replay. The runner grants Nearby Devices access to the lab app on the selected emulator. It leaves the network disabled and saves the session report. [Android Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions)
 
 ```sh
 python tools/android-model-lab/ble.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 --output private/coach-bluetooth.json
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL --output "$HUM_PRIVATE/coach-bluetooth.json"
 ```
 
 The lab selects the fixture by name, address and Hum Electric advertisement code. It reads the fixture's dedicated marker before writing commands. It subscribes to motor notifications on Device 04/02 and raw motion on Sensors 01/01, reads the `43` scale factors, and enables the right-handed raw stream on Sensors 01/04. The motor notifications drive the running and pause state. The motion timestamps come separately from the unwrapped 50 Hz device tick. At the end, the app disables the stream and waits for the write acknowledgment. [Hum command and calibration details](clock-calibration.md) · [Android GATT procedures](https://developer.android.com/develop/connectivity/bluetooth/ble/transfer-ble-data)
@@ -27,8 +27,13 @@ Use `--guided` on both commands for a real-time run with all 16 regions. Stop th
 
 ```sh
 PYTHONPATH=. python tools/bluetooth-lab/coach_virtual_brush.py --port 6499 --guided
+```
+
+Leave that fixture running. Start the coach in the second terminal with `HUM_PRIVATE` set, then stop the fixture with Ctrl-C after the report is saved.
+
+```sh
 python tools/android-model-lab/ble.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 --guided --output private/coach-guided.json
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL --guided --output "$HUM_PRIVATE/coach-guided.json"
 ```
 
 The screen shows the named region, position in the sequence and motor-on time. Left and right are from the brusher's perspective. Hum Local reserves 7.5 seconds of motor-on time for each region. The pause freezes that clock. At a new region the coach clears the old cue and waits for 25 consecutive running samples on the new prompt before displaying movement or speed feedback. At two minutes the view shows **Two minutes complete**. The app waits for the motor stop notification before disabling the motion stream. The report keeps the sensor packet time and Android notification receipt time in separate fields.

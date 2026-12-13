@@ -19,7 +19,7 @@ Hum Local has no verified factory setup sequence. We have yet to establish wheth
 
 ### Same person, different app or phone
 
-1. Preserve the old phone's history first. Keep any previous computer backup and export existing Hum Coach history and recovered reports separately. Avoid opening Colgate Connect just to unpair or sync. Its retirement screen can put local history at risk. [Recovery options](retirement.md#recover-history-from-what-you-have) · [Hum Coach backups](iphone-coach.md#back-up-the-iphone-coachs-history)
+1. Preserve the old phone's history first. Keep any previous computer backup. For Hum Coach save the history backup, recovered reports, latest motion export and original personal models separately. For Hum Local on Android save both [coaching summaries and stored recordings](android-standalone-coach.md#install-the-android-preview). Avoid opening Colgate Connect just to unpair or sync. Its retirement screen can put local history at risk. [Recovery options](retirement.md#recover-history-from-what-you-have) · [Hum Coach backups](iphone-coach.md#back-up-the-iphone-coachs-history)
 2. Disconnect the old Bluetooth client or temporarily turn off Bluetooth on the old phone. If Connect is showing a retirement screen, leave that screen alone. You can move the phone out of range instead.
 3. [Scan again](#check-the-connection) on the new device. The same brush may have a different Bluetooth identifier here. Check the physical handle, then [choose a coach](#choose-a-local-coach) and confirm the local person. A successful connection does not bring over the previous app's history or account. [Identity limitation](https://github.com/qayshp/hum-local/issues/4)
 

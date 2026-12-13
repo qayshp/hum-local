@@ -11,7 +11,7 @@
 | 2.0.2 through 2.13.2 | 25 | All three games and the loader remain. The manifest changes to Loader 3.0.3 and Archaeology 2.3. Starting with 2.9.1, the bridge is named `KLUnityGames`. |
 | 2.14.3 through 2.20.0 | 11 | The Unity player, its bridge, version manifest and level data are absent. The GoPirate promotional movie, three English game titles, Rabbids and Archaeology artwork, and a native pirate-lane helper remain. Colgate's US release notes for 2.14.3, dated October 16, 2024, explicitly announce removal of GoPirates and the Test your angles activity. The notes say nothing about player access to Rabbids or Archaeology. |
 
-The release ranges describe inspected deliveries. A main executable's import of the game controller establishes app integration. In 1.0.2 build 2, `KLSDKGames_Simulator` is an arm64 Mach-O built for the iOS device platform. Its name alone cannot establish what happened when the owner tapped a game. In 2.13.2, the app imports the shared `KLUnityGames.KLSDKGamesController` and its protocol. In 2.14.3 those imports disappear. [US version history](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Per-build imports and components](../evidence/ios-games.tsv)
+The release ranges describe inspected deliveries. A main executable's import of the game controller establishes app integration. In 1.0.2 build 2, `KLSDKGames_Simulator` is an arm64 Mach-O built for the iOS device platform. Its name alone cannot establish what happened when the owner tapped a game. In 2.13.2, the app imports the shared `KLUnityGames.KLSDKGamesController` and its protocol. In 2.14.3 those imports disappear. [US listing and release dates](ios-release-history.md#us-listing-and-release-dates) · [Per-build imports and components](../evidence/ios-games.tsv)
 
 ## What the three games contain
 
@@ -49,7 +49,7 @@ Keep the only copy of an installation or history intact. For a cached-game test 
 
 ## Coaching and points
 
-**Mind your speed** and **Test your angles** are short brushing-technique exercises. Their English instructions ask the user to maintain the speed or angle on each segment. **Question of the day** offers an oral-care quiz and points. **Guided brushing** gives mouth-zone prompts and feedback. Colgate's notes attribute removal of Mind your speed to 2.13.2 on August 6, 2024, and removal of Test your angles to 2.14.3. All these features can leave text, history labels or artwork in later packages. The 2.20.0 main manifest also retains the `iOSKolibreeRabbidsSmile` app-query scheme, which documents a permitted external-app lookup. [Published release notes](https://apps.apple.com/us/app/colgate-connect/id1505852279) · [Guided processing in the adult iPhone app](ios.md)
+**Mind your speed** and **Test your angles** are short brushing-technique exercises. Their English instructions ask the user to maintain the speed or angle on each segment. **Question of the day** offers an oral-care quiz and points. **Guided brushing** gives mouth-zone prompts and feedback. Colgate's notes attribute removal of Mind your speed to 2.13.2 on August 6, 2024, and removal of Test your angles to 2.14.3. All these features can leave text, history labels or artwork in later packages. The 2.20.0 main manifest also retains the `iOSKolibreeRabbidsSmile` app-query scheme, which documents a permitted external-app lookup. [US listing and release dates](ios-release-history.md#us-listing-and-release-dates) · [Guided processing in the adult iPhone app](ios.md)
 
 ## Reproduce the comparison
 

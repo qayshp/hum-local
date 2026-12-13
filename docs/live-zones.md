@@ -23,13 +23,13 @@ In Android 2.27.0, the raw stream setter `tt0.n2.W` (`0x3f9e38`) and encoder `E1
 
 ## Replay the archived live model
 
-Build the [Android lab APK](android-offline-scorer.md#run-in-a-disposable-android-emulator) from the current source. In the same offline ARM64 emulator, run the live replay with your local original 2.27.0 XAPK. The default fixture is an invented stream of 1,200 packets at 50 Hz. The replay feeds samples in order and records the feedback the original engine emits as it processes each window. The JSON report is written after the replay completes.
+Build the [Android lab APK](android-offline-scorer.md#run-in-a-disposable-android-emulator) from the current source. Keep `HUM_PRIVATE` set to the same directory as in that build. Replace `SERIAL` throughout with the disposable guest verified in that setup. In the same offline ARM64 emulator, run the live replay with your local original 2.27.0 XAPK. The default fixture is an invented stream of 1,200 packets at 50 Hz. The replay feeds samples in order and records the feedback the original engine emits as it processes each window. The JSON report is written after the replay completes.
 
 To exercise the input path through Android's Bluetooth stack and see cues during the test session, use the [Android Bluetooth coaching lab](android-bluetooth-coach.md).
 
 ```sh
 python tools/android-model-lab/live.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 --output private/live-replay.json
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL --output "$HUM_PRIVATE/live-replay.json"
 ```
 
 The first result arrived on sample 25, at 480 ms on the supplied input timeline. The runtime then returned one result every 25 samples. In all four tests below, the reported zone followed the supplied target. Changing only the target changed the native correctness verdict for 26 results. The callback provides target-conditioned feedback. Anatomical zone detection still requires validation against observed brush positions.
@@ -53,9 +53,9 @@ Use **Brush details → Motion trial** in Hum Coach to export a short trial on a
 
 ```sh
 python3 tools/android-model-lab/live.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 \
-  --iphone-motion private/hum-motion-capture.json --target-zone UpIncExt \
-  --output private/motion-trial-replay.json
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL \
+  --iphone-motion "$HUM_PRIVATE/hum-motion-capture.json" --target-zone UpIncExt \
+  --output "$HUM_PRIVATE/motion-trial-replay.json"
 ```
 
 The replay uses the original 50 Hz sensor ticks, including wraps and missing-sample gaps. It applies motor notifications in the order the iPhone received them and treats the brush as paused until the capture includes a motor-on notification in an active session. The report records the original capture's SHA-256, the chosen target, and whether the capture confirmed stopping the stream. This compares the archived model's output against a trial with a known target.
@@ -68,9 +68,9 @@ For a recording made with **Surfaces → Record guided motion**, supply the capt
 
 ```sh
 python3 tools/android-model-lab/live.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 \
-  --iphone-motion private/hum-motion-capture.json \
-  --output private/guided-motion-replay.json
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL \
+  --iphone-motion "$HUM_PRIVATE/hum-motion-capture.json" \
+  --output "$HUM_PRIVATE/guided-motion-replay.json"
 ```
 
 The report lists the recorded target transitions separately from the model's feedback. It keeps the capture fingerprint, motor pause state, and gaps between observed sensor ticks. Use a separate record of the surface you actually brushed when evaluating how accurately the classifier follows the prompts.

@@ -45,7 +45,7 @@ On the MacBook, the command recovered both files from unencrypted and encrypted 
 
 ### Run recovery in Windows
 
-In Apple Devices, archive any relevant existing backup under **Manage Backups** first. To make a new one, connect and unlock the iPhone that used Colgate Connect. Select that iPhone, open **General**, choose the computer backup option, and click **Back Up Now**. Wait for the new backup time to appear. Use **Manage Backups** to archive the completed backup, then open **Show in Explorer** and note the backup folder path. Keep an existing encryption setting. An encrypted backup requires its original password, entered locally when prompted. [Apple's Windows backup steps](https://support.apple.com/en-us/108967) · [Find and archive a backup](https://support.apple.com/en-gb/108809)
+In Apple Devices, archive any relevant existing backup under **Manage Backups** first. To make a new one, connect and unlock the iPhone that used Colgate Connect. Select that iPhone, open **General**, choose the computer backup option, and click **Back Up Now**. Wait for the new backup time to appear. Use **Manage Backups** to archive the completed backup, then open **Show in Explorer** and note the backup folder path. Keep an existing encryption setting. An encrypted backup requires its original password, entered locally when prompted. [Apple's Windows backup steps](https://support.apple.com/en-us/108967) · [Find and archive a backup](https://support.apple.com/en-us/108809)
 
 Extract the Windows bundle whose filename ends in `-iphone-recovery.zip`. Open **iPhone Recovery.cmd**, choose a completed Apple Devices or iTunes backup, then choose where to save the recovered records. [Windows downloads](https://github.com/qayshp/hum-local/releases)
 
@@ -83,6 +83,8 @@ try {
     Pop-Location
 }
 ```
+
+For synthetic tests in the same PowerShell session, use `& $node --test tools/ios-realm/read.test.mjs tools/ios-realm/profile-report.test.mjs` from the repository root. Substitute `& $node` for bare `node` in the manual examples below so they also use the x64 runtime.
 
 Use `python -m pip install '.[ios-backup]'` for an encrypted backup. In the next command, replace both example paths. Choose a new output folder whose parent already exists.
 

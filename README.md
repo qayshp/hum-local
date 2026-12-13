@@ -18,7 +18,11 @@ Use a Colgate hum toothbrush without a Colgate account, recover history from sav
 
 Physical testing so far covers HE1 information reads. A complete live coaching session, reliable [backlog retrieval](#read-stored-brushings) and surface accuracy still need physical tests. See the [component review and open questions](docs/project-handoff.md) for the evidence behind each claim.
 
-To continue the Colgate Connect investigation on another computer, use the [preservation handoff](docs/preservation-handoff.md). It separates the app archives, recovered history, game downloads and firmware evidence.
+### Continue development or research
+
+1. Check [current status, releases and verification](docs/project-handoff.md) and the [issue roadmap](docs/project-handoff.md#roadmap).
+2. Use [Contributing](CONTRIBUTING.md) for the source map, a no-device baseline, platform checks and data boundaries. [AGENTS.md](AGENTS.md) gives coding agents the short version.
+3. For Colgate Connect archives, games, account history or firmware, use the [preservation handoff](docs/preservation-handoff.md). The detailed [references](#research-and-verification) are organized by topic.
 
 ## Try the local coach
 
@@ -33,7 +37,7 @@ To add model estimates to supported HE1 recordings in a Hum Coach backup, use [A
 
 ### Python quick start
 
-Run from this checkout in a Python 3.11+ virtual environment. The demo uses invented motor notifications and needs no brush.
+Run from this checkout in a Python 3.11+ virtual environment. In these guides, `private/`, `captures/` and sample output names stand for paths in a private, unsynced directory outside the checkout. Substitute your own paths before collecting or processing real data. The demo uses invented motor notifications and needs no brush.
 
 ```sh
 python -m pip install .
@@ -206,8 +210,8 @@ The iPhone app has a Realm-backed brushing model. The backup inspector can locat
 - [Colgate Connect iPhone release history, Bluetooth, games and other features](docs/ios-release-history.md)
 - [Detailed inspection of the three latest iPhone releases](docs/ios.md)
 
-The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. The counts were stable on a second connection. [Hardware observations and information reads](docs/bluetooth.md)
+The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. Repeat counts agreed on December 2. One previously nonempty queue read zero on December 3. No file was selected and the reason for the change is unknown. Owner and profile queries timed out. [What a zero count tells us](docs/bluetooth.md#what-a-zero-count-tells-us)
 
-The Android study covers releases from 1.16.0 through 2.27.0. The feature matrix links each finding to a signed package, including the versions on either side of the pirate game's removal. The independent Classic decoder matched the Android ARM64 parser on timestamps, motion values and active timing in synthetic records. The Tk coach completed its two-minute routine in an accelerated Windows demo. A complete history transfer and live zone comparison on a family brush are pending. [Archive inventory](docs/android-archive-inventory.md) · [Feature matrix](docs/android-feature-matrix.md) · [Go! Pirate and its downloaded assets](docs/android-games.md) · [Device communication catalogue](docs/device-communication.md)
+The Android study covers releases from 1.16.0 through 2.27.0. The feature matrix links each finding to a signed package, including the versions on either side of the pirate game's removal. The independent Classic decoder matched the Android ARM64 parser on timestamps, motion values and active timing in synthetic records. An accelerated Windows demo generated the prompts and two-minute cue with simulated playback. A complete history transfer and live zone comparison on a family brush are pending. [Archive inventory](docs/android-archive-inventory.md) · [Feature matrix](docs/android-feature-matrix.md) · [Go! Pirate and its downloaded assets](docs/android-games.md) · [Device communication catalogue](docs/device-communication.md)
 
-Run `python -m unittest discover -s tests -v` in the checkout after installing the package. See [test dependencies and platform notes](docs/project-handoff.md#reproduce-the-software-checks) for the full suite. Keep family exports, radio identifiers, app binaries and real captures outside Git. The tests use invented data.
+Start with the [offline checks](CONTRIBUTING.md#establish-a-baseline) or install the [additional test dependencies](CONTRIBUTING.md#component-checks) for the full suite. Keep family exports, radio identifiers, app binaries and real captures outside Git. The tests use invented data.

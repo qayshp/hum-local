@@ -72,7 +72,7 @@ This verifies local access to the Journal interface on that guest. It leaves dir
 
 ### Export the saved rows
 
-Use this path if you already have a consistent copy of an Android app database. Keep its original name and put any matching `-wal` or `-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps the saved profile and device fields, any deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)
+Use this path if you already have a consistent copy of an Android app database. Replace `private/` with a private working directory outside the repository and the original backup. Keep its original name and put any matching `-wal` or `-journal` from the same snapshot beside it. A missing write-ahead log can leave recent committed sessions out of the result. The extractor runs SQLite on a temporary copy and writes a new UTF-8 file. Each row keeps the saved profile and device fields, any deletion and test-session flags, and original `processed_data` text, including nulls. The output can contain family history, serial numbers and Bluetooth addresses. Use a private directory. [Extractor source](../hum_local/android_room.py)
 
 ```sh
 python -m hum_local.android_room private/com.kolibree.sdkws.db private/brushings.jsonl

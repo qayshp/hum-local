@@ -6,27 +6,31 @@ The replay tool takes a Hum Electric (HE1) Classic v2 brushing file and runs the
 
 ## Run in a disposable Android emulator
 
-Use a local copy of the verified 2.27.0 XAPK, Python 3.11 or newer, a JDK, Android platform API 35, SDK Build Tools 36.0.0 and an Android 16 ARM64 emulator. The build and replay were verified on Apple Silicon. The emulator should be offline, with Wi-Fi and mobile data disabled. Use its explicit serial from `adb devices`. Android Settings can turn on airplane mode. [Verified Android archive](android-archive-inventory.md) · [Android Emulator setup](https://developer.android.com/studio/run/emulator)
+Use a local copy of the verified 2.27.0 XAPK, Python 3.11 or newer, a JDK, Android platform API 35, SDK Build Tools 36.0.0 and an Android 16 ARM64 emulator. The build and replay were verified on Apple Silicon. The emulator should be offline, with Wi-Fi and mobile data disabled. Replace `SERIAL` throughout with the disposable guest identifier from `adb -P 5037 devices`. Confirm its name with `adb -P 5037 -s SERIAL emu avd name` before each run. If using `--adb` or `--adb-port`, substitute the same executable and server port in **both** checks. The [runner](../tools/android-model-lab/replay.py) checks the emulator and network state and can install or stop the lab package. An offline guest may still contain preserved account data. Never use a preserved guest. Android Settings can turn on airplane mode. [Verified Android archive](android-archive-inventory.md) · [Android Emulator setup](https://developer.android.com/studio/run/emulator)
+
+Run these POSIX examples from the checkout. Use a private, unsynced location outside it for `HUM_PRIVATE`. Set it again in each new terminal. The command needs a fresh APK output path.
 
 ```sh
-mkdir -p private
-python tools/android-model-lab/build.py "$HOME/Library/Android/sdk" private/hum-score-lab.apk
+umask 077
+HUM_PRIVATE="$HOME/HumLocal-private"
+mkdir -p "$HUM_PRIVATE"
+python tools/android-model-lab/build.py "$HOME/Library/Android/sdk" "$HUM_PRIVATE/hum-score-lab.apk"
 python tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 --output private/synthetic-score.json
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL --output "$HUM_PRIVATE/synthetic-score.json"
 ```
 
-Both builds display **Hum Local**. For `--lab-apk`, use the default build above. [Replay](../tools/android-model-lab/replay.py) uses `run-as` and `.ReplayActivity` in the debuggable package `org.humlocal.scorelab`. The [standalone build](../tools/android-model-lab/build.py) uses `org.humlocal.coach`, disables debugging and omits that activity. If both are installed, a successful lab run still exercises the diagnostic package. To verify the published APK, use its [file picker and exported score check](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator).
+Both builds display **Hum Local**. For `--lab-apk`, use the default build above. [Replay](../tools/android-model-lab/replay.py) uses `run-as` and `.ReplayActivity` in the debuggable package `org.humlocal.scorelab`. The [standalone build](../tools/android-model-lab/build.py) uses `org.humlocal.coach`, disables debugging and omits that activity from its manifest. If both are installed, a successful lab run still exercises the diagnostic package. To verify the published APK, use its [file picker and exported score check](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator).
 
-The default run uses the repository's invented Bluetooth recording. Reuse the built APK for further runs. The build tool creates a separate lab signing key beside the output and reuses it for subsequent builds in that folder. Keep both files in the private build folder. If ADB uses a custom server port or executable, pass `--adb-port` or `--adb`.
+The default run uses the repository's invented Bluetooth recording. Reuse the built APK for further runs. The build tool creates a local development key beside the output and reuses it across builds in that folder, including [standalone builds](android-standalone-coach.md#build-from-source). Keep both files in the private build folder.
 
 Add `--record` to score an original file saved from an HE1. The tool works on the copied recording. It leaves the brush and its queue alone. Run one replay at a time per emulator.
 
 ```sh
 python tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 \
-  --record private/saved-brushing.brush --output private/saved-coverage.json
-python -m hum_local.surfaces private/saved-coverage.json --checkup
-python -m hum_local.surfaces private/saved-coverage.json --passes
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL \
+  --record "$HUM_PRIVATE/saved-brushing.brush" --output "$HUM_PRIVATE/saved-coverage.json"
+python -m hum_local.surfaces "$HUM_PRIVATE/saved-coverage.json" --checkup
+python -m hum_local.surfaces "$HUM_PRIVATE/saved-coverage.json" --passes
 ```
 
 The result gives the Unix start time, the native processed duration, the whole-mouth coverage for the default five-second per-zone goal, the time the motor was active in the original recording and the source SHA-256. `processed_data` contains the native pass and quality fields. Hum Local independently recomputes the whole-mouth percentage from the serialized passes before emitting the result. Keep the input and output local if they describe an actual brushing.
@@ -35,13 +39,13 @@ The result gives the Unix start time, the native processed duration, the whole-m
 
 Use the portable backup containing original brush recordings. The separate [Recovered Colgate history report](iphone-coach.md#view-recovered-colgate-history) contains previously saved measurements and cannot supply raw recordings for this tool. Use a disposable guest because the tool stages a copy of the entire backup there during scoring.
 
-In Hum Coach on the iPhone, choose **History → Export history backup** and copy the resulting JSON to the Mac. Build the lab APK once using the emulator setup above. Start a dedicated Android 16 ARM64 emulator, turn on airplane mode, and turn off Wi-Fi if it stays enabled. Check its serial with Android SDK `adb devices`, then substitute that serial and the paths to your files below. This mode uses Python's standard library on the Mac.
+In Hum Coach on the iPhone, choose **History → Export history backup** and copy the resulting JSON to the Mac. Build the lab APK once using the emulator setup above. Start a dedicated Android 16 ARM64 emulator, turn on airplane mode, and turn off Wi-Fi if it stays enabled. Repeat the [guest identity checks](#run-in-a-disposable-android-emulator) with the SDK executable used below, then substitute the verified serial and your paths. This mode uses Python's standard library on the Mac.
 
 ```sh
 python3 tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
-  --adb "$HOME/Library/Android/sdk/platform-tools/adb" --serial emulator-5554 \
-  --lab-apk private/hum-score-lab.apk --phone-backup private/iphone-history.json \
-  --output private/iphone-history-scored.json
+  --adb "$HOME/Library/Android/sdk/platform-tools/adb" --serial SERIAL \
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --phone-backup "$HUM_PRIVATE/iphone-history.json" \
+  --output "$HUM_PRIVATE/iphone-history-scored.json"
 ```
 
 The command writes a new portable backup and prints only the counts. It scores confirmed Hum Electric HE1 recordings and keeps existing check-ups, original files, brush identities, family assignments, and timed observations. It leaves recordings from other models as originals. Add `--include-unlabeled-he1` only if you know the recordings without a model code came from Hum Electric HE1 handles.
@@ -55,7 +59,7 @@ For a SQLite archive created from a known Hum Electric HE1, install the Hum Loca
 ```sh
 python -m pip install .
 python tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
-  --lab-apk private/hum-score-lab.apk --serial emulator-5554 --archive private/electric.sqlite3
+  --lab-apk "$HUM_PRIVATE/hum-score-lab.apk" --serial SERIAL --archive "$HUM_PRIVATE/electric.sqlite3"
 ```
 
 The scorer processes distinct recordings and saves each successful result immediately. It skips existing scores and reports recordings with unsupported formats. Rerun the command after an interruption to resume. The score is attached inside the archive by the SHA-256 of the original CRC-bearing recording. The archive keeps the original bytes and capture receipts. A Classic file carries no brush model identifier, so use the HE1 model for archives from a confirmed HE1.
@@ -63,11 +67,11 @@ The scorer processes distinct recordings and saves each successful result immedi
 If the emulator runs on a different computer, export the original receipt, run the single-file scorer there, and attach its JSON report back to the original archive. The attachment checks the frame SHA-256 and CRC, timestamp, motor time and the coverage recomputed from all 16 surfaces.
 
 ```sh
-python -m hum_local.history_archive export private/electric.sqlite3 1 private/recording.brush
-python -m hum_local.history_archive attach-score private/electric.sqlite3 1 private/saved-coverage.json
+python -m hum_local.history_archive export "$HUM_PRIVATE/electric.sqlite3" 1 "$HUM_PRIVATE/recording.brush"
+python -m hum_local.history_archive attach-score "$HUM_PRIVATE/electric.sqlite3" 1 "$HUM_PRIVATE/saved-coverage.json"
 ```
 
-In the Windows history viewer, choose **Open source → Hum Local brushing archive** and select the scored SQLite file. Select a session to see the default coverage, model source and processed duration. Choose **View surface times** for the per-zone measurements. To combine the coverage with other family history, use `python -m hum_local.timeline --archive private/electric.sqlite3`. The CSV includes the default model percentage, source and model duration in milliseconds alongside the original motor-on time in seconds. The percentage uses the archive model's default five-second goal. [Windows history viewer](windows-quickstart.md#view-brushing-history)
+In the Windows history viewer, choose **Open source → Hum Local brushing archive** and select the scored SQLite file. Select a session to see the default coverage, model source and processed duration. Choose **View surface times** for the per-zone measurements. To combine the coverage with other family history, use `python -m hum_local.timeline --archive "$HUM_PRIVATE/electric.sqlite3"`. The CSV includes the default model percentage, source and model duration in milliseconds alongside the original motor-on time in seconds. The percentage uses the archive model's default five-second goal. [Windows history viewer](windows-quickstart.md#view-brushing-history)
 
 ## Verified results
 
