@@ -15,6 +15,8 @@ python tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
   --lab-apk private/hum-score-lab.apk --serial emulator-5554 --output private/synthetic-score.json
 ```
 
+Both builds display **Hum Local**. For `--lab-apk`, use the default build above. [Replay](../tools/android-model-lab/replay.py) uses `run-as` and `.ReplayActivity` in the debuggable package `org.humlocal.scorelab`. The [standalone build](../tools/android-model-lab/build.py) uses `org.humlocal.coach`, disables debugging and omits that activity. If both are installed, a successful lab run still exercises the diagnostic package. To verify the published APK, use its [file picker and exported score check](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator).
+
 The default run uses the repository's invented Bluetooth recording. Reuse the built APK for further runs. The build tool creates a separate lab signing key beside the output and reuses it for subsequent builds in that folder. Keep both files in the private build folder. If ADB uses a custom server port or executable, pass `--adb-port` or `--adb`.
 
 Add `--record` to score an original file saved from an HE1. The tool works on the copied recording. It leaves the brush and its queue alone. Run one replay at a time per emulator.

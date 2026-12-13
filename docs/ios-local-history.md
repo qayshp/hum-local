@@ -4,9 +4,9 @@
 
 ## What a real backup yielded
 
-On a Mac, the recovery tools found a populated `KLBrushing` table in one encrypted Finder backup. The export included dates, durations and links to profiles. Nearly every session had surface times. The original backup was preserved. This confirms that local recovery is possible when those files survived. It does not establish how much history the server held, what other backups contain, or whether the app retains the same files after a retirement screen.
+On a Mac, the recovery tools found a populated `KLBrushing` table in one encrypted Finder backup and left the original backup intact. Every recovered session had a duration and a profile link. All but one had times for all 16 surfaces. The remaining session lacked a surface payload, so its surface times are unknown. This result leaves open how much history the server held, what other backups contain and whether the app retains the same files after a retirement screen.
 
-For a sample matched to [Android Journal check-ups](export-fields.md#history-observed-in-the-mac-guest), the raw `duration` matched the displayed seconds. The stored `checkupAverage` did not consistently reproduce the displayed coverage percentage. Keep the original values. The tools convert only the explicitly named `durationMs` field from milliseconds and leave `duration` in its original units. [View the exported measurements in Hum Coach](iphone-coach.md#view-recovered-colgate-history)
+Every [Android Journal check-up](export-fields.md#history-observed-in-the-mac-guest) in the saved sample matched an iPhone row by timestamp, and raw `duration` matched the displayed seconds in each case. The sample covered one profile. It supplied no independent total for the account. The stored `checkupAverage` did not consistently reproduce the displayed coverage percentage. Keep the original values. The tools convert only the explicitly named `durationMs` field from milliseconds and leave `duration` in its original units. [View the exported measurements in Hum Coach](iphone-coach.md#view-recovered-colgate-history)
 
 ## What the archived app establishes
 
@@ -47,9 +47,17 @@ On the MacBook, the command recovered both files from unencrypted and encrypted 
 
 In Apple Devices, archive any relevant existing backup under **Manage Backups** first. To make a new one, connect and unlock the iPhone that used Colgate Connect. Select that iPhone, open **General**, choose the computer backup option, and click **Back Up Now**. Wait for the new backup time to appear. Use **Manage Backups** to archive the completed backup, then open **Show in Explorer** and note the backup folder path. Keep an existing encryption setting. An encrypted backup requires its original password, entered locally when prompted. [Apple's Windows backup steps](https://support.apple.com/en-us/108967) · [Find and archive a backup](https://support.apple.com/en-gb/108809)
 
-Extract the Windows bundle whose filename ends in `-iphone-recovery.zip`. Open **iPhone Recovery.cmd**, choose a completed Apple Devices or iTunes backup, then choose where to save the recovered records. The list includes backups found in the standard Windows locations. Use **Choose folder…** to select the exact directory shown by Explorer if it is stored elsewhere. [Windows downloads](https://github.com/qayshp/hum-local/releases)
+Extract the Windows bundle whose filename ends in `-iphone-recovery.zip`. Open **iPhone Recovery.cmd**, choose a completed Apple Devices or iTunes backup, then choose where to save the recovered records. [Windows downloads](https://github.com/qayshp/hum-local/releases)
+
+The [backup picker](../hum_local/ios_recovery_window.py) checks immediate subfolders of `%USERPROFILE%\Apple\MobileSync\Backup` and `%APPDATA%\Apple Computer\MobileSync\Backup` for both `Manifest.plist` and `Manifest.db`. It skips inaccessible folders and sorts by the modification time of `Manifest.db`. Confirm the last successful backup time in Apple Devices. If the list is empty or an archived copy is elsewhere, use **Choose folder…** and select the folder containing those two files.
 
 Select **Recover brushing records**. Enter the existing backup password if the backup is encrypted. Choose a database if the app finds multiple populated candidates. If an older database cannot be opened, retry with the option to upgrade a temporary copy. The tool creates a new `Colgate iPhone history` folder inside the destination you chose and writes the brushing and profile exports there. Use **View recovered brushings** to open the results on Windows, or **Save report for iPhone** to prepare a file for Hum Coach. [Open the report in Hum Coach](iphone-coach.md#view-recovered-colgate-history)
+
+**Save report for iPhone** preserves the stored profile IDs and leaves people unassigned. A roster selected in the history viewer applies only there. To include names, [check the profile links](#review-profile-links-before-assigning-history), [map the exact export in a private roster](#combine-iphone-rows-with-local-brush-history), then run this from the extracted bundle with your own paths and a new report filename.
+
+```powershell
+.\runtime\python.exe -I -X utf8 -m hum_local.ios_history_report "C:\private\iphone-brushings.jsonl" "C:\private\family-report.json" --roster "C:\private\family-roster.json"
+```
 
 The bundle includes its own Python, x64 Node.js, Realm reader, and encrypted-backup reader. Recovery runs locally using the existing backup. Keep the two exported files in a local folder you use for private records.
 

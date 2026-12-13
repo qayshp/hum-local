@@ -6,7 +6,9 @@
 
 All three [HE1 handles tested on Windows](bluetooth.md#discovery) reported hardware **3.2** and firmware **2.0.18**. One was reported never paired. That makes a factory-installed copy plausible. We cannot establish how any handle got that version, whether it was ever offered over the air, or whether it was the final release. These observations cover HE1 only.
 
-The version read returns 17 bytes. The inventory also shows the vendor update service (02) and Nordic service FE59. The [Nordic device firmware update (DFU) library](https://github.com/nordicsemi/IOS-DFU-Library) describes sending an update to the device. We found no corresponding operation to export the installed program. The [brushing file commands](android-ble.md#file-transfer-for-he1-and-hb1) retrieve queued recordings. No firmware file type was identified there.
+The version read returns 17 bytes. On all three handles in normal mode, vendor service `02` exposed characteristic `02` with **write** only. Nordic service `FE59` exposed `8ec90003-f315-4f60-9fb8-838830daea50` with **write** and **indicate**. Neither characteristic exposed a GATT read. These are service discovery results only. We did not exercise either update interface or inspect bootloader mode.
+
+The [Nordic device firmware update (DFU) library](https://github.com/nordicsemi/IOS-DFU-Library) describes sending an update to the device. We found no corresponding operation to export the installed program. The [brushing file commands](android-ble.md#file-transfer-for-he1-and-hb1) retrieve queued recordings. No firmware file type was identified there.
 
 Use the [ordinary connection check](brush-setup.md#check-the-connection) to record a version. Avoid entering update mode or resetting a working brush for preservation. Direct hardware recovery remains untested. It depends on the exact board, controller and whether it permits a non-destructive read.
 

@@ -18,6 +18,8 @@ Live observation requires Bluetooth on the Windows PC. The demos and local histo
 
 Check **Spoken cues** in the coach or garden to hear each area and the two-minute cue using an installed Windows voice. Cues start off each time you open the window. To try the spoken demo, run `.\runtime\python.exe -I -m hum_local.coach --demo --speak` from PowerShell in the extracted folder.
 
+The accelerated Windows ARM64 demo generated all four area prompts and the two-minute cue locally. Playback was simulated. Audible output and timing alongside a real motor still need a listening test.
+
 The garden grows one of four flowers during each 30-second brushing prompt. Growth pauses when the motor stops, and the next brushing starts a fresh garden. Flowers reflect observed motor time only. Saving garden observations is optional. To save them, run the following from PowerShell in the extracted folder.
 
 ```powershell
@@ -134,3 +136,13 @@ Run the following in a Windows checkout on a machine that can run the target exe
 ```
 
 The builder verifies the full official Python 3.14.10 runtime ZIP digest and the Python Software Foundation's signature on the extracted executable. Dependencies are installed from pinned wheels with required hashes. The ZIP includes its third-party notices in the runtime and package metadata. [Python install manager runtime index](https://www.python.org/ftp/python/index-windows.json)
+
+The example makes the basic ZIP. For a build like the previews, add `-WithIphoneRecovery -SourceCommit (git rev-parse HEAD)` to that command in a clean checkout. The first option bundles the [iPhone reader](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#build-the-portable-recovery-bundle). The second checks the revision and working tree and writes `build-info.json`. Use a fresh work directory for each build.
+
+To test an extracted package, run this from the matching source checkout with `$bundle` set to the extracted folder. The isolated interpreter loads the packaged app while discovery reads the test files from the checkout.
+
+```powershell
+& "$bundle\runtime\python.exe" -I -X utf8 -m unittest discover -s tests -p 'test_history_collection*.py' -v
+```
+
+On Windows 11 ARM64, all ten combined-history tests passed for each [preview 2](https://github.com/qayshp/hum-local/releases/tag/v0.1.0-preview.2) ZIP at `4c41764`. The x64 package ran under emulation. Synthetic tests covered reopening source lists, changing rosters and exporting the correct original when two archives shared a receipt number.

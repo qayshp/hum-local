@@ -12,7 +12,7 @@ On December 2, 2026, a Windows ARM64 scan received a device name starting with H
 
 Later that day the owner placed three charging family handles near the same Windows laptop. Each advertised model code 6 and accepted a normal GATT connection. On all three, separate reads of the GAP name and the vendor's name parameter agreed. Each returned a distinct serial. The account's selected color can be changed, and the user can also edit the handle name. A color word in the name identifies the user's label. The app can default the displayed color to blue when a stored selection is absent (`fb0.g.a/b`).
 
-All three handles reported firmware **2.0.18**, hardware **3.2**, and the same 17-byte version record. The owner described two as previously configured and one as never paired with a phone. All three returned [sensor calibration replies](clock-calibration.md#read-a-handles-motion-calibration). The file-service count was stable across repeated connections on each handle, including two nonempty queues and one empty queue. No file was selected or streamed. These checks leave factory setup, recording on an unconfigured handle and transfer between users unverified.
+All three handles reported firmware **2.0.18**, hardware **3.2**, and the same 17-byte version record. The owner described two as previously configured and one as never paired with a phone. All three returned [sensor calibration replies](clock-calibration.md#read-a-handles-motion-calibration). The file-service count was stable across repeated connections that evening. Two queues were nonempty and one was empty. The highest count exceeded 90 Classic files on both reads. No file was selected or streamed, so the age and readability of those files, the queue capacity and the behavior when full remain unknown.
 
 ### Non-destructive device information reads
 
@@ -27,19 +27,25 @@ The three GATT inventories matched. Each exposed sensors (01), OTA update (02), 
 
 Run `python -m hum_local info BRUSH_ID` for the name, decoded versions, battery state and pending count. Add `--serial` when you need a stable local identifier. If the manufacturer advertisement is unavailable, the command preserves the raw battery reply because the rechargeable and replaceable-battery models use different fields. Check the `errors` field on partial results. A null `pending_classic_brushings` means the count is unknown.
 
-During the docked test, the percentage on one handle increased over successive reads. The other two remained near full. Byte 4 stayed set on all three, so the change in percentage supplied the stronger evidence of active charging. The Android settings formatter `wb0.z.i` preserves the numeric percentage. Its icon selectors `wb0.z.b/n` use their highest bucket above 75%. The handle's physical charge-light thresholds remain unverified.
+During the docked test, one handle rose from 78% to 79% while the other two stayed at 97%. Byte 4 stayed set on all three, so the change in percentage supplied the stronger evidence of active charging. The Android settings formatter `wb0.z.i` preserves the numeric percentage. Its icon selectors `wb0.z.b/n` use their highest bucket above 75%. The handle's physical charge-light thresholds remain unverified.
 
 ### What a zero count tells us
+
+On December 2 the HE1 reported as never paired had a factory-style name and an empty queue. A different HE1 reported pending files twice that day, then zero on December 3. Its Windows identifier, configured name and versions matched. Two separate open/count/close sessions each returned the complete count reply `01 00 00 00`. We have no trace of the intervening change or file timestamps to match against the recovered phone history.
 
 A successful zero count on the Classic file service means the handle reported no pending Classic files at that moment. Colgate described ten days of offline storage. That description leaves the behavior of a never-configured handle open. The signed Android app sets the handle's UTC clock on a normal connection (`tt0.n2.g0`). Whether the firmware requires that clock or a profile assignment before saving its first brushing remains unverified. Android also filters out records shorter than ten seconds after retrieving them. That later phone-side filter cannot establish why the handle's own queue is empty. [Colgate's description of offline brushing](https://www.colgatepalmolive.com/en-us/news/smartest-toothbrush)
 
 The Android code interprets two one-byte device parameter queries on supported HE1 firmware. It reads `3F` as the current app-install owner marker and `32` as the profile identifier, both little-endian 32-bit values. The app treats owner marker zero as a wildcard and profile ID 1 as shared mode. Both fields can change during setup and recovery. Neither supplies a history of past phone connections or establishes who made a stored recording. Hum Local's `info` command leaves these fields alone. Keep the raw identifiers private. Android references include `tt0.n2.C2`, `dt0.b`, `nt0.i.A` and `nt0.h`.
+
+The December 2 follow-up attempts to check owner and profile timed out on all three handles. A separate scan captured no usable owner field. The logs cannot tell whether either query reached the handle. Both identifiers remain **unknown**, even on the handle with the factory-style name. The observed zero was a file count. [Read-only inspection work](https://github.com/qayshp/hum-local/issues/3)
 
 ## Check a family roster
 
 The family status command uses the same `people` and `handles` entries as the family timeline. Add an optional `bluetooth_id` to a handle with a custom alias. Copy the identifier from `python -m hum_local scan --seconds 20` on the computer that will run the status check. Windows and Linux typically report a Bluetooth address. macOS reports a device UUID used on that Mac. If you already use a `hum-…` capture folder generated by the coach on this computer, use that folder name as the handle ID. Keep your roster private when it contains Bluetooth identifiers.
 
 You can save the `model_code` from a verified scan of that same handle. When a later advertisement lacks its model byte, the status check can use the saved code to interpret its battery reply. The report identifies the model source as `advertisement` or `roster`.
+
+The [status reader](../hum_local/family_status.py) ignores the `serial` and `windows_ble_address` notes in early Windows inventories. Use `bluetooth_id` for matching a custom alias. The [generated capture alias](../hum_local/transport.py) also derives from the local Bluetooth identifier. A serial can help you check a handle manually, but the software cannot yet [match it across computers](https://github.com/qayshp/hum-local/issues/4).
 
 This example uses invented aliases and an example Bluetooth address. The third handle is reserved for later registration.
 
@@ -56,7 +62,9 @@ Bring the handles within range, wake them and keep other phones from connecting.
 python -m hum_local.family_status private/family-roster.json --seconds 20
 ```
 
-The JSON report uses person and handle aliases. It shows firmware, hardware, supported battery information, and the pending brushing count when those reads succeed. The brush's charging flag can stay set at full charge, so compare percentage readings over time to check for active charging. Unassigned Hum devices contribute only to an aggregate count. The pending count uses the queue-count operation. On Classic models the command opens a file session, reads the count, and closes the session.
+The JSON report uses person and handle aliases. It shows firmware, hardware, supported battery information, and the pending brushing count when those reads succeed. Unassigned Hum devices contribute only to an aggregate count. On Classic models the command opens a file session, reads the count, and closes the session.
+
+The December 3 Windows test roster had five people and six handle entries, including a replacement and its predecessor. Three entries had verified Bluetooth identifiers. One partial result had versions and a count but no model or battery percentage. A later reading on another handle used its saved model code to decode the battery. The scan also detected an unassigned Hum while a registered handle was missing. There was no basis to link the two.
 
 The desktop timeline assigns all captures under one handle alias to one person when you apply a roster. If a handle changes hands, keep the previous captures and roster together. Use a fresh alias for future captures or leave mixed records unassigned. Each Bluetooth identifier can appear only once in a status roster. Editing a roster changes local attribution only.
 

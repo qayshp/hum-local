@@ -56,7 +56,7 @@ python -m hum_local.stored_file private/test-brushing/first.brush
 
 The first connection checks for exactly one pending file and saves the selected bytes after CRC verification. The next connection checks the count and repeats the read into a second file. A third connection checks the final count. The selector also rechecks the count within each transfer session. The probe omits command `04`. It stops after an unexpected count or transfer warning and keeps any verified bytes it has saved.
 
-A `repeatable` report means the count was one at all three checkpoints, and both saved files had matching SHA-256 digests. This validates the combined read, close and reconnect sequence for the tested record and firmware. It gives no evidence about the effect of `04` or whether the firmware can expose the next queued record. The three-connection probe passed with a simulated GATT peripheral. A December 2, 2026 count on the spare HE1 (firmware 2.0.18) returned zero on Windows. The disposable brushing trial is pending.
+A `repeatable` report means the count was one at all three checkpoints, and both saved files had matching SHA-256 digests. This validates the combined read, close and reconnect sequence for the tested record and firmware. It gives no evidence about the effect of `04` or whether the firmware can expose the next queued record. The three-connection probe passed with a simulated GATT peripheral. The [physical Windows checks](bluetooth.md#what-a-zero-count-tells-us) only counted files. Confirm a spare's queue is empty immediately before the [disposable brushing trial](hardware-trial.md), which remains pending.
 
 ### Checking whether selection can reach a second record
 

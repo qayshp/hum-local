@@ -8,7 +8,7 @@ The Hum Local preview targets ARM64 devices with Android 15 or later. It uses Bl
 | The APK and a verified Colgate Connect 2.27.0 XAPK | Import the model to enable coaching and scoring. Try [the synthetic recording](#score-a-saved-recording) without connecting a brush. |
 | History in the retired Colgate app | Preserve the existing installation and look for [saved database copies or exports](export-fields.md). Hum Local cannot access Connect's private files or retrieve account history. |
 
-The XAPK supplies the original model and executable code. Select it as a file inside Hum Local without installing or launching Colgate Connect. [Archive identity and expected hashes](android-releases.md) · [Local data clearing in Connect](android-retirement-test.md)
+**Keep a private copy of the original 2.27.0 XAPK outside the app.** Select it as a file inside Hum Local without installing or launching Colgate Connect. The [importer](../tools/android-model-lab/CoachArchive.java) verifies the size and SHA-256 of the whole archive, the base APK, the ARM64 split and the native library. Repacking the same APKs can change the archive hash and fail import. Hum Local keeps the base APK and native library in its no-backup directory. History and recording exports omit the engine, so a fresh installation needs the original XAPK again. [Archive identity and expected hashes](android-releases.md) · [Local data clearing in Connect](android-retirement-test.md)
 
 ## Install the Android preview
 
