@@ -14,14 +14,41 @@ The package is built and checked. The two decisions in the next section are your
 | Unpacked files | 15 (12 bundles, `README.md`, `manifest.json`, `SHA256SUMS`) |
 | Bundle bytes | 149,727,442 |
 | Checksum file | `dist/colgate-unity-assets-2026-12-13/SHA256SUMS`, 14 lines |
-| Release notes | `dist/release-notes.md` |
-| Build command | `python3 -B -S private/make_release.py` |
+| Release notes | `docs/unity-assets-release-notes.md` |
+| Build command | `python3 -B -S tools/build_unity_asset_release.py` |
 | Release tag | `unity-assets-2026-12-13` |
 | Archive identifier | `colgate-connect-unity-assets-2026-12-13` |
 
-`private/make_release.py` reads `evidence/unity-asset-bundles.json` and `private/colgate-unity-assets/`. It stops on the first wrong size, SHA-256 or `UnityFS` header. It writes fixed timestamps and a sorted file order, so a rebuild gives the same ZIP.
+`tools/build_unity_asset_release.py` reads `evidence/unity-asset-bundles.json` and `private/colgate-unity-assets/`. It stops on the first wrong size, SHA-256 or `UnityFS` header. It writes fixed timestamps and a sorted file order, so a rebuild gives the same ZIP.
 
-`dist/` is in `.gitignore`. The ZIP is not in the branch, in PR #9 or in Git history.
+The script and the [release notes](unity-assets-release-notes.md) are tracked, so a clone can rebuild the package. The bundles and the ZIP are not tracked: `private/` and `dist/` are in `.gitignore`.
+
+## Build from a clone
+
+A clone has no bundles. Download the 12 recorded URLs into the paths the script expects:
+
+```sh
+python3 - <<'PY'
+import json, pathlib, urllib.request
+
+root = pathlib.Path("private/colgate-unity-assets")
+evidence = json.load(open("evidence/unity-asset-bundles.json"))
+for platform in ("ANDROID", "IOS"):
+    for bundle in evidence["bundles"][platform]:
+        target = root / platform.lower() / f"{bundle['game']}_{bundle['bundle']}"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(bundle["url"], target)
+        print(target, target.stat().st_size)
+PY
+```
+
+Then build:
+
+```sh
+python3 -B -S tools/build_unity_asset_release.py
+```
+
+It prints the ZIP size and SHA-256, and stops on a bad download. The 12 CDN URLs were live on 2026-12-13. If they are gone, use the published ZIP as the copy.
 
 ## Decide before you publish
 
@@ -69,7 +96,7 @@ gh release create unity-assets-2026-12-13 \
   dist/colgate-unity-assets-2026-12-13/SHA256SUMS \
   --repo qayshp/hum-local \
   --title "Colgate Connect Unity assets (2026-12-13)" \
-  --notes-file dist/release-notes.md
+  --notes-file docs/unity-assets-release-notes.md
 ```
 
 The command makes the tag from the default branch, opens a draft release, uploads both assets and then publishes the release. Add `--draft` to stop before it is public. Publish the draft from the web page when you are ready.
@@ -83,7 +110,7 @@ The tag points at `main` as it is when you run the command. Merge PR #9 first if
 1. Open <https://github.com/qayshp/hum-local/releases/new>.
 2. Set the tag to `unity-assets-2026-12-13` and the target to `main`.
 3. Set the title to `Colgate Connect Unity assets (2026-12-13)`.
-4. Paste `dist/release-notes.md` into the description.
+4. Paste `docs/unity-assets-release-notes.md` into the description.
 5. Attach `dist/colgate-unity-assets-2026-12-13.zip` and `dist/colgate-unity-assets-2026-12-13/SHA256SUMS`.
 6. Press **Publish release**.
 

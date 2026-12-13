@@ -297,7 +297,7 @@ gh release create unity-assets-2026-12-13 \
   --notes-file docs/unity-asset-recovery.md
 ```
 
-**Prepared package, not published.** The ZIP is built at `dist/colgate-unity-assets-2026-12-13.zip`: **149,778,474 bytes**, SHA-256 `62ebc6930c7957e970eaca2413aa39aeebe65ac80113a7da24f1b955d762909f`. It holds 15 files and the same 149,727,442 bundle bytes. `SHA256SUMS` has 14 lines, and every line passed `sha256sum -c` after an unzip. The [release steps](unity-assets-release.md) give the exact commands, the rights and credential decisions, and the Internet Archive collection limit. The `gh` command changes a public release. Check the repository policy and get approval before running it.
+**Prepared package, not published.** The ZIP is built at `dist/colgate-unity-assets-2026-12-13.zip`: **149,778,474 bytes**, SHA-256 `62ebc6930c7957e970eaca2413aa39aeebe65ac80113a7da24f1b955d762909f`. It holds 15 files and the same 149,727,442 bundle bytes. `SHA256SUMS` has 14 lines, and every line passed `sha256sum -c` after an unzip. The ZIP comes from the tracked build script `tools/build_unity_asset_release.py`, which reads the gitignored `private/colgate-unity-assets/`. The [release steps](unity-assets-release.md#build-from-a-clone) say how to download the 12 bundles and rebuild. The same page gives the exact publish commands, the rights and credential decisions, and the Internet Archive collection limit. The `gh` command changes a public release. Check the repository policy and get approval before running it.
 
 These are Colgate's assets. Preserve them for research and check redistribution rights before a public release. Keep the catalog credential in this historical record; it is app-level and does not grant account access.
 
