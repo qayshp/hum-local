@@ -124,7 +124,9 @@ S3 returns 403 for a missing key when the caller cannot list the bucket, so thes
 
 The v3 catalog is a compatibility check, not a file server. The inputs in the app code are model, hardware, serial and installed firmware. It answers with a link, filename and checksums for the files. The live route adds one more requirement: a user access token in `x-access-token`.
 
-That makes four conditions for a download: a signed-in account, a valid app signature, the brush identity fields, and a live link in the answer. We have the second condition. We lack the first, and we have no serial.
+That makes four conditions for a download: a signed-in account, a valid app signature, the brush identity fields, and a live link in the answer. We have the second condition. On December 13 a serial was reported from the search; it is not recorded here. We lack only a signed-in account token.
+
+[The request recipe](firmware-catalog-request.md) gives the exact URL, headers, signing check and a tool that sends the candidate forms. A token holder can make the call without sharing the token.
 
 ## Failed paths
 
@@ -143,8 +145,8 @@ That makes four conditions for a download: a signed-in account, a valid app sign
 
 ## Next useful checks
 
-1. **A signed-in account token.** Log in with the app or the OAS token route, read the access token from the client, and send it as `x-access-token` with the signed request. Success condition: HTTP 200 or 204 with a JSON body. Do not share the password; a token is enough. Accounts may already be deleted.
-2. **A recorded serial.** The response may differ by serial. A serial from a handle the owner keeps is enough. Treat it as private data.
+1. **A signed-in account token.** Log in with the app or the OAS token route, read the access token from the client, and send it as `x-access-token` with the signed request. Success condition: HTTP 200 with a JSON body, or 204 for a current brush. Do not share the password; a token is enough. Accounts may already be deleted. The ready request and a signing self-test are in [the request recipe](firmware-catalog-request.md).
+2. **A recorded serial.** The response may differ by serial. A serial was reported on December 13 from the search. It is not recorded here; pass it at call time. The four-input variants are in [the request recipe](firmware-catalog-request.md).
 3. **A phone that once updated a brush.** Look for `kolibree_cached_files/` in the Android app data, or for the iOS update cache. Success condition: a ZIP or `.bin` with a Nordic manifest or a version string. Keep the original and its SHA-256.
 4. **A token from the signed-in emulator.** The December 11 emulator still holds the app data. Read `accounts.access_token` from `com.colgate.hum` in that emulator, then send it as `x-access-token`. A proxy capture of the app's own update request carries the same header if the database is gone.
 5. **Ask the vendor.** Baracoda and Colgate are the rights holders. A preservation request is the only path that can produce an authorised image.
