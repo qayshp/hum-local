@@ -1,6 +1,6 @@
 # Hum Local project handoff
 
-**Checkpoint on December 13, 2026** at [2a25723](https://github.com/qayshp/hum-local/commit/2a25723d22fd8689301783dc201213f69adeb524). The US account deadline has passed. For everyday use start with [preserving history](retirement.md) or [using a new or previously connected brush](brush-setup.md). No Colgate account is required for ordinary powered brushing or local file recovery.
+**Checkpoint on December 13, 2026** at [f97491d](https://github.com/qayshp/hum-local/commit/f97491d85d95146f13c82b0da110f5c3ae8137bf). The US account deadline has passed. For everyday use start with [preserving history](retirement.md) or [using a new or previously connected brush](brush-setup.md). No Colgate account is required for ordinary powered brushing or local file recovery.
 
 **Resuming development?** [Compare your checkout with upstream and run the offline baseline](../CONTRIBUTING.md#establish-a-baseline). At review time GitHub had only `main`, [eight open issues](https://github.com/qayshp/hum-local/issues), [no PRs](https://github.com/qayshp/hum-local/pulls) and three prereleases. [Actions](https://github.com/qayshp/hum-local/actions) showed dependency graph runs, no project test workflow. Recheck those sources before assuming work is unclaimed. For a no-hardware task see [the state inspector](#roadmap). For stock app research go directly to [preservation evidence and leads](preservation-handoff.md).
 
@@ -49,7 +49,11 @@ On December 13, a clean Git archive of `2a25723` on Apple Silicon macOS 27.2.1 r
 
 Both Android variants built locally with development keys, JDK 21.0.2, SDK 35 and Build Tools 36.0.0. The three entries compared between the standalone build and the release APK were byte-identical — `AndroidManifest.xml`, `classes.dex` and `assets/hum-local-live-callback.dex`. Development signing produces a different APK. A matching version label cannot authenticate an installed build.
 
-Windows execution, Android runtime, authenticated services, private history imports, hardware and motion accuracy were **not** retested. Use the linked guides for prior platform results. Passing synthetic tests alone cannot verify a real brush, a particular backup or server completeness.
+A separate December 13 run on Windows 11 ARM64 used a clean Git archive of `f97491d` and synthetic inputs. All 374 Python tests passed without skips on native CPython 3.12.10 with Tk 8.6, Bleak 3.1.0, the encrypted-backup extra and the same research package versions as the Mac. One `ResourceWarning` came from the [synthetic pause comparison](../tests/test_stored_alignment.py). The nested test fixture’s `doCleanups()` returned false in isolation and garbage collection removed its temporary directory.
+
+The four reader tests passed with preview 2’s x64 Node 24.18.0 and Realm 20.2.0. Both preview 2 ZIPs passed the ten combined-history tests again. See [PowerShell export checks](windows-quickstart.md#capture-and-export-from-powershell) and the [archive score round trip](android-offline-scorer.md#verified-results).
+
+These reviews did not retest Android runtime behavior, authenticated services, private history imports, hardware or motion accuracy. Passing synthetic tests alone cannot verify a real brush, a particular backup or server completeness.
 
 ## Coordinate work across computers
 

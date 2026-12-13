@@ -64,11 +64,23 @@ python tools/android-model-lab/replay.py /path/to/2.27.0.xapk \
 
 The scorer processes distinct recordings and saves each successful result immediately. It skips existing scores and reports recordings with unsupported formats. Rerun the command after an interruption to resume. The score is attached inside the archive by the SHA-256 of the original CRC-bearing recording. The archive keeps the original bytes and capture receipts. A Classic file carries no brush model identifier, so use the HE1 model for archives from a confirmed HE1.
 
-If the emulator runs on a different computer, export the original receipt, run the single-file scorer there, and attach its JSON report back to the original archive. The attachment checks the frame SHA-256 and CRC, timestamp, motor time and the coverage recomputed from all 16 surfaces.
+When scoring on another device, work on a copy of the SQLite archive. Export the recording for a receipt, score it with the single-file command above or the [Android file picker](android-standalone-coach.md#score-a-saved-recording), then bring the JSON report back and attach it to the same receipt. The attachment checks the frame SHA-256 and CRC, timestamp, motor time and the coverage recomputed from all 16 surfaces.
 
 ```sh
-python -m hum_local.history_archive export "$HUM_PRIVATE/electric.sqlite3" 1 "$HUM_PRIVATE/recording.brush"
+python -m hum_local.history_archive export "$HUM_PRIVATE/electric.sqlite3" 1 "$HUM_PRIVATE/saved-brushing.brush"
+# Score saved-brushing.brush and bring back saved-coverage.json before continuing.
 python -m hum_local.history_archive attach-score "$HUM_PRIVATE/electric.sqlite3" 1 "$HUM_PRIVATE/saved-coverage.json"
+```
+
+From the extracted Windows preview, use PowerShell with your own private folder. Find the receipt’s `id` with `inspect` and substitute it for `1` in `export` and `attach-score`.
+
+```powershell
+$folder = 'C:\private\he1'
+$db = Join-Path $folder 'electric.sqlite3'
+.\runtime\python.exe -I -X utf8 -m hum_local.history_archive inspect $db
+.\runtime\python.exe -I -X utf8 -m hum_local.history_archive export $db 1 "$folder\saved-brushing.brush"
+# Score saved-brushing.brush and bring back saved-coverage.json before continuing.
+.\runtime\python.exe -I -X utf8 -m hum_local.history_archive attach-score $db 1 "$folder\saved-coverage.json"
 ```
 
 In the Windows history viewer, choose **Open source → Hum Local brushing archive** and select the scored SQLite file. Select a session to see the default coverage, model source and processed duration. Choose **View surface times** for the per-zone measurements. To combine the coverage with other family history, use `python -m hum_local.timeline --archive "$HUM_PRIVATE/electric.sqlite3"`. The CSV includes the default model percentage, source and model duration in milliseconds alongside the original motor-on time in seconds. The percentage uses the archive model's default five-second goal. [Windows history viewer](windows-quickstart.md#view-brushing-history)
@@ -82,6 +94,8 @@ The short recording produced the same pass JSON and check-up using either normal
 In the archive workflow, the offline model scored two distinct invented receipts at 15% each. A repeated copy of the first recording shared its score, and a second brush archive with the same bytes stayed unscored. Rerunning the scorer reused both saved scores. The combined timeline kept the separate 16-second motor-on time and 15.5-second model duration for each scored row. The original CRC-bearing bytes still matched their receipts.
 
 The published Windows ARM64 preview runtime attached an earlier standalone Android export to a new archive holding the exact 320-byte preview fixture. Its timeline reported 16 seconds motor-on, 15% coverage and 15.5 seconds processed. Exporting the original from the scored receipt returned byte-identical data. [Preview fixture and validation](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator)
+
+On December 13, 2026, both preview 2 packages (`4c41764`) on Windows 11 ARM64 passed the export and attachment steps above using the [synthetic archive test](../tests/test_timeline_archive.py). The supplied score fixture gave 8% with 16 seconds motor-on and 15.5 seconds processed. The original bytes still matched on export. This checked the Windows commands without running the Android model.
 
 The Mac phone-backup command added one check-up to a synthetic mixed-model backup in identified-only mode and two with the older-recording option. Both scored files matched the corresponding standalone Android exports byte for byte. The iPhone restore code and Windows viewer had independently verified both files. The Mac command kept the input and an existing destination file intact. Invalid input published no new backup, and test runs left no per-run files in the emulator. The diagnostic also replayed the existing single-file and live-motion fixtures successfully.
 

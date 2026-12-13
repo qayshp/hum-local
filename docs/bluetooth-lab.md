@@ -6,7 +6,7 @@ The peripheral starts with an empty queue and sends 32 seconds of motor-on, a on
 
 ## Run on an isolated Linux host
 
-Use a disposable Linux VM or WSL distribution with writable `/dev/vhci`, permission to manage its virtual controller, and no existing Bluetooth adapters or daemon. The host also needs `dbus-daemon`, `busctl`, and the BlueZ `bluetoothd` executable. The script starts BlueZ on a private D-Bus socket, uses temporary state and configuration directories, and stops its own processes on exit.
+Use a disposable Linux VM or WSL distribution with writable `/dev/vhci`, permission to manage its virtual controller, and no existing Bluetooth adapters or daemon. The host also needs `pgrep`, `dbus-daemon`, `busctl`, and the BlueZ `bluetoothd` executable. The [script](../tools/bluetooth-lab/run-bluez.sh) uses `pgrep` to check for an existing daemon and its private bus policy allows the Linux `root` user. The script starts BlueZ on a private D-Bus socket, uses temporary state and configuration directories, and stops its own processes on exit.
 
 ```sh
 python3 -m venv .venv
@@ -20,7 +20,9 @@ To test the paired capture, add `--motion-hand right` or `--motion-hand left`. T
 
 ## Verified on December 3, 2026
 
-On WSL Ubuntu 24.04 ARM64 with Linux 6.6 and BlueZ 5.72, the published script opened five marker-verified connections. The timer reported 35.017 seconds of motor-on and a 1.008-second pause. It prompted Upper right at the start and Upper left at 30.120 seconds. The queue went from zero to one and reported one before, between, and after two complete reads. Both 604-byte downloads matched the synthetic SHA-256 `41e2cbe0d3c8274eb7e5f98cc633bc6c74132f7559e93a886168e38ef7db47a4`. A separate run's command log recorded two downloads and zero erase requests. The virtual adapter and temporary Bluetooth processes were gone after each run.
+The WSL Ubuntu 24.04 ARM64 run used Linux 6.6 and BlueZ 5.72. The checkout was on the Windows drive. `BLUEZ_DAEMON` pointed to an extracted Linux `bluetoothd` and `PYTHONPATH` to temporary Linux dependencies. When sharing a checkout, choose a separate path for the Linux virtual environment above to avoid reusing a Windows `.venv`.
+
+The published script opened five marker-verified connections. The timer reported 35.017 seconds of motor-on and a 1.008-second pause. It prompted Upper right at the start and Upper left at 30.120 seconds. The queue went from zero to one and reported one before, between, and after two complete reads. Both 604-byte downloads matched the synthetic SHA-256 `41e2cbe0d3c8274eb7e5f98cc633bc6c74132f7559e93a886168e38ef7db47a4`. A separate run's command log recorded two downloads and zero erase requests. The virtual adapter and temporary Bluetooth processes were gone after each run.
 
 The stored [pause comparison](stored-calibration.md#compare-internal-pauses-before-choosing-label-offsets) reported matching pause and resume edges for the published script's run. The compatible offset fell between 1.739 and 2.281 seconds from the beginning of the live log, given a 50 ms host-delay allowance and 250 ms of uncertainty on either side of each stored sample boundary. These allowances are test inputs.
 

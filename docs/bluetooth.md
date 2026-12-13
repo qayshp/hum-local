@@ -66,7 +66,7 @@ The JSON report uses person and handle aliases. It shows firmware, hardware, sup
 
 The December 3 Windows test roster had five people and six handle entries, including a replacement and its predecessor. Three entries had verified Bluetooth identifiers. One partial result had versions and a count but no model or battery percentage. A later reading on another handle used its saved model code to decode the battery. The scan also detected an unassigned Hum while a registered handle was missing. There was no basis to link the two.
 
-The desktop timeline assigns all captures under one handle alias to one person when you apply a roster. If a handle changes hands, keep the previous captures and roster together. Use a fresh alias for future captures or leave mixed records unassigned. Each Bluetooth identifier can appear only once in a status roster. Editing a roster changes local attribution only.
+Each Bluetooth identifier can appear only once in a status roster. Editing a roster changes local attribution only. Before reassigning a handle, [separate live captures and SQLite history](brush-setup.md#keep-two-users-history-separate).
 
 | Status | Meaning |
 | --- | --- |

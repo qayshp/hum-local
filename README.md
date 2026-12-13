@@ -131,22 +131,22 @@ If `inspect` shows service 05 and **no** file-command characteristic on service 
 Open `History.cmd` from Windows preview 2 to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
 
 - **Open source** shows one source. Use **Add source** to view it alongside sources already open. You can combine Hum Local CSVs, capture folders, saved brushing or check-up archives, Hum Coach backups, recovered Colgate iPhone history, Apple Health exports, Apple Watch stores, and Android history.
-- **Source lists** saves and reopens the selection of files and the active roster. Keep the source files with the list. Each session keeps the link to its original file, so you can still export recordings and screenshots from the combined view.
+- Use **Source lists** to save references to the files and active roster. Keep the referenced archives or backups so you can export recordings and screenshots from the combined view. A timeline CSV alone lacks those files.
 - **Weekly recaps…** opens saved Colgate results emails and shows the reported average coverage, duration and brushing frequency for each period. It also opens or saves a weekly recap CSV. [Recover weekly email summaries](docs/export-fields.md#recover-weekly-summaries-from-email)
 
 Filter by person, handle, or source. Select a session to see its saved timestamp and where its duration and coverage came from. Rows without a person or handle ID show as **Unassigned**. Choose **Use roster** to apply a private roster to local captures, archives, or saved iPhone and Android history. Use `--collection FILE`, `--report FILE`, `--captures DIR` or `--archive FILE` to choose what to open at startup. [Windows quick start](docs/windows-quickstart.md) · [iPhone database recovery](docs/ios-local-history.md)
 
 Choose **View surface times** on a session with decoded area measurements from an iPhone Realm export, Android history, or a legacy brush capture. The table shows recorded time by surface and includes saved goals and pass counts when available. A dash represents a missing measurement. An explicit zero appears as **0 s**.
 
-Create one folder per handle alias in a private directory, for example `captures/blue` and `captures/green`. Save each handle's `.brush` and `.legacy.json` files there, along with `observe` logs whose `--profile` matches the folder name. To generate the family CSV, run
+Create one folder per handle alias in a private directory, for example `captures/blue` and `captures/green`. Save each handle's `.brush` and `.legacy.json` files there, along with `observe` logs whose `--profile` matches the folder name. On Windows, check [CSV encoding and redirection](docs/windows-quickstart.md#capture-and-export-from-powershell) first. To generate the family CSV, run
 
 ```sh
-python -m hum_local.timeline captures > family-history.csv
+python -X utf8 -m hum_local.timeline captures > family-history.csv
 ```
 
 The CSV keeps the start time, active seconds, alias, original filename and source of each observation. Within each alias, identical device files or observation logs count once. Repeated legacy peeks also count once when the queue grows and the saved session content matches. A live observation and a separately saved device file can describe the same brushing. They appear as separate source rows for comparison.
 
-Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include recordings directly from a saved archive. Repeat `--archive` for other handles. The reader checks each receipt's SHA-256 digest and decodes the stored timestamp and active duration. An unsupported file with valid framing and CRC appears with the reason its measurements are unavailable. The output identifies the source file and, for a database row, its receipt number. It uses the same handle alias as the coach's brush chooser on the computer that made the capture. Repeated copies of the same bytes under that alias count once, including copies present in the captures folder.
+Use `python -m hum_local.timeline --archive private/brush.sqlite3` to include recordings directly from a saved archive. Repeat `--archive` for other handles. The reader checks each receipt's SHA-256 digest and decodes the stored timestamp and active duration. An unsupported file with valid framing and CRC appears with the reason its measurements are unavailable. The output identifies the source file and, for a database row, its receipt number. It uses the same handle alias as the coach's brush chooser on the computer that made the capture. One `timeline` command counts identical bytes under the same alias once across the supplied archives and capture folder. The viewer loads sources separately, so **Add source** can show the same brushing twice.
 
 For a Hum Electric HE1 archive, run the offline Android scorer on the saved recordings to add default coverage to those same rows. The Windows viewer can then show the percentage and per-surface times. The original brush timestamp and motor-on time stay available beside the model's processed duration. [Score a saved brush archive](docs/android-offline-scorer.md#add-coverage-to-a-family-archive)
 
@@ -159,7 +159,7 @@ A roster maps every row under an alias to the same person. If a handle changes u
 ]}
 ```
 
-Run `python -m hum_local.timeline captures --roster private/family-roster.json > family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
+Run `python -X utf8 -m hum_local.timeline captures --roster private/family-roster.json > family-history.csv` to add the person to each row. Each handle ID matches its folder name and the `--profile` used when recording. A reserved handle ID can stay in the roster until its first capture.
 
 Add `--android-room private/com.kolibree.sdkws.db` or `--android-room private/brushings.jsonl` to include Colgate's cached Android sessions with local captures. The CSV preserves app duration, available processed coverage, and the source of each row. [Android Room in the family timeline](docs/timeline-android-room.md)
 
@@ -210,7 +210,7 @@ The iPhone app has a Realm-backed brushing model. The backup inspector can locat
 - [Colgate Connect iPhone release history, Bluetooth, games and other features](docs/ios-release-history.md)
 - [Detailed inspection of the three latest iPhone releases](docs/ios.md)
 
-The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. Repeat counts agreed on December 2. One previously nonempty queue read zero on December 3. No file was selected and the reason for the change is unknown. Owner and profile queries timed out. [What a zero count tells us](docs/bluetooth.md#what-a-zero-count-tells-us)
+The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. Repeat counts agreed on December 2. One previously nonempty queue read zero on December 3. No file was selected and the reason for the change is unknown. Attempts to read owner and profile timed out. The logs do not show whether either query reached the handle. [What a zero count tells us](docs/bluetooth.md#what-a-zero-count-tells-us)
 
 The Android study covers releases from 1.16.0 through 2.27.0. The feature matrix links each finding to a signed package, including the versions on either side of the pirate game's removal. The independent Classic decoder matched the Android ARM64 parser on timestamps, motion values and active timing in synthetic records. An accelerated Windows demo generated the prompts and two-minute cue with simulated playback. A complete history transfer and live zone comparison on a family brush are pending. [Archive inventory](docs/android-archive-inventory.md) · [Feature matrix](docs/android-feature-matrix.md) · [Go! Pirate and its downloaded assets](docs/android-games.md) · [Device communication catalogue](docs/device-communication.md)
 

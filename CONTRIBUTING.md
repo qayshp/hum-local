@@ -39,9 +39,9 @@ At the [documented checkpoint](docs/project-handoff.md#reproduce-the-software-ch
 
 ## Component checks
 
-Use a fresh virtual environment. On macOS or Linux run `python -m venv .venv` then `. .venv/bin/activate`. On Windows use `py -3.14 -m venv .venv` then `.\.venv\Scripts\Activate.ps1` in PowerShell. Choose a new path if that environment already exists. Dependency installation needs network access or a prepared cache.
+Run `python -m venv .venv` with your chosen interpreter. Choose a new path if that environment already exists. On macOS and Linux, activate it with `. .venv/bin/activate`. On Windows, use PowerShell to run `.\.venv\Scripts\Activate.ps1`. Dependency installation needs network access or a prepared cache.
 
-- **Python** — `python -m pip install .` installs the [base package](pyproject.toml) and Bleak. Run `python -m hum_local demo` for a simulated two-minute motor goal. For targeted tests see the [state inspector example](docs/project-handoff.md#start-issue-3-without-hardware). The full suite below additionally needs Tk, a display, the encrypted-backup extra and research packages. Use a Python 3.14 build with Tk for this tested combination. These pins describe the test environment. The CLI alone has fewer dependencies.
+- **Python** — `python -m pip install .` installs the [base package](pyproject.toml) and Bleak. Run `python -m hum_local demo` for a simulated two-minute motor goal. For targeted tests see the [state inspector example](docs/project-handoff.md#start-issue-3-without-hardware). The [full suite](docs/project-handoff.md#reproduce-the-software-checks) also needs Tk, a display, the encrypted-backup extra and research packages. It passed on Python 3.14 on macOS and 3.12 on Windows ARM64. These pins describe the test environment. The CLI alone has fewer dependencies.
 
 ```sh
 python -m pip install '.[ios-backup]' numpy==2.5.5 scikit-learn==1.8.0

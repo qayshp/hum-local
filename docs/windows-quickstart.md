@@ -38,7 +38,7 @@ An HE1 archive scored with the offline Android model also shows the default cove
 
 Both source menus offer these app exports and databases.
 
-- **iPhone Realm export** opens the JSON Lines file recovered from a local iPhone backup. [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
+- **iPhone Realm export** opens the JSON Lines file recovered from a local iPhone backup. The viewer uses `durationMs` for duration. If the viewer shows a dash, check the export for a raw `duration` with unspecified units. [iPhone database export](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md)
 - **Apple Health export** opens the original ZIP or `export.xml` and shows the brushing intervals. The viewer reads the file locally and leaves the person unassigned. [Apple Health export steps](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
 - **Apple Watch database** opens a saved Watch SQLite store and shows its brushing dates and any elapsed interval between saved dates. A private JSON Lines export can retain the original binary payload. [Apple Watch store recovery](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#read-a-saved-watch-store)
 - **Android database or export** opens a consistent saved copy of `com.kolibree.sdkws.db` or `kolibree-room-db`, or an extracted JSON Lines file. Keep the matching `-wal` or `-journal` from the same snapshot beside the database if it was saved with one. Hum Local reads a temporary copy. [Android Room recovery](https://github.com/qayshp/hum-local/blob/main/docs/timeline-android-room.md)
@@ -75,8 +75,12 @@ The command line can check a brush's pending count or export a family timeline. 
 ```powershell
 .\hum-local.cmd scan --seconds 15
 .\hum-local.cmd info BRUSH_ID
-.\runtime\python.exe -I -m hum_local.timeline "$env:LOCALAPPDATA\HumLocal\captures"
+.\runtime\python.exe -I -X utf8 -m hum_local.timeline "$env:LOCALAPPDATA\HumLocal\captures"
 ```
+
+To save a timeline CSV, use PowerShell 7.7 or Command Prompt and append `> family-history.csv` to a `timeline` command. Use a private output path if the extracted folder is shared. In Command Prompt use `%LOCALAPPDATA%` in place of `$env:LOCALAPPDATA`. Choose a new filename since `>` replaces existing files. Check for exit code 0 (`$LASTEXITCODE` in PowerShell or `echo %ERRORLEVEL%` in Command Prompt) and reopen the CSV in **History.cmd** to verify the rows.
+
+On December 13, 2026, both preview 2 packages on Windows 11 ARM64 wrote only the header before failing on a synthetic non-ASCII alias without `-X utf8`. With that flag, PowerShell 7.7 preserved the alias in both packages. Windows PowerShell 5.1 still wrote UTF-16 with `>`, which the viewer rejected. Command Prompt passed the same UTF-8 check with the ARM64 package.
 
 Stop after the information check if the queue contains valuable history or belongs to another user. **Only try the following capture on a spare with a disposable recording.** The archive saves a local copy in SQLite. A normal capture omits the erase command, but physical retention after a read remains unverified. [Queue test and limitations](https://github.com/qayshp/hum-local/blob/main/docs/android-ble.md#checking-whether-a-read-keeps-the-record)
 
@@ -84,7 +88,7 @@ Stop after the information check if the queue contains valuable history or belon
 New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
 .\runtime\python.exe -I -m hum_local.history_archive capture BRUSH_ID "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 .\runtime\python.exe -I -m hum_local.history_archive inspect "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
-.\runtime\python.exe -I -m hum_local.timeline --archive "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
+.\runtime\python.exe -I -X utf8 -m hum_local.timeline --archive "$env:LOCALAPPDATA\HumLocal\brush.sqlite3"
 ```
 
 To bring in iPhone brushing history that has already synced to Apple Health, export your Health data on the phone and copy the ZIP to this computer. Replace the input path and person alias with your own. The bundle includes the extractor.
@@ -92,7 +96,7 @@ To bring in iPhone brushing history that has already synced to Apple Health, exp
 ```powershell
 New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
 .\runtime\python.exe -I .\tools\apple_health_brushings.py PATH_TO_EXPORT_ZIP "$env:LOCALAPPDATA\HumLocal\colgate-times.csv" --source Colgate
-.\runtime\python.exe -I -m hum_local.timeline --apple-health PERSON "$env:LOCALAPPDATA\HumLocal\colgate-times.csv"
+.\runtime\python.exe -I -X utf8 -m hum_local.timeline --apple-health PERSON "$env:LOCALAPPDATA\HumLocal\colgate-times.csv"
 ```
 
 [Apple Health export and metadata](https://github.com/qayshp/hum-local/blob/main/docs/apple-health.md)
@@ -100,7 +104,7 @@ New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force
 If you already exported brushing rows from an iPhone's local database on a Mac, the Windows timeline can read the JSON Lines file. It keeps the saved timestamps, duration, and coverage fields alongside any other sources you include. [iPhone database export and roster mapping](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#combine-iphone-rows-with-local-brush-history)
 
 ```powershell
-.\runtime\python.exe -I -m hum_local.timeline --ios-realm PATH_TO_IPHONE_BRUSHINGS_JSONL
+.\runtime\python.exe -I -X utf8 -m hum_local.timeline --ios-realm PATH_TO_IPHONE_BRUSHINGS_JSONL
 ```
 
 For a backup from the **Hum Coach** iPhone app, choose **Hum Coach iPhone backup** in either source menu. This keeps the phone's family assignments. Add `--iphone-coach` to combine one such backup with older sources in a CSV. The JSON backup retains the original recording bytes for later extraction. [Export from the iPhone coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#back-up-the-iphone-coachs-history)
@@ -128,6 +132,8 @@ Add `--motion-hand right` or `--motion-hand left` to capture raw motion during t
 After a completed trial, use `hum_local.stored_alignment` to compare pauses in `motor.jsonl` and `history/first.brush`. The comparison uses stated timing bounds and reports if the recordings support a common shift. [Pause comparison and timing assumptions](https://github.com/qayshp/hum-local/blob/main/docs/stored-calibration.md#compare-internal-pauses-before-choosing-label-offsets)
 
 ## Build from source
+
+Use PowerShell 7.7 (`pwsh`) with its default argument handling. On December 13, 2026, we ran the final Python ZIP step from the [builder](https://github.com/qayshp/hum-local/blob/main/tools/build_windows_bundle.ps1) at `f97491d` on Windows 11 ARM64. PowerShell 7.7 packaged a test folder. Windows PowerShell 5.1 stripped quotes and caused a Python syntax error. The downloaded `.cmd` launchers work without PowerShell 7.
 
 Run the following in a Windows checkout on a machine that can run the target executable. Building initially downloads Python and the pinned dependency wheels. The builder supports local copies with `-RuntimeZip` and `-DependencyDirectory`. Use a new build-directory path. The archive and its SHA-256 file appear in the output directory.
 

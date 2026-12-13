@@ -82,6 +82,10 @@ The desktop roster applies one person to a handle alias across **all** its rows.
 
 From a checkout use `python -m hum_local.coach --identifier BRUSH_ID --profile blue-next --archive captures`. Map only that new alias to the new person in the [private roster](../README.md#keep-a-family-timeline). Use this alias on each subsequent run for that person. The default **Coach.cmd** launcher generates its alias from the computer's Bluetooth identifier. [Capture code](../hum_local/coach.py) · [Roster matching](../hum_local/timeline.py)
 
+`--profile` selects the alias for live observations. A [SQLite archive](../hum_local/history_archive.py) derives its `hum-…` alias from the Bluetooth identifier stored inside it. Even a new archive for the same identifier gets the same alias. The timeline matches the roster’s handle `id`. The optional `bluetooth_id` is for [status checks](bluetooth.md#check-a-family-roster).
+
+Keep a separate archive and roster for each user of that handle and open each pair separately. One roster in a combined view can assign both archives to the same person. If an archive already mixes users, leave its alias unmapped. Open mixed live captures without a roster. With a roster, every capture folder containing recordings needs a matching handle entry.
+
 ## Check whether a new brushing was stored
 
 Only try this on your own handle with a known empty queue and a disposable test session. Record a successful initial count, disconnect all clients, run a 30–60 second brushing, stop and let the session finish. Reconnect and repeat `info`. A higher count supports local recording on this handle. It leaves timestamp accuracy, file readability and repeatability open. An unchanged count alone cannot identify the cause.
