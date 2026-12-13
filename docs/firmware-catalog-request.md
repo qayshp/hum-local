@@ -17,6 +17,42 @@ The signature covers the full URL. It includes `https://`, the trailing slash an
 
 Do not put the token in a file in this repository, a commit or a shared log. Read it from the environment.
 
+## Get a token first
+
+The app pair cannot mint a catalog token. The catalog reads an account token from `x-access-token`. The public OAS at `/oas/api/v1/openapi.json` documents two account routes. Its base path is `/oas/api/v1`.
+
+| Route | Body | Use |
+| --- | --- | --- |
+| `POST https://api.p.kolibree.com/oas/api/v1/auth/kolibree/tokens` | `{"grant_type":"refresh_token","refresh_token":"<token>"}` | Exchange a refresh token issued earlier. |
+| `POST https://api.p.kolibree.com/oas/api/v1/auth/kolibree/google` | `{"id_token":"<Google ID token>"}` | Sign in with Google. |
+
+Observed on December 13:
+
+- A dummy refresh token gives HTTP 400 `{"details":"Refresh token is invalid","message":"Invalid Refresh Token"}`.
+- A password or client-credentials body gives HTTP 400 `'refresh_token' is a required property`. Those grants do not exist here.
+- A dummy Google ID token gives HTTP 400 `{"details":"","message":"Invalid client"}`.
+- `POST /oas/api/v1/auth/kolibree/revoke` gives HTTP 401 without a token.
+
+The token must come from a refresh token issued before the service retired, or from a Google sign-in the backend still accepts. There is no self-service client-credentials or password route.
+
+The 2.17.0 APK embeds this Google client ID:
+
+```
+1056513413880-uucl1pck8s02p7refunesn4o48f5ot5i.apps.googleusercontent.com
+```
+
+It is a public app identifier, not a secret. A Google sign-in for this client needs the account owner and consent. I did not test it.
+
+To exchange a refresh token:
+
+```sh
+curl -sS -X POST https://api.p.kolibree.com/oas/api/v1/auth/kolibree/tokens \
+  -H 'Content-Type: application/json' \
+  -d '{"grant_type":"refresh_token","refresh_token":"..."}'
+```
+
+Read `access_token` from the answer. Keep the refresh token and the access token out of Git.
+
 ## Check the signing code first
 
 This pair is from the Unity catalog and is known to return HTTP 200:
@@ -74,7 +110,7 @@ The names are candidates because of the order of checks. Without an account toke
 
 `--candidates` tries these in order: no query, the two-input forms, the v2 route, then the four-input spellings with the serial. The no-query call is first because its error can name the required inputs.
 
-If every GET shape returns a body-shape error, try a POST to the same URL with a JSON body. The app data class fields are `toothbrushModel`, `hardwareVersion`, `serialNumber` and `firmwareVersion`. This shape is inferred, not observed.
+Do not try a POST to the catalog. `OPTIONS /v3/gruware/` returns 200 with `Allow: GET`; the server accepts only GET. The app data class fields are `toothbrushModel`, `hardwareVersion`, `serialNumber` and `firmwareVersion`, but they belong in the query, not a POST body.
 
 ## The serial
 
@@ -105,4 +141,6 @@ The installed firmware value is `2.0.18`, the version on the three tested HE1 ha
 
 - No token was available during this work, so the authenticated answer is untested. The recipe rests on the errors and the app code in [the search record](firmware-recovery.md).
 - The query names for the four-input variant are inferred. The signing scheme and the account header are observed.
+- The account routes were tested only with dummy values. A real refresh token or Google ID token is untested.
 - The token may be tied to an account that no longer exists.
+- The catalog accepts only GET. A POST is not a valid fallback.

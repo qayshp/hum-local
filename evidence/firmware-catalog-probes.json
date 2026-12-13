@@ -228,5 +228,128 @@
     "haxrob": "February 2024 write-up documents a forced firmware update and the intent to capture the package. No package or URL was published.",
     "baracoda": "Describes handling the firmware, backend and part of manufacturing. Its GitHub organisation has no firmware release."
   },
-  "note": "No brush was connected, no update was started and nothing was flashed. No firmware or bootloader image was recovered."
+  "oas_token_routes": {
+    "spec_json": "https://api.p.kolibree.com/oas/api/v1/openapi.json",
+    "spec_yaml": "https://api.p.kolibree.com/oas/api/v1/openapi.yaml",
+    "base_path": "/oas/api/v1",
+    "spec_paths": 15,
+    "firmware_path_in_spec": false,
+    "routes": [
+      {
+        "route": "POST /oas/api/v1/auth/kolibree/tokens",
+        "body": "{\"grant_type\":\"refresh_token\",\"refresh_token\":\"...\"}",
+        "attempts": [
+          {
+            "body": "dummy refresh token",
+            "status": 400,
+            "response": "{\"details\": \"Refresh token is invalid\", \"message\": \"Invalid Refresh Token\"}"
+          },
+          {
+            "body": "grant_type=password with username and password",
+            "status": 400,
+            "response": "'refresh_token' is a required property"
+          },
+          {
+            "body": "grant_type=client_credentials with the catalog pair",
+            "status": 400,
+            "response": "'refresh_token' is a required property"
+          }
+        ],
+        "note": "Only a refresh token is accepted. There is no password or client-credentials grant here."
+      },
+      {
+        "route": "POST /oas/api/v1/auth/kolibree/google",
+        "body": "{\"id_token\":\"...\"}",
+        "attempts": [
+          {
+            "body": "dummy ID token",
+            "status": 400,
+            "response": "{\"details\": \"\", \"message\": \"Invalid client\"}"
+          }
+        ],
+        "note": "The route is live. A real Google ID token for the app client was not available."
+      },
+      {
+        "route": "POST /oas/api/v1/auth/kolibree/revoke",
+        "attempts": [
+          {
+            "body": "empty",
+            "status": 401,
+            "response": "No authorization token provided"
+          }
+        ]
+      }
+    ],
+    "legacy_route": {
+      "route": "POST /oas/auth/oauth/tokens",
+      "json_bodies_tried": ["refresh_token", "password", "google"],
+      "result": "HTTP 400 invalid_request for each JSON body. Earlier form client_credentials with the catalog pair gave HTTP 401 invalid_client.",
+      "note": "The legacy route does not accept the shapes tried. It is not a path to a catalog token from the app pair."
+    }
+  },
+  "catalog_options": {
+    "method": "OPTIONS",
+    "url": "https://api.p.kolibree.com/v3/gruware/",
+    "status": 200,
+    "allow": "GET",
+    "note": "The catalog accepts only GET. A POST is not a valid fallback."
+  },
+  "google_client_id": {
+    "value": "1056513413880-uucl1pck8s02p7refunesn4o48f5ot5i.apps.googleusercontent.com",
+    "source": "2.17.0 base APK. The strings default_web_client_id and serverClientId are present.",
+    "use": "Candidate audience for POST /oas/api/v1/auth/kolibree/google. Not tested with a real Google ID token.",
+    "note": "Public app identifier, not a secret."
+  },
+  "public_dashboard": {
+    "website": "http://firmware-dashboard.s3-website.ca-central-1.amazonaws.com/",
+    "index_bytes": 706,
+    "last_modified": "2020-11-25T18:44:31Z",
+    "app_js_bytes": 9230,
+    "app_map_bytes": 38304,
+    "device_types": ["NAB", "UBM", "VAK", "RAP"],
+    "cognito": {
+      "region": "ca-central-1",
+      "user_pool_id": "ca-central-1_FxPGrBdO2",
+      "web_client_id": "7t4mia5rer6evl1vb09b3soubu",
+      "identity_pool_id": "ca-central-1:34c7798a-bd44-46ae-9539-5827ed7a417b",
+      "auth_flow": "USER_PASSWORD_AUTH",
+      "mandatory_sign_in": true
+    },
+    "api_endpoints": {
+      "list": "https://9ql4q12hd9.execute-api.ca-central-1.amazonaws.com/dev/items?deviceType=<type>",
+      "query": "https://jqpeunr1ol.execute-api.ca-central-1.amazonaws.com/dev/devices?deviceType=<type>&firmwareVersion=<version>",
+      "update": "https://aekkcmz312.execute-api.ca-central-1.amazonaws.com/dev/devices"
+    },
+    "api_dns": "The three execute-api hostnames did not resolve on 2026-12-13.",
+    "key_layout": "S3 keys under <device type>/<version>. The frontend strips <type>/ from each Key.",
+    "website_key_probes": {
+      "keys": ["nab/1.1.0", "ubm/1.1.0", "vak/1.1.0", "rap/1.1.0", "nab/default", "he1/2.0.18", "he1/2.0.18.bin", "he1/2.0.18.zip", "he1/default", "HE1/2.0.18", "nab/", "ubm/", "he1/", "firmware/", "manifest.json"],
+      "status": 404
+    },
+    "private_bucket_probes": {
+      "bucket": "kolibree-firmware",
+      "keys": ["nab/1.1.0", "ubm/1.1.0", "vak/1.1.0", "rap/1.1.0", "he1/2.0.18", "he1/2.0.18.zip", "nab/default"],
+      "status": 403,
+      "body_code": "AccessDenied"
+    },
+    "bucket_name_probes": {
+      "names": ["colgate-firmware", "hum-firmware", "he1-firmware", "kolibree-ota", "kolibree-dfu", "kolibree-firmware-prod", "kolibree-firmware-dev", "colgate-hum-firmware", "smartwater-firmware", "baracoda-firmware"],
+      "result": "NoSuchBucket for each"
+    },
+    "note": "Public frontend for other device types, not HE1. No account was created and no AWS credentials were requested."
+  },
+  "second_pass_search": {
+    "github_code": {
+      "account": "qayshp",
+      "queries": ["gruware", "kolibree", "\"kolibree-firmware\"", "toothbrushModel", "\"kolibree_cached_files\"", "\"api.p.kolibree.com\"", "\"x-access-token\" kolibree", "\"smartwaterFirmwareList\"", "\"ca-central-1_FxPGrBdO2\"", "\"firmware-dashboard\" kolibree"],
+      "result": "0 results outside qayshp/hum-local for the exact strings. Broad terms returned unrelated matches."
+    },
+    "grep_app": "HTTP 429 with a Vercel security challenge. No result.",
+    "certificate_names": 96,
+    "new_hosts_tls": ["api.escrow.kolibree.com", "api.e.kolibree.com", "api2.d.kolibree.com", "api3.d.kolibree.com", "europe.user-api.kolibree.com", "us.user-api.kolibree.com", "swagger.kolibree.com", "docs.kolibree.com", "api-static.kolibree.com", "game.api.kolibree.com", "keycloak.randd.kolibree.com", "grafana.p.kolibree.com", "jenkins.kolibree.com", "argocd.kolibree.com"],
+    "tls_result": "sslv3 alert handshake failure for the new names; HTTP returns the CloudFront 403 page or no answer.",
+    "connectsupport": "TLS handshake failure on connectsupport.colgate.com.",
+    "jira": "kolibree.atlassian.net redirects to baracoda.atlassian.net. KLTB002-3812 returns 404 'Issue does not exist or you do not have permission to see it.' Anonymous search returns 410."
+  },
+  "note": "No brush was connected, no update was started and nothing was flashed. No firmware or bootloader image was recovered. The second pass added account token routes, a public dashboard for other device types, and new negative search results."
 }
