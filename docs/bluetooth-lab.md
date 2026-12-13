@@ -72,7 +72,7 @@ python tools/bluetooth-lab/verify_stock_netsim.py --port 8877 --after-setup
 
 ### Connect an isolated Android guest
 
-This experiment requires a disposable emulator with an authorized test profile that can still reach brush setup. That path is unverified after [retirement](retirement.md). Keep existing installations with valuable data out of this experiment. Stock Android 2.27.0 can clear its local data even offline. The two-client test above works independently of stock app access.
+This experiment requires a disposable emulator with an authorized test profile that can still reach brush setup. [A restored 2.17.0 guest](#connect-2170-pairing-on-the-mac) reached it after [retirement](retirement.md). Keep existing installations with valuable data out of this experiment. Stock Android 2.27.0 can clear its local data even offline. The two-client test above works independently of stock app access.
 
 Enable the guest's virtual Bluetooth controller and find the port for the same Netsim process. Start the fixture with that port. Use `--after-setup` for first-time pairing. The fixture starts with an empty queue and inserts its recording after receiving the stock app's `13` and `11 00` setup writes from the same connection. This describes the simulated queue. The effect of those commands on a physical brush's stored files remains unverified. [Bumble emulator setup](https://google.github.io/bumble/platforms/android.html#connecting-to-netsim) · [Signed-app preflight](native-coverage.md#where-the-raw-file-path-still-depends-on-colgate)
 
@@ -94,6 +94,24 @@ PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --hci-tcp --port 
 ```
 
 The signed 2.16.0 app in that network-disabled guest opened the account path before brush setup. The Bluetooth pairing and file transfer results establish separate prerequisites for replay. A checkup generated through the stock app remains unverified. [Fresh-install observations](android-retirement-test.md#observed-launches)
+
+### Connect 2.17.0 pairing on the Mac
+
+On December 13, 2026, we tested the Surface fixture with local changes based on `42489e2`, Bumble 0.0.236, Emulator 36.1.9, Android 16 ARM64 and unmodified Connect 2.17.0 (6825). A disposable offline copy of the December 11 signed-in checkpoint reached **Devices → Add new device**. The following observations explain two failures that looked alike on the screen.
+
+1. The app read versions and requested bootloader information (`4D`), then stalled at an unsupported `42` calibration request. We reused the [coaching fixture](../tools/bluetooth-lab/coach_virtual_brush.py)'s identity matrix and zero offset. The app then requested all four selectors and the scale factors.
+2. The app asked for a blue identification pulse and disconnected. Reporting an active motor also left it on **Wake your brush**. In `classes3.dex`, `sl0.z` checks for success byte `01` on commands `10`–`17` except `13`. The original fixture returned only the tag. With `15 01` for the pulse and `11 01` for the setup request, the idle fixture reached **Found** and **Connect device**. These replies are scoped to the exact requests in the [fixture](../tools/bluetooth-lab/stock_virtual_brush.py).
+3. After confirming the virtual brush, **Devices** showed **HumLabR1** as **Connected**. Reconnection also worked. The separate two-client verifier passed on the same Mac loopback in default and deferred modes, with two 320-byte reads per run. No stock-app file stream or new checkup was demonstrated.
+
+For a device-information test use `--empty-queue` instead of `--after-setup`. It keeps the count at zero through setup and reconnection. Substitute the current isolated simulator's HCI port for the example below.
+
+```sh
+PYTHONPATH=. python tools/bluetooth-lab/stock_virtual_brush.py --hci-tcp --port 6497 --empty-queue
+```
+
+Keep the guest offline. Even with an empty queue, connecting a signed-in copy to the internet can associate synthetic equipment with the real account. The [one authorized online observation](firmware.md#virtual-he1-in-the-stock-app) is separate from this local test. Never substitute a real brush identity.
+
+On the same Mac, 57 targeted Python tests passed across the offline baseline, stock recording, device information, protocol, motor, trial events and calibration. A separate simulated check verified a zero count after the setup commands on two connections in empty-queue mode and rejected combining the two queue options.
 
 ## Android queue fixture
 

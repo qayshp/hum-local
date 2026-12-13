@@ -155,7 +155,7 @@ async def replay_file_session(peer, expected_frame=None, *, erase=False):
 async def exercise(central, device, *, local_controller=None, after_setup=False):
     frame = stock_classic_frame()
     brush = StockReplayBrush(device, frame, after_setup=after_setup)
-    setup = ((b"\x13", b"\x13"), (b"\x11\x00", b"\x11"))
+    setup = ((b"\x13", b"\x13"), (b"\x11\x00", b"\x11\x01"))
     await central.power_on()
     try:
         await brush.advertise()
@@ -166,6 +166,11 @@ async def exercise(central, device, *, local_controller=None, after_setup=False)
             version = await attribute(peer, 4, 1).read_value()
             expect(struct.unpack_from("<BBHHH", version), (2, 0, 18, 3, 2), "firmware and hardware versions")
             qualification = ((b"\x30", SERIAL_REPLY), (b"\x4d", b"\x4d\x01\x00\x00\x00"),
+                             (b"\x42\x00", struct.pack("<BB3f", 0x42, 0, 1, 0, 0)),
+                             (b"\x42\x01", struct.pack("<BB3f", 0x42, 1, 0, 1, 0)),
+                             (b"\x42\x02", struct.pack("<BB3f", 0x42, 2, 0, 0, 1)),
+                             (b"\x42\x03", struct.pack("<BB3f", 0x42, 3, 0, 0, 0)),
+                             (b"\x15\x00\x00\x64\x02\x2c\x01\x10\x27", b"\x15\x01"),
                              (b"\x3f", b"\x3f" + bytes(4)), (b"\x21\x01", b"\x21\x00\x00"),
                              (b"\x33\x1a\x0c\x02\x11\x2b\x1a", b"\x33"))
             await device_parameters(peer, qualification)

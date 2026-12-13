@@ -41,14 +41,16 @@ class ConnectionState:
 class StockReplayBrush:
     """Synthetic history-sync fixture with the observed HE1 notification properties."""
 
-    def __init__(self, device, frame, *, after_setup=False):
+    def __init__(self, device, frame, *, after_setup=False, empty_queue=False):
+        if after_setup and empty_queue:
+            raise ValueError("An empty queue cannot seed a recording after setup.")
         record = decode_stored_file(frame)
         if record.family != "Classic" or record.header_status or not record.samples:
             raise ValueError("The replay requires one valid Classic brushing with samples.")
         self.device = device
         self.frame = bytes(frame)
         self.timestamp = record.timestamp_seconds
-        self.queued = not after_setup
+        self.queued = not (after_setup or empty_queue)
         self.after_setup = after_setup
         self.seeded_after_setup = False
         self.streams = self.erasures = 0
@@ -125,6 +127,9 @@ class StockReplayBrush:
         self.sensor_config = packet
 
     def parameter_reply(self, request):
+        if len(request) == 2 and request[0] == 0x42 and request[1] <= 3:
+            # Same synthetic identity matrix and zero offset as the coaching fixture.
+            return request + struct.pack("<3f", *(float(request[1] == i) for i in range(3)))
         match request:
             case b"\x22":
                 return b"\x22\x64\x00\x00\x00" + bytes(5)
@@ -144,8 +149,11 @@ class StockReplayBrush:
                 return b"\x50" + struct.pack("<BIB", 0, 0, 0x07)
             case b"\x21\x01":
                 return b"\x21\x00\x00"  # Notifications enabled, brush idle.
-            case b"\x13" | b"\x11\x00" | b"\x15\x00\x00\x64\x02\x2c\x01\x10\x27":
-                return request[:1]
+            case b"\x13":
+                return request
+            case b"\x11\x00" | b"\x15\x00\x00\x64\x02\x2c\x01\x10\x27":
+                # Connect 2.17.0 sl0.z requires success byte 1 for these commands.
+                return request[:1] + b"\x01"
         fields = request[1:]
         if request.startswith(b"\x32") and len(fields) == 4:
             self.profile = fields
@@ -224,13 +232,18 @@ def loopback_transport(port, name, *, hci_tcp=False):
     return f"android-netsim:127.0.0.1:{port},name={name}"
 
 
-async def run(port, timestamp_seconds, *, after_setup=False, hci_tcp=False):
+async def run(port, timestamp_seconds, *, after_setup=False, empty_queue=False, hci_tcp=False):
     transport_name = loopback_transport(port, NAME, hci_tcp=hci_tcp)
     async with await open_transport(transport_name) as transport:
         device = Device.with_hci(NAME, Address(ADDRESS), transport.source, transport.sink)
-        brush = StockReplayBrush(device, stock_classic_frame(timestamp_seconds), after_setup=after_setup)
+        brush = StockReplayBrush(device, stock_classic_frame(timestamp_seconds),
+                                 after_setup=after_setup, empty_queue=empty_queue)
         await brush.advertise()
-        queue = "with an empty queue until the setup requests finish" if after_setup else "with one recording queued"
+        queue = "with one recording queued"
+        if empty_queue:
+            queue = "with a permanently empty queue"
+        elif after_setup:
+            queue = "with an empty queue until the setup requests finish"
         print(f"{NAME} is advertising on local Netsim port {port} {queue}.", flush=True)
         try:
             await asyncio.Event().wait()
@@ -244,15 +257,19 @@ def main():
     parser.add_argument("--port", required=True, type=int, help="explicit port for the loopback Netsim listener")
     parser.add_argument("--hci-tcp", action="store_true", help="use the emulator's loopback HCI TCP listener")
     parser.add_argument("--timestamp", type=int, default=STOCK_TIMESTAMP, help="synthetic brushing time in Unix seconds")
-    parser.add_argument("--after-setup", action="store_true",
-                        help="start empty and queue the recording once the stock setup commands arrive")
+    queue = parser.add_mutually_exclusive_group()
+    queue.add_argument("--after-setup", action="store_true",
+                       help="start empty and queue the recording once the stock setup commands arrive")
+    queue.add_argument("--empty-queue", action="store_true",
+                       help="never offer a recording, even after setup or reconnection")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Choose a port from 1 to 65535.")
     if not 0 <= args.timestamp <= 0xFFFFFFFF:
         parser.error("Choose a synthetic timestamp from 0 to 4294967295.")
     try:
-        asyncio.run(run(args.port, args.timestamp, after_setup=args.after_setup, hci_tcp=args.hci_tcp))
+        asyncio.run(run(args.port, args.timestamp, after_setup=args.after_setup,
+                        empty_queue=args.empty_queue, hci_tcp=args.hci_tcp))
     except KeyboardInterrupt:
         pass
 
