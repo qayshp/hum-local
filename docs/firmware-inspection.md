@@ -23,6 +23,16 @@ python -B -m unittest tests/test_he1_packages.py
 
 On December 13 at `521cc04` with this verifier added, the standard check passed for both archived files. The signature check passed on the working copies. Four [inventory and synthetic tests](../tests/test_he1_packages.py) passed with both dependencies. The standard-library run passed three tests and skipped the signature test. No private files are required for those tests.
 
+To repeat the [Connect M1 comparison](#connect-m1-and-he1), ask the archive holder for the private M1 ZIP identified by the [separate inventory](../evidence/firmware-kltb003.json). Leave it outside the HE1 directory. With the optional dependencies installed, run
+
+```sh
+python -B tools/verify_he1_packages.py "/path/to/he1" --compare-m1 "/path/to/m1/pmm-kltb003-0.11.1-gru_data_pmm_20.0.2.zip" --signatures
+```
+
+Omit `--signatures` for a standard-library check of all three archives. The M1 check verifies the ZIP, members, manifest, descriptor layout, embedded digest and model label. The optional step determines the public point from HE1 alone and verifies M1 with it. The verifier uses known offsets for these exact files. We separately decoded the version, hardware and length fields for the table below.
+
+**December 13 at `f5c5f42` with the comparison added.** On the Mac, both modes passed on private copies. All six package tests passed with dependencies. The standard-library run passed five and skipped the signature test. Changes to the comparison message, digest and expected label position were rejected.
+
 ## What the other investigation covered
 
 The [Freebuff analysis at `03c883e`](https://github.com/qayshp/hum-local/blob/03c883ec545fb73f879180ae4b92e78f3ee918dd/docs/firmware-package-analysis.md#the-image) reports these results. We used them to avoid repeating low-information tests.
@@ -47,7 +57,7 @@ On the Mac we independently matched the two 2.17.0 deliveries and one 2.27.0 del
 
 In both methods switch case 7 for `HUM_ELECTRIC` branches to code unit `0x4d`, which reaches the factory’s `d` method. This case number is internal to the app. Both updaters reference `KLTB003ToothbrushUpdaterService`. For older archives, look for the ZIP, its manifest and signed descriptor even when the filename changes. This evidence identifies the client path in code. No transfer or physical response was observed.
 
-The [full trace notes at `58080f4`](https://github.com/qayshp/hum-local/blob/58080f45b5a0818a17b5ad8ba940f885555746aa/docs/firmware-engine-trace-notes.md) preserve the other investigation's method. We also decoded both switch tables for Connect M1. Cases 1 through 10 share that target, including M1 (case 1) and HE1 (case 7). Model initializers `r60.i` and `if0.i` retain distinct `CM1` and `HE1` labels. A common updater service alone cannot identify an update's target.
+The [full trace notes through `5290916`](https://github.com/qayshp/hum-local/blob/5290916151ddd3b3c7389fb5a8507abc75d3f69c/docs/firmware-engine-trace-notes.md) preserve the other investigation's method, including the 2.17.0 DEX 4 input for the library version. We also decoded both switch tables for Connect M1. Cases 1 through 10 share that target, including M1 (case 1) and HE1 (case 7). Model initializers `r60.i` and `if0.i` retain distinct `CM1` and `HE1` labels. A common updater service alone cannot identify an update's target.
 
 ## Where the descriptors differ from stock Nordic DFU
 
@@ -78,6 +88,7 @@ The shared point comes from these two packages. It establishes internal signatur
 
 | Measurement | M1 application 0.11.1 | HE1 application 2.0.18 | HE1 bootloader 3.0.9 |
 | --- | ---: | ---: | ---: |
+| ZIP member dates | 2018-02-05 | 2020-04-29 | 2020-04-29 |
 | Image bytes | 282,992 | 155,412 | 24,116 |
 | Descriptor bytes | 137 | 173 | 173 |
 | Signed initialization bytes | 60 | 96 | 96 |
@@ -87,9 +98,13 @@ The shared point comes from these two packages. It establishes internal signatur
 | Initialization fields present | 1–9 | 1–11 | 1–11 |
 | Byte entropy (bits per byte) | 7.20683 | 7.99857 | 7.99232 |
 
+We used ZIP directory dates and the frequency of each byte value in each complete image. The dates support the relative chronology. They do not establish release dates, and entropy alone cannot establish encryption.
+
 **An independent third signature verifies.** We derived the public point from the HE1 pair alone and checked its fingerprint against the previously committed value. Using this point unchanged, both cryptography 50.0.2 and OpenSSL 4.0.3 verified the M1 signature over `app_gru.dat[9:69]` with P-256 and SHA-256. Each rejected one-bit changes at the first and last bytes of that message. The 64-byte signature begins at offset 73. This supports a shared signing key across the three artifacts. The vendor's identity and hardware compatibility remain separate questions.
 
 **The M1 image has readable content.** Its first two little-endian words are `0x2000ff80` and `0x0003bc6d`, consistent with a Cortex-M stack pointer and Thumb reset vector. It has a model label, GRU diagnostics and a bootloader version format string. We have no measured bootloader version from this file. We did not execute it. The readable image lacks the two additional descriptor fields found in both HE1 packages. That difference is consistent with a packaging change, but it cannot identify a cipher, date the change or supply the corresponding HE1 plaintext.
+
+**No second recognizable image.** At `f5c5f42` we checked every byte offset for a four-byte-aligned initial stack pointer in the first MiB of SRAM, three odd handler addresses below 1 MiB and zero vector entries 7–10 and 13. The M1 image matched only at offset zero. Two copies of the first 64 bytes separated by three bytes matched at offsets 0 and 67. No ZIP local header, ZIP end record, known descriptor header or literal `bootloader.bin` or `bootloader.hex` was found inside the M1 image. These checks could miss compressed, encrypted or differently linked components.
 
 ### Check against the archived clients
 
