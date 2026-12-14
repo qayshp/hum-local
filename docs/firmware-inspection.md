@@ -31,8 +31,21 @@ The [Freebuff analysis at `03c883e`](https://github.com/qayshp/hum-local/blob/03
 | --- | --- |
 | Both ZIPs stored their members without ZIP compression. The two payloads have high byte entropy. Standard zlib, gzip, raw DEFLATE, bzip2 and LZMA decoders failed. | A decoder failure or high entropy cannot identify a cipher. |
 | Repeating XOR periods 1–64 showed little correlation. Treating a 16-byte descriptor field as an AES key in ECB and three CTR variants did not yield a recognizable initial vector table. | The field's purpose was unknown. A plausible first block alone would be weak evidence of successful decryption. |
-| The 2.17.0 Android analysis traced download and update methods. The custom writer rejects HE1. The Nordic path passes a ZIP and follows its manifest. No decrypt step was found in the methods examined. | HE1 selecting that path is inferred. The evidence neither locates decryption on the device nor rules out other code paths. |
+| The first Android 2.17.0 trace found a custom writer that rejects HE1 and a Nordic path that takes a ZIP. | The original inference about HE1 has since been [checked in two builds](#he1-updater-selection). The custom writer restriction was checked only in 2.17.0. |
 | Direct-order digest comparisons failed. | Both [reversed digest comparisons](firmware.md#descriptor-digest-byte-order) succeeded. The earlier suggestion that the descriptor hashes some other content is superseded. |
+
+### HE1 updater selection
+
+**December 13, 2026 · follow-up at `3e2a9bc`.** The [other investigation’s updated analysis](https://github.com/qayshp/hum-local/blob/18bf7b70d250c4265e81eb1f39c38ff4aff948ca/docs/firmware-package-analysis.md#two-update-engines) traced the full Android model dispatch in `2bedba4` and qualified the custom writer claim in `18bf7b7`. In both builds the code selects the KLTB003 implementation for Hum Electric and hands the update ZIP to Nordic DFU. The report found no decryption call in the examined paths. It added no other package versions.
+
+On the Mac we independently matched the two 2.17.0 deliveries and one 2.27.0 delivery and their base APKs to the [Android inventory](../evidence/android-archives.json). We matched all four 2.17.0 DEX hashes and the reported 2.27.0 DEX 3 and 4 hashes. With Android Build Tools 36.0.0 `dexdump -d` we checked the HE1 enum and case map, decoded the switch targets directly from `classes3.dex` and confirmed the ZIP calls and service references.
+
+| Connect build | Model factory and switch payload offset in DEX | Nordic call site | Bundled library reported by Freebuff |
+| --- | --- | --- | --- |
+| 2.17.0 (6825) | `em0.k.b` at `0x326f7c` | `bm0.n.o` calls `DfuServiceInitiator.setZip` | 2.1.0 |
+| 2.27.0 (7002) | `iu0.k.b` at `0x34e17c` | `fu0.n.p` calls `DfuServiceInitiator.setZip` | 2.4.1 |
+
+In both methods switch case 7 for `HUM_ELECTRIC` branches to code unit `0x4d`, which reaches the factory’s `d` method. This case number is internal to the app. Both updaters reference `KLTB003ToothbrushUpdaterService`. For older archives, look for the ZIP, its manifest and signed descriptor even when the filename changes. This evidence identifies the client path in code. No transfer or physical response was observed.
 
 ## Where the descriptors differ from stock Nordic DFU
 
