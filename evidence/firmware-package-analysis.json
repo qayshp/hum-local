@@ -1,0 +1,136 @@
+{
+  "record": "firmware-package-analysis",
+  "date": "2026-12-13",
+  "scope": "Read-only static analysis of two private catalog ZIPs and the Android 2.17.0 (6825) DEX. No brush, no update, no flash and no network request in this pass.",
+  "environment": {
+    "platform": "macOS (darwin)",
+    "python": "3.14.8",
+    "androguard": "4.1.4",
+    "crypto": "pycryptodome"
+  },
+  "app": {
+    "package": "com.colgate.hum",
+    "version": "2.17.0",
+    "build": "6825",
+    "nordic_dfu": "2.1.0",
+    "dex": [
+      {"name": "classes.dex", "bytes": 10025708, "sha256": "ee1243fa48da3e78523e2c28a31699c0be49384e036a3eb744559d45ca0a2b88"},
+      {"name": "classes2.dex", "bytes": 8953216, "sha256": "c894f2ea5b707b474fa830021ca09dc9ab44884264c1bdd6a5cea638610dc342"},
+      {"name": "classes3.dex", "bytes": 9998708, "sha256": "c7358b50d17a29614970e420674298641ee0be2a407348873ab2106ffafeb572"},
+      {"name": "classes4.dex", "bytes": 9683020, "sha256": "a630ff56f4fd03985c8689602044dbb8e85de1a3e22f5bf33f36c46604ad3592"}
+    ],
+    "handling": [
+      "ud0.a.c builds getCacheDir()/kolibree_cached_files; ud0.a.g reuses a nonempty file or writes the OkHttp response body. No unzip and no hash at download time.",
+      "r60.c holds version, updateFilePath, type, crc32 and mandatory. Types are TYPE_DSP, TYPE_BOOTLOADER, TYPE_FIRMWARE and TYPE_GRU.",
+      "am0.b.b compares a CRC32 of the whole downloaded file with the server value.",
+      "The custom writer zl0.q1/zl0.z1 sends the file in 16-byte chunks and never opens the ZIP. am0.f.b accepts only ARA and CONNECT_E1 and rejects other models, including HE1 (HUM_ELECTRIC).",
+      "bm0.n.o builds DfuServiceInitiator and calls setZip(path); bm0.n.G starts KLTB003ToothbrushUpdaterService.",
+      "no.nordicsemi.android.dfu.internal.ArchiveInputStream extends ZipInputStream, parses manifest.json and resolves bin_file and dat_file.",
+      "No javax.crypto.Cipher, decrypt, encrypt or AES call was found in the traced download or update methods."
+    ]
+  },
+  "packages": [
+    {
+      "component": "firmware",
+      "version": "2.0.18",
+      "file": "pmm-ce2-2.0.18.zip",
+      "bytes": 156056,
+      "sha256": "9afdd78f55f01a2b3f6552114ffab4ed4ec4f9dd245259fdc5f5358e11b39350",
+      "entries": [
+        {"name": "encrypted.bin", "method": "stored", "bytes": 155412, "crc32": "03f3ae51", "sha256": "e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45"},
+        {"name": "encrypted.dat", "method": "stored", "bytes": 173, "crc32": "a2ddc1d8", "sha256": "361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc"},
+        {"name": "manifest.json", "method": "stored", "bytes": 143, "crc32": "7bebc13f", "sha256": "3be629de5ae4ac8bde4f43a29e2c51e91eecd3bfb3ca1b7b3f31430c98d9103e"}
+      ],
+      "manifest": {"manifest": {"application": {"bin_file": "encrypted.bin", "dat_file": "encrypted.dat"}}},
+      "descriptor": {
+        "bytes": 173,
+        "sha256": "361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc",
+        "wire": "protobuf-like, schema not published in the package",
+        "packed_version": "0x02000012",
+        "image_type": 0,
+        "length_fields": {"field6": 0, "field7": 155412},
+        "digest_type": 3,
+        "digest_bytes": 32,
+        "digest": "45ad485d05933a255cdaf6f1cca10561be45c1b1fd51f1358014009641898de4",
+        "digest_matches_bin_sha256": false,
+        "digest_matches_zip_sha256": false,
+        "signature_bytes": 64,
+        "signature_verified": false,
+        "signature_verification_limit": "No vendor public key in the package."
+      },
+      "image": {
+        "bytes": 155412,
+        "bytes_mod_16": 4,
+        "entropy_bits_per_byte": 7.9986,
+        "distinct_byte_values": 256,
+        "unique_16_byte_blocks": 9713,
+        "total_16_byte_blocks": 9713,
+        "crc32": "03f3ae51"
+      }
+    },
+    {
+      "component": "bootloader",
+      "version": "3.0.9",
+      "file": "pmm-bootloader-ce2-3.0.9.zip",
+      "bytes": 24759,
+      "sha256": "bff755afbf623109cad449423881bd399318d7a7c42328b81df8e18c036f47b3",
+      "entries": [
+        {"name": "encrypted.bin", "method": "stored", "bytes": 24116, "crc32": "0a87052f", "sha256": "21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d"},
+        {"name": "encrypted.dat", "method": "stored", "bytes": 173, "crc32": "68c5574d", "sha256": "71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721"},
+        {"name": "manifest.json", "method": "stored", "bytes": 142, "crc32": "84eb1b2a", "sha256": "cd666a8f6bc71228d61e428cfce97d26fece2e78538a1921764ac25792623288"}
+      ],
+      "manifest": {"manifest": {"bootloader": {"bin_file": "encrypted.bin", "dat_file": "encrypted.dat"}}},
+      "descriptor": {
+        "bytes": 173,
+        "sha256": "71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721",
+        "wire": "protobuf-like, schema not published in the package",
+        "packed_version": "0x03000009",
+        "image_type": 2,
+        "length_fields": {"field6": 24116, "field7": 0},
+        "digest_type": 3,
+        "digest_bytes": 32,
+        "digest": "3d63e65ef88292063fd35a10fbcc0312dfdd98f4568c98f4fd7f3c4a48f3c521",
+        "digest_matches_bin_sha256": false,
+        "digest_matches_zip_sha256": false,
+        "signature_bytes": 64,
+        "signature_verified": false,
+        "signature_verification_limit": "No vendor public key in the package."
+      },
+      "image": {
+        "bytes": 24116,
+        "bytes_mod_16": 4,
+        "entropy_bits_per_byte": 7.9923,
+        "distinct_byte_values": 256,
+        "unique_16_byte_blocks": 1507,
+        "total_16_byte_blocks": 1507,
+        "crc32": "0a87052f"
+      }
+    }
+  ],
+  "attempts": [
+    {"method": "zlib, gzip and raw DEFLATE", "result": "failed on both images"},
+    {"method": "bzip2", "result": "failed on both images"},
+    {"method": "LZMA", "result": "failed on both images"},
+    {"method": "repeating XOR, period 1 to 64", "result": "no period; best same-byte rate 0.42% firmware and 0.51% bootloader, near the 1/256 chance rate"},
+    {"method": "AES-128-ECB using the descriptor 16-byte field as key", "result": "first block is not a Cortex-M vector table"},
+    {"method": "AES-128-CTR with zero, key and constant-padded counters", "result": "first block is not a Cortex-M vector table"},
+    {"method": "digest compare", "result": "descriptor digest matches neither the shipped bin nor the ZIP"}
+  ],
+  "result": {
+    "container": "opens and extracts",
+    "descriptor": "decodes to version, type, size, digest and a 64-byte signature",
+    "image": "not readable; encrypted or custom-packed",
+    "app_decryption": "none found in the traced 2.17.0 methods",
+    "verdict": "The firmware and bootloader containers and descriptors can be unpacked. The images cannot, with the package and app code at hand."
+  },
+  "limits": [
+    "Static analysis only; no brush, update or flash.",
+    "The app trace covers 2.17.0 (6825); 2.27.0 was not re-read.",
+    "The HE1 use of the Nordic DFU engine is inferred from the model gate and package layout, not observed at runtime.",
+    "The cipher, key and compression scheme are not identified.",
+    "The descriptor schema is not published in the package.",
+    "The 64-byte signature was not verified because the vendor public key is unavailable.",
+    "The 2020 ZIP timestamp is not evidence of the build date.",
+    "No vendor confirmation of the package or version."
+  ]
+}

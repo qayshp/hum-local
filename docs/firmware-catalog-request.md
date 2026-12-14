@@ -156,5 +156,5 @@ The installed firmware value is `2.0.18`, the version on the three tested HE1 ha
 - The query names are confirmed for `model`, `hw`, `serial` and `fw`. The v2 route was not tested with the confirmed fields.
 - The app refresh route was tested with the recovered token. The OAS refresh route rejected that token. A real Google ID token is still untested.
 - The token may be tied to an account that no longer exists. The refresh route accepted the old pair once and rotated the refresh token.
-- The ZIP entries are named `encrypted.bin` and `encrypted.dat`; no decryption or flashing was attempted.
+- The ZIP entries are named `encrypted.bin` and `encrypted.dat`. A [static package analysis](firmware-package-analysis.md) decoded the descriptor but not the image. No flashing was attempted.
 - The catalog accepts only GET. A POST is not a valid fallback.

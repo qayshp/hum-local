@@ -215,7 +215,7 @@ The catalog returned these on December 13, 2026. They are kept in the ignored pr
 | Firmware | 2.0.18 | `pmm-ce2-2.0.18.zip` | 156,056 | `9afdd78f55f01a2b3f6552114ffab4ed4ec4f9dd245259fdc5f5358e11b39350` | `encrypted.bin` 155,412 `e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45`; `encrypted.dat` 173 `361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc` |
 | Bootloader | 3.0.9 | `pmm-bootloader-ce2-3.0.9.zip` | 24,759 | `bff755afbf623109cad449423881bd399318d7a7c42328b81df8e18c036f47b3` | `encrypted.bin` 24,116 `21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d`; `encrypted.dat` 173 `71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721` |
 
-Each ZIP also has a `manifest.json` that only names `encrypted.bin` and `encrypted.dat`. No decryption or flashing was attempted; the names and catalog metadata identify the version, not a readable image.
+Each ZIP also has a `manifest.json` that names `encrypted.bin` and `encrypted.dat`. The entries are stored, not compressed. [The package analysis](firmware-package-analysis.md) decodes the descriptor (version, image size, digest and a 64-byte signature) but finds no readable image: the `.bin` is high entropy and no tested decompression or direct-key attempt opened it. The app passes the file to its update engine and does not decrypt it. Nothing was flashed.
 
 ## Every path tried
 
@@ -329,7 +329,7 @@ This is the full log, productive or not. **Worked** means the path gave a fact I
 - The 2.17.0 APKs were used locally for static review and are not committed. The verified digests are in [the Android inventory](../evidence/android-archives.json).
 - The account token came from a preserved snapshot, not a new sign-in. The access token had expired; the app refresh route accepted the old pair once and rotated the refresh token. The token values are not recorded.
 - The `fw=0.0.0` value was supplied by the caller to ask for the current package. It is not a reading from the brush. The installed 2.0.18 returned 204.
-- The downloaded ZIPs contain files named `encrypted.bin` and `encrypted.dat`. No decryption or flashing was attempted; they are not a plaintext or flashable image.
+- The downloaded ZIPs contain files named `encrypted.bin` and `encrypted.dat`. The [package analysis](firmware-package-analysis.md) decodes the descriptor but not the image; the `.bin` is encrypted or custom-packed. Nothing was flashed.
 - The preservation notes report that ADB could not read the private cache; I did not boot this copy. No `kolibree_cached_files/` file was compared.
 - The presigned S3 links and the AWS access key are not recorded. They expire.
 - The local AVD copy is private and is not in Git.
