@@ -1,6 +1,6 @@
 # Can we preserve the firmware on a hum toothbrush?
 
-**On December 13, 2026, we verified two [privately recovered update packages](#verified-update-packages) for an HE1 hardware 3.2 catalog result. We still have no demonstrated way to copy the running code over Bluetooth.** Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. For a saved installation, see [which files to preserve](#bootloader-evidence) before opening Connect.
+**On December 13, 2026, we verified two [privately recovered update packages](#verified-update-packages) for an HE1 hardware 3.2 catalog result and an [older Connect M1 application](#older-comparison-package). We still have no demonstrated way to copy the running code over Bluetooth.** Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. For a saved installation, see [which files to preserve](#bootloader-evidence) before opening Connect.
 
 ## Verified update packages
 
@@ -32,6 +32,22 @@ Three observations separate this sample from the HE1 packages.
 - Connect 2.17.0 and 2.27.0 call M1 `CM1` and Hum Electric `HE1`. Their [shared updater implementation](firmware-inspection.md#he1-updater-selection) explains the KLTB003 class name on the HE1 path.
 
 The [comparison of all three signatures and images](firmware-inspection.md#connect-m1-and-he1) links the signed packages across products. We still have no earlier HE1 firmware or bootloader ZIP. A package for one model gives no assurance it can run on another. Keep the M1 file separate and offline.
+
+### Search for additional versions
+
+**December 13, 2026 · Mac, starting at `424ca18`, comparison repeated at `d126f68`.** The three ZIPs above are the verified set. The catalog responses describe eligibility given an installed version. We have no documented way to select a historical build. The [250RC sample on 1.6.4](#a-documented-earlier-rechargeable-sample) remains a version lead. It used hardware 3.1. The [Android thresholds](#how-the-updater-gets-a-file) and [emulator bootloader version](#distinguish-a-saved-version-from-a-file) do not identify recoverable releases.
+
+| Source | Result and limits |
+| --- | --- |
+| [141 app archives](#what-shipped-in-the-apps) | Rechecked inventory SHA-256 values and scanned 282,534 entries, including names and decompressed contents. Neither package format surfaced. We looked for the known signed packet prefixes, the SHA-256 submessage header `42 24 08 03 12 20`, HE1 field 10's nested 7- and 16-byte layout, payload and descriptor names, and the first 32 M1 image bytes. The known packages served as positive controls. Differently wrapped or encrypted data can evade this check. |
+| Android name matches | In Kolibree builds 266 and 267, `Connect_M1` occurs in `ToothbrushModel` in `classes.dex`. In 254, the `KolibreeMainApp` match was a constructor constant alongside `KLTB002`. None was a packaged image. |
+| iOS versioned files | CE2 3.0.3, 3.0.4 and 3.0.6 occurred in 3, 2 and 66 deliveries respectively. Their 328,560-byte files under `GRUWeightFiles` have companion IVs. They are [scoring resources](native-coverage.md#comparison-with-iphone-and-watch-packages). |
+| Preserved December 11 Android 2.17.0 guest | On temporary copies of four userdata/cache files and three saved memory files, the HE1 search found no full signed packet marker, nested layout or package filenames. Two short prefix matches failed the nested layout check. We checked the copy hashes and rechecked the originals against the preservation manifest. No boot, mount or account access. Encryption, compression and fragmentation limit raw byte searches. |
+| Published sources | Searches for the application and bootloader filenames and [Colgate support materials](https://shop.colgate.com/pages/colgate-connect) yielded no further file. The [Wayback CDX index](https://github.com/internetarchive/wayback/tree/master/wayback-cdx-server) returned zero distinct HTTP 200 captures for the reported M1 download host's `/fw/` prefix. [Common Crawl](https://index.commoncrawl.org/) returned no records in `CC-MAIN-2026-47`. Requests for `2018-51` and `2020-50` ended in HTTP 504. Archive coverage is incomplete. |
+
+The [250RC report](#a-documented-earlier-rechargeable-sample) also gives Canadian certification `22847-250RC`. A [Canadian equipment register](https://ised-isde.canada.ca/site/certification-engineering-bureau/en/wireless-program/radio-equipment-list-rel) lookup yielded no usable firmware identification. This leaves the Canadian version unresolved.
+
+The most useful next input is an already [preserved update cache](#where-to-look-next) with a different ZIP digest, model and version metadata. Keep it separate from the three known files. The [offline verifier](firmware-inspection.md#repeat-the-package-checks) rejects unfamiliar ZIPs by design. A mismatch requires a new inventory and independent checks before drawing conclusions about version or model.
 
 ### Descriptor digest byte order
 
