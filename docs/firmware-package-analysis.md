@@ -1,8 +1,8 @@
 # What is inside the recovered HE1 firmware packages
 
-**December 13, 2026 · Read-only static analysis of two private ZIPs and Android 2.17.0 (6825).** No brush was connected and nothing was flashed.
+**December 13, 2026 · Read-only static analysis of two private ZIPs and Android 2.17.0 (6825) and 2.27.0 (7002).** No brush was connected and nothing was flashed.
 
-Both ZIPs open. Their entries extract. The 173-byte `encrypted.dat` decodes to a signed descriptor with the version, image size, digest and a 64-byte signature. The `encrypted.bin` image does not decode. It has maximum entropy, no known compression header and no repeating XOR key. The package and the app contain no key that opens it. The traced 2.17.0 code does not decrypt either entry; it passes the file to an update engine, and the brush bootloader must do the rest.
+Both ZIPs open. Their entries extract. The 173-byte `encrypted.dat` decodes to a signed descriptor with the version, image size, digest and a 64-byte signature. The `encrypted.bin` image does not decode. It has maximum entropy, no known compression header and no repeating XOR key. The package and the app contain no key that opens it. The traced 2.17.0 and 2.27.0 code does not decrypt either entry; it passes the file to an update engine, and the brush bootloader must do the rest. The same code selects the Nordic DFU engine for HE1.
 
 ## Answer at a glance
 
@@ -12,7 +12,8 @@ Both ZIPs open. Their entries extract. The 173-byte `encrypted.dat` decodes to a
 | Does the app look for the names `encrypted.bin` and `encrypted.dat`? | No. The manifest maps `bin_file` and `dat_file`; the Nordic DFU reader follows the manifest. | Observed in code |
 | Does `encrypted.dat` decode? | Yes. It is a 173-byte protobuf-like descriptor: packed version, image type, image size, 32-byte digest and 64-byte signature. | Observed |
 | Is `encrypted.bin` a readable image? | No. Entropy is 7.9986 bits per byte (firmware) and 7.9923 (bootloader); every 16-byte block is unique. | Observed |
-| Does the app decrypt it? | No cipher call appears in the download or update path traced in 2.17.0. | Observed in code |
+| Does the app decrypt it? | No cipher call appears in the download or update path traced in 2.17.0 or 2.27.0. | Observed in code |
+| Which engine does HE1 use? | Nordic DFU. The model switch sends HE1 to the KLTB003 implementation, which passes a firmware update to `DfuServiceInitiator.setZip`. | Observed in 2.17.0 and 2.27.0 code |
 | Can the firmware or bootloader be unpacked? | The container and descriptor yes. The image no, with the material at hand. | Observed, with the limits below |
 
 ## Provenance
@@ -33,7 +34,9 @@ The app code came from the 2.17.0 (6825) base APK that the earlier pass extracte
 | `classes3.dex` | 9,998,708 | `c7358b50d17a29614970e420674298641ee0be2a407348873ab2106ffafeb572` |
 | `classes4.dex` | 9,683,020 | `a630ff56f4fd03985c8689602044dbb8e85de1a3e22f5bf33f36c46604ad3592` |
 
-Environment: macOS, Python 3.14.8, androguard 4.1.4 in a temporary virtual environment. Tools: Python `zipfile`, `hashlib`, `zlib`, `bz2`, `lzma`, `pycryptodome`, and a protobuf wire decoder written for this pass. The app build is 2.17.0; the 2.27.0 build was not re-read here. The bundled Nordic DFU library reports version 2.1.0.
+Environment: macOS, Python 3.14.8, androguard 4.1.4 in a temporary virtual environment. Tools: Python `zipfile`, `hashlib`, `zlib`, `bz2`, `lzma`, `pycryptodome`, and a protobuf wire decoder written for this pass. The bundled Nordic DFU library reports version 2.1.0 in 2.17.0 and version 2.4.1 in 2.27.0.
+
+The follow-up check read the 2.27.0 base from the archived `2.27.0.xapk`. Its base APK is SHA-256 `f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a`; its `classes3.dex` is 7,117,380 bytes, SHA-256 `64bf61d095198e41cb69482d33746d3d9ba7421ccc63d3e156e7979ff27c7f6a`. Its `classes4.dex` is 6,799,048 bytes, SHA-256 `3aeccd01328fc3f876aeeeda4b4b55c78b3c3df8482936e99fd1942e6421e9a7`.
 
 ## The container
 
@@ -134,11 +137,17 @@ In 2.17.0, `ud0.a.c()` builds `getCacheDir()/kolibree_cached_files`. `ud0.a.g(UR
 
 This engine accepts only models `ARA` and `CONNECT_E1`. `am0.f.b()` throws `File is intended for an unknown toothbrush` for any other model. HE1 is `HUM_ELECTRIC`, so this engine rejects HE1.
 
-**Nordic DFU.** `bm0.n` takes an `AvailableUpdate`, builds `File(updateFilePath).getAbsolutePath()` and calls `DfuServiceInitiator.setZip(path)`. It then starts `KLTB003ToothbrushUpdaterService`. The bundled library is Nordic DFU 2.1.0.
+**Nordic DFU.** `bm0.n` takes an `AvailableUpdate`, builds `File(updateFilePath).getAbsolutePath()` and calls `DfuServiceInitiator.setZip(path)`. It then starts `KLTB003ToothbrushUpdaterService`. The 2.17.0 bundle is Nordic DFU 2.1.0; the 2.27.0 bundle is 2.4.1.
 
 `no.nordicsemi.android.dfu.internal.ArchiveInputStream` extends `ZipInputStream`. It finds `manifest.json`, parses it with Gson, reads `application` or `bootloader` and resolves `bin_file` and `dat_file`. It also has fallback names (`application.bin`, `application.dat`, `bootloader.bin`). It then streams the init packet and the image to the bootloader. It has no decryption step.
 
-**Which engine does HE1 use?** The custom writer explicitly rejects HE1. The Nordic engine is the only other update path traced in this build, so it is the likely HE1 path. This is an inference from the model gate, not a runtime observation of an HE1 update. It agrees with the Nordic package layout and the Nordic service UI present in the build.
+**Which engine does HE1 use?** Both builds select the Nordic engine in code.
+
+In 2.17.0, `em0.k.b` is the toothbrush implementation factory. It switches on the model enum `r60.i`; its map `em0.k$a` gives `HUM_ELECTRIC` case 7. The switch sends case 7 to `em0.k.d`. That method builds `DaggerToothbrushKLTB003Component` and returns `em0.n` (`ToothbrushKLTB003Impl`). The constructor stores the updater from that component. `bm0.r.a` returns `bm0.n` for HE1; only PLAQLESS gets the `om0.w` wrapper. `em0.n.w(update)` calls `bm0.a.w(update)`, which is `bm0.n.w` for HE1. `bm0.n.w` calls `bm0.n.F`; that stream runs `bm0.k.a`, which calls `bm0.n.e`, which calls `bm0.n.G`. `bm0.n.G` builds `File(updateFilePath).getAbsolutePath()`, passes it to `bm0.n.o`, and `bm0.n.o` calls `DfuServiceInitiator.setZip`. `bm0.n.G` then starts `KLTB003ToothbrushUpdaterService`.
+
+In 2.27.0 the names differ but the chain is the same. `if0.i` lists HE1 as `HUM_ELECTRIC` at ordinal 7. `iu0.k.b` uses the same switch; case 7 calls `iu0.k.d`. That method builds the KLTB003 component (`iu0.b`) and returns `iu0.n`. `fu0.r.a` returns `fu0.n` for HE1; only ARA gets the `su0.w` wrapper. `iu0.n.a(update)` calls `fu0.a.a(update)`, which is `fu0.n.a` for HE1. `fu0.n.a` calls `fu0.n.F`; that stream runs `fu0.j.a`, which calls `fu0.n.f`, which calls `fu0.n.G`. `fu0.n.G` builds the absolute file path, calls `fu0.n.p`, and `fu0.n.p` calls `DfuServiceInitiator.setZip`. `fu0.n.G` then starts `KLTB003ToothbrushUpdaterService`.
+
+This is static evidence from both builds. No HE1 update was started, so the runtime path and the brush response remain unobserved. The custom chunked writer still accepts only ARA and CONNECT_E1, so it does not handle HE1.
 
 ### What the names mean
 
@@ -171,14 +180,17 @@ The clock times are approximate. They come from file times and tool output, not 
 | 15:54 | Tried the descriptor's 16-byte field as an AES key | No vector table |
 | 15:56 | Traced the Nordic `ArchiveInputStream` manifest reader | `bin_file` and `dat_file` are read from the manifest |
 | 16:00 | Wrote this record and the evidence file | Complete |
+| 21:35 | Re-read the 2.17.0 model factory and update dispatch | HE1 case 7 builds the KLTB003 component |
+| 21:40 | Extracted the 2.27.0 base DEX and checked the same chain | Same model switch and Nordic start path |
+| 21:48 | Updated this record and the evidence file | Observed in code in both builds |
 
 No step wrote to the ZIPs. The extraction went to `/tmp`.
 
 ## Limits
 
 - Static analysis only. I did not connect a brush, start an update or flash anything.
-- The app trace covers 2.17.0 (6825). The 2.27.0 build was not re-read in this pass.
-- I inferred the HE1 engine from the model gate and the package layout. I did not observe an HE1 update at runtime.
+- The app trace covers 2.17.0 (6825) and 2.27.0 (7002).
+- The HE1 engine selection is observed in code in both builds. I did not start an HE1 update, so runtime behavior and the brush response are not observed.
 - I did not identify the cipher, the key or the compression scheme. "Encrypted" is the package's name and is consistent with the entropy; it is not a proven algorithm.
 - The descriptor schema is not published in the package. The field numbers and values are wire facts; the names in the table are descriptive.
 - I could not verify the 64-byte signature without the vendor public key.

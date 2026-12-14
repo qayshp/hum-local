@@ -1,7 +1,7 @@
 {
   "record": "firmware-package-analysis",
   "date": "2026-12-13",
-  "scope": "Read-only static analysis of two private catalog ZIPs and the Android 2.17.0 (6825) DEX. No brush, no update, no flash and no network request in this pass.",
+  "scope": "Read-only static analysis of two private catalog ZIPs and the Android 2.17.0 (6825) and 2.27.0 (7002) DEX. No brush, no update, no flash and no network request in this pass.",
   "environment": {
     "platform": "macOS (darwin)",
     "python": "3.14.8",
@@ -26,8 +26,18 @@
       "The custom writer zl0.q1/zl0.z1 sends the file in 16-byte chunks and never opens the ZIP. am0.f.b accepts only ARA and CONNECT_E1 and rejects other models, including HE1 (HUM_ELECTRIC).",
       "bm0.n.o builds DfuServiceInitiator and calls setZip(path); bm0.n.G starts KLTB003ToothbrushUpdaterService.",
       "no.nordicsemi.android.dfu.internal.ArchiveInputStream extends ZipInputStream, parses manifest.json and resolves bin_file and dat_file.",
-      "No javax.crypto.Cipher, decrypt, encrypt or AES call was found in the traced download or update methods."
+      "No javax.crypto.Cipher, decrypt, encrypt or AES call was found in the traced download or update methods.",
+      "2.17.0: em0.k.b switches on r60.i; em0.k$a maps HUM_ELECTRIC to case 7, which calls em0.k.d. em0.k.d builds DaggerToothbrushKLTB003Component and returns em0.n (ToothbrushKLTB003Impl). em0.n.w calls bm0.a.w. bm0.r.a returns bm0.n for HE1; only PLAQLESS gets the om0.w wrapper. bm0.n.w calls bm0.n.F; that stream runs bm0.k.a, which calls bm0.n.e, which calls bm0.n.G. bm0.n.G builds File(updateFilePath).getAbsolutePath(), calls bm0.n.o, and bm0.n.o calls DfuServiceInitiator.setZip before bm0.n.G starts KLTB003ToothbrushUpdaterService.",
+      "2.27.0: if0.i lists HE1 as HUM_ELECTRIC at ordinal 7. iu0.k.b uses the same switch; case 7 calls iu0.k.d, which builds the KLTB003 component iu0.b and returns iu0.n. iu0.n.a calls fu0.a.a. fu0.r.a returns fu0.n for HE1; only ARA gets the su0.w wrapper. fu0.n.a calls fu0.n.F; that stream runs fu0.j.a, which calls fu0.n.f, which calls fu0.n.G. fu0.n.G calls fu0.n.p, which calls DfuServiceInitiator.setZip before fu0.n.G starts KLTB003ToothbrushUpdaterService."
     ]
+  },
+  "app_2_27": {
+    "version": "2.27.0",
+    "build": "7002",
+    "base_sha256": "f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a",
+    "nordic_dfu": "2.4.1",
+    "classes3": {"name": "classes3.dex", "bytes": 7117380, "sha256": "64bf61d095198e41cb69482d33746d3d9ba7421ccc63d3e156e7979ff27c7f6a"},
+    "classes4": {"name": "classes4.dex", "bytes": 6799048, "sha256": "3aeccd01328fc3f876aeeeda4b4b55c78b3c3df8482936e99fd1942e6421e9a7"}
   },
   "packages": [
     {
@@ -120,13 +130,14 @@
     "container": "opens and extracts",
     "descriptor": "decodes to version, type, size, digest and a 64-byte signature",
     "image": "not readable; encrypted or custom-packed",
-    "app_decryption": "none found in the traced 2.17.0 methods",
+    "app_decryption": "none found in the traced 2.17.0 or 2.27.0 methods",
+    "engine_selection": "observed in 2.17.0 and 2.27.0 code; HE1 model case 7 reaches the KLTB003 component and DfuServiceInitiator.setZip",
     "verdict": "The firmware and bootloader containers and descriptors can be unpacked. The images cannot, with the package and app code at hand."
   },
   "limits": [
     "Static analysis only; no brush, update or flash.",
-    "The app trace covers 2.17.0 (6825); 2.27.0 was not re-read.",
-    "The HE1 use of the Nordic DFU engine is inferred from the model gate and package layout, not observed at runtime.",
+    "The app trace covers 2.17.0 (6825) and 2.27.0 (7002).",
+    "The HE1 use of the Nordic DFU engine is observed in code in both builds. No HE1 update was started, so runtime behavior is not observed.",
     "The cipher, key and compression scheme are not identified.",
     "The descriptor schema is not published in the package.",
     "The 64-byte signature was not verified because the vendor public key is unavailable.",
