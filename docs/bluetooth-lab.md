@@ -115,6 +115,33 @@ The [offline GoPirate experiment](android-games.md#offline-gopirate-with-a-virtu
 
 On the same Mac, 57 targeted Python tests passed across the offline baseline, stock recording, device information, protocol, motor, trial events and calibration. A separate simulated check verified a zero count after the setup commands on two connections in empty-queue mode and rejected combining the two queue options.
 
+### Observe connection attempts offline
+
+The [loopback observer](../tools/bluetooth-lab/connect_observer.py) counts requests to open an HTTPS tunnel. It reads at most 512 bytes of the first line, emits elapsed time and fixed counters, returns a local 502 and never forwards traffic. It does not terminate TLS or log arbitrary targets, headers or bodies. The [December 13 experiment](firmware.md#isolated-android-connection-observation) tested stock Connect 2.17.0 with a virtual brush. A tunnel attempt cannot identify an API operation.
+
+1. Use Python 3.11+ and the Android SDK emulator and platform tools. The [observer tests](../tests/test_connect_observer.py) need only Python and local loopback. For the app run, use a disposable, authorized copy of a preserved guest with an empty device list. **Before boot**, block non-loopback outbound traffic for the emulator and its helpers on the host. A proxy alone cannot isolate a guest. The Mac run used a local sandbox profile and an unused documentation address for DNS. Keep the original AVD outside the test AVD directory. Leave the app and trust store unchanged.
+2. From the repository root, run the checks and start the observer in its own terminal.
+
+   ```sh
+   python -B -S -m unittest tests/test_connect_observer.py
+   python tools/bluetooth-lab/connect_observer.py --port 18865
+   ```
+
+3. In another terminal, identify the dedicated emulator with `adb devices` and verify its AVD name. The example assumes a POSIX shell and port 5584. Keep airplane mode on and mobile data off. Enable only simulated Wi-Fi and Bluetooth behind the host block. Verify Android reports no validated internet. The control should increment `control` once and show `502 Local test`.
+
+   ```sh
+   guest=emulator-5584
+   adb -s "$guest" emu avd name
+   adb -s "$guest" shell settings put global http_proxy 10.0.2.2:18865
+   adb -s "$guest" shell svc bluetooth enable
+   adb -s "$guest" shell svc wifi enable
+   adb -s "$guest" shell dumpsys connectivity
+   adb -s "$guest" shell "printf 'CONNECT control.invalid:443 HTTP/1.1\\r\\n\\r\\n' | nc -w 2 10.0.2.2 18865"
+   ```
+
+4. Record the current `api` count (zero if absent) at the empty Devices screen. Start the [empty-queue HE1](#connect-2170-pairing-on-the-mac) on the guest’s Netsim HCI port. Record changes during pairing, opening the device and viewing Device info. Stop before any update action. For an independent check, the emulator console supports `network capture start <file>` and `network capture stop` via `adb -s "$guest" emu`. A capture can include **all guest traffic**. Use a private directory outside Git and keep only aggregate observations in shared results.
+5. Stop capture, turn off simulated Wi-Fi, disable Bluetooth and stop the fixture and observer. Restore the clean offline checkpoint or discard the guest. In this run deleting the legacy `http_proxy` setting alone left the global host and port set. After restoration verify the default network is absent and the three `settings get global` values for `http_proxy`, `global_http_proxy_host` and `global_http_proxy_port` are empty, null or zero. Shut down before removing host isolation. Never bring the paired test copy online.
+
 ## Android queue fixture
 
 The separate queue fixture uses the same synthetic Hum Electric advertisement and file-service characteristics. It creates three invented Classic recordings with different timestamps. Run one behavior at a time on the loopback H4 port of a disposable Android emulator.

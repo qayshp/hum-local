@@ -246,6 +246,25 @@ The guest went offline after the observation. We removed both disposable guests 
 - A transient message again included “try again”. A forced network statistics poll showed 32,460 bytes received and 12,303 sent above the app’s starting totals. These are application-wide counts. No matching catalog status, firmware download or update offer was visible. The one readable file in the external app folder had the same path and size before and after the check. The private download cache was inaccessible.
 - The session ended offline. We removed the copy and verified all 40 original files. No package was recovered. Neither online trial establishes what the catalog returned or whether the server registered this virtual brush. Repeating this setup alone is unlikely to distinguish an empty catalog result from a failed or skipped check.
 
+### Isolated Android connection observation
+
+**December 13, 2026, Mac at `e041c90` with the new [local observer](../tools/bluetooth-lab/connect_observer.py).** Can we tell whether the stock app tries to contact the API when a virtual HE1 connects? We restored a disposable copy of the December 11 checkpoint in Android Emulator 36.1.9, Android 16 ARM64, Connect 2.17.0 (6825). The host blocked outbound connections except loopback. Simulated Wi-Fi gave Android a default route without validated internet. No live account request, certificate change, TLS decryption or APK modification was needed.
+
+**Result.** The [empty virtual HE1](bluetooth-lab.md#connect-2170-pairing-on-the-mac) received one version read and one bootloader query. Connect showed the brush as connected, with the simulated versions 2.0.18, 3.2 and 1.0.0. The queue stayed empty. The observer counted five attempts to open a tunnel to `api.p.kolibree.com:443`. Independent counts from the guest network captures agreed.
+
+| Capture window | API tunnel attempts |
+| --- | ---: |
+| Before pairing, viewing the empty Devices list | 0 |
+| Advertising, finding and connecting the brush | 1 |
+| Returning to Devices and opening the paired brush | 3 |
+| Opening Device info | 1 |
+
+These counts cover the guest and the windows differ in length. Retries and other API work, including pairing sync, could account for them. The app's own network counters increased by 1,374 bytes received and 1,896 sent between forced polls. The guest clock still reflected December 11, so we used host capture order and the virtual peripheral's event log to align the observations.
+
+**Limits.** Each attempt ended with a **local 502** before TLS. The server never received these requests. The host name cannot distinguish a firmware lookup from other API calls. The captures and a check for firmware markers in the app's logs yielded no catalog path, server status or download evidence. A rejected tunnel may change normal app behavior. Keep these counts separate from the two online trials and the [reported catalog success](#verified-update-packages).
+
+**Reproduction and cleanup.** Use the [isolated observer instructions](bluetooth-lab.md#observe-connection-attempts-offline). On the Mac we restored the unpaired checkpoint again with radios disabled, saved `astra-firmware-offline` in the disposable copy and loaded it after terminating and restarting the emulator. We confirmed no default network, no proxy and an empty Devices list, then shut down. All 40 original files still matched their SHA-256 manifest. The guest, raw captures and logs remain private. On this Mac the targeted suite passed all 60 tests, including three observer checks for destination classification, malformed input, local rejection and output privacy.
+
 ## Where to look next
 
 The two catalog packages are preserved. An original app cache or an existing diagnostic that ties an offer to a specific build could independently confirm distribution, identify other versions or establish whether Connect saved the same bytes.
