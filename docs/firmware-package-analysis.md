@@ -147,7 +147,7 @@ In 2.17.0, `em0.k.b` is the toothbrush implementation factory. It switches on th
 
 In 2.27.0 the names differ but the chain is the same. `if0.i` lists HE1 as `HUM_ELECTRIC` at ordinal 7. `iu0.k.b` uses the same switch; case 7 calls `iu0.k.d`. That method builds the KLTB003 component (`iu0.b`) and returns `iu0.n`. `fu0.r.a` returns `fu0.n` for HE1; only ARA gets the `su0.w` wrapper. `iu0.n.a(update)` calls `fu0.a.a(update)`, which is `fu0.n.a` for HE1. `fu0.n.a` calls `fu0.n.F`; that stream runs `fu0.j.a`, which calls `fu0.n.f`, which calls `fu0.n.G`. `fu0.n.G` builds the absolute file path, calls `fu0.n.p`, and `fu0.n.p` calls `DfuServiceInitiator.setZip`. `fu0.n.G` then starts `KLTB003ToothbrushUpdaterService`.
 
-This is static evidence from both builds. No HE1 update was started, so the runtime path and the brush response remain unobserved. The custom chunked writer still accepts only ARA and CONNECT_E1, so it does not handle HE1.
+This is static evidence from both builds. No HE1 update was started, so the runtime path and the brush response remain unobserved. The 2.17.0 custom chunked writer accepts only ARA and CONNECT_E1, so it does not handle HE1.
 
 ### What the names mean
 
