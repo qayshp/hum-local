@@ -1,6 +1,6 @@
 # HE1 update-engine trace notes
 
-**December 13, 2026 · Read-only static analysis of Android 2.17.0 (6825) and 2.27.0 (7002).** No brush was connected, no update was started and no firmware was reversed. This page keeps the exact code anchors and checks behind [the package analysis](firmware-package-analysis.md#how-the-app-handles-the-two-files).
+**December 13, 2026 · Read-only static analysis of Android 2.17.0 (6825) and 2.27.0 (7002).** No brush was connected, no update was started and no firmware image was decoded. This page keeps the exact code anchors and checks behind [the package analysis](firmware-package-analysis.md#how-the-app-handles-the-two-files).
 
 ## Result
 
@@ -13,6 +13,7 @@ This is code evidence only. I did not observe an HE1 update, the DFU service or 
 | Build | Input | Bytes | SHA-256 |
 | --- | --- | --- | --- |
 | 2.17.0 (6825) | `classes3.dex` | 9,998,708 | `c7358b50d17a29614970e420674298641ee0be2a407348873ab2106ffafeb572` |
+| 2.17.0 (6825) | `classes4.dex` | 9,683,020 | `a630ff56f4fd03985c8689602044dbb8e85de1a3e22f5bf33f36c46604ad3592` |
 | 2.27.0 (7002) | Base APK from the archived `2.27.0.xapk` | 65,672,807 | `f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a` |
 | 2.27.0 (7002) | `classes3.dex` | 7,117,380 | `64bf61d095198e41cb69482d33746d3d9ba7421ccc63d3e156e7979ff27c7f6a` |
 | 2.27.0 (7002) | `classes4.dex` | 6,799,048 | `3aeccd01328fc3f876aeeeda4b4b55c78b3c3df8482936e99fd1942e6421e9a7` |
@@ -28,9 +29,9 @@ The 2.17.0 DEX came from the earlier base APK extraction. The 2.27.0 base came f
 | 2.17.0 | `r60.i` | `em0.k$a` | 7 | 34 |
 | 2.27.0 | `if0.i` | `iu0.k$a` | 7 | 34 |
 
-The packed-switch payload is the same in both builds: first key 1, targets `[34,34,34,34,34,34,34,34,34,34,22,22,9]`. The seventh target is 34. In each build, the case 7 target is 34, which points to the KLTB003 factory method: `em0.k.d` in 2.17.0 and `iu0.k.d` in 2.27.0.
+The packed-switch payload is the same in both builds: first key 1, targets `[34,34,34,34,34,34,34,34,34,34,22,22,9]`. The seventh target, case 7, is 34. In each build it points to the KLTB003 factory method: `em0.k.d` in 2.17.0 and `iu0.k.d` in 2.27.0.
 
-The 2.27.0 model list also gives HE1 the ordinal 7. The 2.17.0 map gives HE1 case 7. These are two separate facts from two separate tables.
+The 2.27.0 model list gives HE1 the ordinal 7. The 2.17.0 map gives HE1 case 7.
 
 ## 2.17.0 chain
 
@@ -63,7 +64,7 @@ The wrapper path is not the HE1 path. `su0.w.a` at `0x3e7110` sends firmware typ
 - I read the DEX with `dexdump -d` and androguard 4.1.4. I read the model maps, packed-switch payloads, factory methods, provider predicates and method bodies.
 - I followed the call from the model factory to `setZip`. I did not run the app.
 - I checked the DFU version string in `classes4.dex` for both builds.
-- I checked the JSON evidence with `python3 -m json.tool`.
+- I checked the [JSON evidence](../evidence/firmware-package-analysis.json) with `python3 -m json.tool`.
 - I checked local links, `git diff --check` and the staged files. No binary, token, serial, presigned link or private firmware file from this trace entered Git.
 - The auditor found two errors in the first draft: the 2.27.0 DFU version was missing, and the first text called `bm0.n.G` directly from `bm0.n.w`. I corrected both before I committed the trace.
 
