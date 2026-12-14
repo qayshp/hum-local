@@ -76,5 +76,46 @@
     "verification_revision": "9464bc4ea9977492c5ed65a56f7332729ae98e8c",
     "date": "2026-12-13",
     "scope": "The descriptor digest equals the SHA-256 of encrypted.bin in reverse byte order in both verified ZIPs. Offset is zero-based within encrypted.dat. No signature verification or decryption."
+  },
+  "offline_review": {
+    "date": "2026-12-13",
+    "revision": "1742eb5f5c8b4ee95ec4402b0272d7a61f29a043",
+    "prior_review": "03c883ec545fb73f879180ae4b92e78f3ee918dd",
+    "signature_check": {
+      "algorithm": "ECDSA P-256 SHA-256",
+      "signed_init_bytes": 96,
+      "signature_integer_byte_order": "little",
+      "common_candidate_count": 1,
+      "candidate_spki_der_sha256": "1dc3d62ddcea3edd32b809c18cbae91d9c3a69d87033c811c1a9f017e7f944c6",
+      "verified_descriptors": 2,
+      "bit_changes_rejected": 4,
+      "publisher_authenticated": false
+    },
+    "image_check": {
+      "field_10_member_lengths": [
+        7,
+        16
+      ],
+      "field_10_members_differ_between_packages": [
+        true,
+        true
+      ],
+      "scope": "Self-contained AES-CCM hypothesis only. Raw field order, no associated data, appended tag. See docs/firmware-inspection.md.",
+      "tag_lengths": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16
+      ],
+      "synthetic_accepted": 14,
+      "tampered_synthetic_rejected": 14,
+      "firmware_accepted": 0,
+      "bootloader_accepted": 0,
+      "cipher_confirmed": false,
+      "plaintext_recovered": false
+    }
   }
 }

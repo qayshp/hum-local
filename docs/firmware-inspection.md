@@ -43,3 +43,33 @@ The shared point comes from these two packages. It establishes internal signatur
 On December 13 we checked all [141 deliveries](firmware.md#what-shipped-in-the-apps) against their inventory SHA-256 values. The search covered 88,353 earlier Android entries, 128,086 hum Android entries and 66,095 iOS entries. The Android counts include top-level non-APK members and files inside APKs. For iOS we used `Payload/` excluding `SC_Info/`.
 
 We found no exact match for the candidate public point (raw X‖Y, individually reversed coordinates, compressed point, upper- or lowercase X‖Y hex or the first 64 base64 characters of the public key's DER encoding). We also found neither image's first 64 bytes nor the literal member names `encrypted.bin` or `encrypted.dat`. We checked uncompressed archive members without unwrapping arbitrary embedded formats or decrypting store executables. This limited cross-check cannot exclude keys in other representations or identify the decryption location.
+
+## Can the package decrypt itself?
+
+**Result through `1742eb5` on December 13, 2026.** Neither application nor bootloader yielded authenticated plaintext. The two ZIPs, their manifest and the signed descriptors remain usable without decryption. The following tests used separate copies on the Mac. Both copies and both originals still matched their original hashes afterward.
+
+### Check for a published format
+
+We compared the [Nordic reference repository](https://github.com/NordicSemiconductor/pc-nrfutil) with a sample of its public forks. The GitHub API listed 271 forks at review time. To prioritize modified copies we checked the 99 whose last push was later than their creation. On each default branch we looked for the same `nordicsemi/dfu/dfu-cc.proto` file. Three paths returned 404. Of the 96 readable schemas, 68 used stock boot validation at 10, 24 had no fields numbered 10–12 in `InitCommand`, two used integer extensions at 10, and two added a nonce at 11. See the [first nonce variant](https://github.com/hypoxic/pc-nrfutil/blob/bf70b566fa4ef145145bf835929f28ca41f3c347/nordicsemi/dfu/dfu-cc.proto) and [second nonce variant](https://github.com/homersoft/pc-nrfutil/blob/5f4c08d9ede77caeb8f1bc57a359580916971ca8/nordicsemi/dfu/dfu-cc.proto).
+
+None of those definitions explains both nested fields 10 and 11. Searches for Colgate, Kolibree and Baracoda package documentation and encrypted Nordic DFU examples did not produce a matching public reader. This sample misses other branches, renamed files, unlisted forks and private formats. We inspected text only and ran no code from the forks.
+
+### Test a self-contained CCM layout
+
+The earlier ECB and CTR work treated the 16-byte value as a possible embedded key. We tested whether that same assumption could instead describe a complete [AES-CCM](https://cryptography.io/en/latest/hazmat/primitives/aead/#cryptography.hazmat.primitives.ciphers.aead.AESCCM) container. We used each package's own 7-byte field as supplied, with no associated data, and treated the binary's tail as an authentication tag. We tested all seven CCM tag sizes from 4 through 16 bytes in even increments. We did not try account material or search for keys.
+
+| Check | Firmware | Bootloader |
+| --- | ---: | ---: |
+| Independently generated synthetic messages of matching lengths authenticated | 7/7 | 7/7 |
+| Synthetic messages with a one-bit tag change rejected | 7/7 | 7/7 |
+| Actual package passed authentication under this layout | 0/7 | 0/7 |
+
+These are tests of one proposed **layout**, not fourteen independent key attempts. The negative result rules out this exact set of assumptions for these files. It does not rule out CCM with a separate key and a detached tag, hidden associated data, a different encoding, or another algorithm. In particular, the 16-byte value could itself be a tag. No unauthenticated output was retained or classified as code.
+
+### Evidence that would move this forward
+
+1. A matching packaging specification, especially the meaning of fields 10 and 11, or a vendor-supported offline reader. The Nordic references alone leave those roles unresolved.
+2. An authorized plaintext reference for either exact version or vendor-provided decryption material together with the algorithm, nonce, authentication tag and associated-data rules. Check integrity before interpreting any output. Keep all private inputs and outputs outside the repository.
+3. An independently trusted **public** verification key for comparison with the fingerprint above. This would address attribution only. A private signing key is unnecessary.
+
+A repeat download yielding the same ZIP digest would provide no new decryption inputs. A cache file with different bytes and matching update metadata would be worth preserving separately. Leave working handles and signed-in installations alone.
