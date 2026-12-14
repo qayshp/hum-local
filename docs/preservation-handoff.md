@@ -6,13 +6,17 @@
 
 ## Firmware investigation
 
-The Mac review recorded the package search (`14218ae`), Android client analysis (`c61a1eb`) and offline guest test (`2c32cd1`). The [Surface service inventory](firmware.md) documented in `2a25723` concerns normal mode only. Neither update characteristic offered a GATT read. Bootloader behavior remains untested.
+Start with [the combined firmware account](firmware.md#how-the-investigation-unfolded). For branch history, model attribution and corrections, see the [three-model case study](parallel-ai-firmware.md).
 
-1. **Physical evidence.** Windows queried three HE1 handles. All returned firmware 2.0.18 and hardware 3.2. A version read, firmware update services and a program image are three different things. We have no verified way to export the running program over Bluetooth. We have not established the first or last firmware release for this hardware. [Handle observations](bluetooth.md#discovery)
-2. **Packaged files.** The December 13 [firmware search](firmware.md#what-shipped-in-the-apps) extended the review to 32 earlier Android packages alongside the 38 Android hum forms and 71 iPhone deliveries. The older Android `centre.bin` matched the iPhone numeric table `centre25.bin`. No identifiable brush image, usable download link or authoritative HE1 release list was recovered. Custom packaging could evade the file checks.
-3. **When checks occur.** Android 2.17.0 and 2.27.0 both check for an eligible brush connection. In 2.17.0 an active connection can trigger an automatic lookup. The app can obtain a package before the user starts installation, or reuse an existing file. [Detailed client trace](firmware.md#when-the-app-checks-for-an-update)
-4. **What the service returned.** [Eight distinct iPhone checks](firmware.md#what-the-client-authenticates) with 2.0.18 installed returned 204 with no update. A later anonymous metadata request returned 401 for missing application credentials. A [separate Linux investigation](firmware.md#linux-catalog-evidence) reached session validation but obtained no offer. The current response with a valid session remains unknown. The [haxrob investigation](firmware.md#did-haxrob-publish-the-files) likely involved Pulse. Its signed firmware request identifies no HE1 file. An [older 250RC certification sample](firmware.md#a-documented-earlier-rechargeable-sample) gives a version lead on different hardware.
-5. **Mac emulator.** The December 11 Android 2.17.0 checkpoints initially had no paired device. On December 13, [virtual pairing](bluetooth-lab.md#connect-2170-pairing-on-the-mac) succeeded offline. In [two authorized online trials](firmware.md#virtual-he1-in-the-stock-app) the app showed the simulated versions without an offer. Pairing metadata may have synced. No catalog response or update package was verified. Use an isolated offline copy for further lab work.
+| Evidence through December 13, 2026 | Established | Still open |
+| --- | --- | --- |
+| [Three physical HE1 handles](firmware.md#what-the-brush-tells-us) | Hardware 3.2 and firmware 2.0.18. Neither update interface exposed a normal GATT read. | Running program readback, installed bootloader, first and last releases. |
+| [Stock apps and backups](firmware.md#what-shipped-in-the-apps) | No identifiable program among 141 deliveries. The [eight distinct iPhone checks](firmware.md#what-the-client-authenticates) on 2.0.18 returned 204. The [Android updater](firmware-inspection.md#he1-updater-selection) can prepare files before installation. | Whether a particular phone cached an offer and what survives on other devices. |
+| [Mac emulator](firmware.md#virtual-he1-in-the-stock-app) | Two online trials connected to the virtual HE1 without a visible offer. A [separate offline trial](firmware.md#isolated-android-connection-observation) counted five locally blocked tunnels. | The online trials' catalog status and any change to the account. Do not assume the preserved sign-in still works. |
+| [HE1 files](../evidence/firmware-packages.json) | FreeBuff reported an eligible response with a placeholder version. Codex checked the 2.0.18 and 3.0.9 ZIPs independently. Both [image digests match](firmware.md#descriptor-digest-byte-order). | HE1 plaintext, field semantics and independent publisher attribution. |
+| [Connect M1 file](../evidence/firmware-kltb003.json) | FreeMilk found the 0.11.1 application. A separate download matched. The [signature comparison](firmware-inspection.md#connect-m1-and-he1) links all three descriptors. | No separate M1 bootloader or [older HE1 package](firmware.md#search-for-additional-versions) verified. Cross-model installation has no evidentiary basis. |
+
+Keep binaries private. Use [the offline comparison](firmware-inspection.md#repeat-the-package-checks) for known copies. The authenticated research tools, synthetic connection observer and package verifier remain on their original branches. This documentation update includes only the evidence inventories and guides.
 
 ### What would change the result
 
@@ -23,7 +27,7 @@ The Mac review recorded the package search (`14218ae`), Android client analysis 
 | A vendor package or release history | Identify the applicable model, board revision, package type, version, date and available integrity evidence. | Separate vendor claims from verified bytes. A component update may omit parts of the installed program. Preserve it without flashing. |
 | A different handle with permission to inspect it | Use the [ordinary version and count check](brush-setup.md#check-the-connection). Keep raw identifiers private. | Compare model, hardware and installed firmware. A different installed version establishes variation. How it arrived remains a separate question. |
 
-If none of these sources is available, the evidence remains inconclusive. Repeating an anonymous request, reinstalling an archived APK or waking the only preserved phone would add little. The [physical queue trial](hardware-trial.md) is separate work that needs a spare handle and disposable data.
+Other published versions, physical compatibility and the installed bootloader remain unknown. Repeating an anonymous request, reinstalling an archived APK or waking the only preserved phone would add little. The [physical queue trial](hardware-trial.md) is separate work that needs a spare handle and disposable data.
 
 ## Which archives to use
 

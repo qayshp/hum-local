@@ -1,0 +1,121 @@
+{
+  "date": "2026-12-13",
+  "source_revision": "4ed4b3e2196b856eab39b1b5fffe7775cf99edb0",
+  "evidence_path": "evidence/firmware-catalog-success.json",
+  "files": [
+    {
+      "component": "firmware",
+      "version": "2.0.18",
+      "file": "pmm-ce2-2.0.18.zip",
+      "bytes": 156056,
+      "sha256": "9afdd78f55f01a2b3f6552114ffab4ed4ec4f9dd245259fdc5f5358e11b39350",
+      "entries": [
+        {
+          "name": "encrypted.bin",
+          "bytes": 155412,
+          "sha256": "e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45"
+        },
+        {
+          "name": "encrypted.dat",
+          "bytes": 173,
+          "sha256": "361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc"
+        },
+        {
+          "name": "manifest.json",
+          "bytes": 143,
+          "sha256": "3be629de5ae4ac8bde4f43a29e2c51e91eecd3bfb3ca1b7b3f31430c98d9103e"
+        }
+      ],
+      "manifest_role": "application",
+      "descriptor": {
+        "packed_version": "0x02000012",
+        "image_bytes": 155412,
+        "digest_offset": 36,
+        "digest_hex": "45ad485d05933a255cdaf6f1cca10561be45c1b1fd51f1358014009641898de4",
+        "matches_reversed_bin_sha256": true
+      }
+    },
+    {
+      "component": "bootloader",
+      "version": "3.0.9",
+      "file": "pmm-bootloader-ce2-3.0.9.zip",
+      "bytes": 24759,
+      "sha256": "bff755afbf623109cad449423881bd399318d7a7c42328b81df8e18c036f47b3",
+      "entries": [
+        {
+          "name": "encrypted.bin",
+          "bytes": 24116,
+          "sha256": "21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d"
+        },
+        {
+          "name": "encrypted.dat",
+          "bytes": 173,
+          "sha256": "71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721"
+        },
+        {
+          "name": "manifest.json",
+          "bytes": 142,
+          "sha256": "cd666a8f6bc71228d61e428cfce97d26fece2e78538a1921764ac25792623288"
+        }
+      ],
+      "manifest_role": "bootloader",
+      "descriptor": {
+        "packed_version": "0x03000009",
+        "image_bytes": 24116,
+        "digest_offset": 36,
+        "digest_hex": "3d63e65ef88292063fd35a10fbcc0312dfdd98f4568c98f4fd7f3c4a48f3c521",
+        "matches_reversed_bin_sha256": true
+      }
+    }
+  ],
+  "verification_revision": "c79ba489af8f521a304e32b209b4c0edaf765a5f",
+  "scope": "Local macOS verification of both ZIPs and their members. The source report supplies the HE1 3.2 catalog context and versions. No installation or physical compatibility test.",
+  "descriptor_review": {
+    "source_revision": "a7d693a3957d54dbcb22685235fa5ceb835aefb0",
+    "evidence_path": "evidence/firmware-package-analysis.json",
+    "verification_revision": "9464bc4ea9977492c5ed65a56f7332729ae98e8c",
+    "date": "2026-12-13",
+    "scope": "The descriptor digest equals the SHA-256 of encrypted.bin in reverse byte order in both verified ZIPs. Offset is zero-based within encrypted.dat. No signature verification or decryption."
+  },
+  "offline_review": {
+    "date": "2026-12-13",
+    "revision": "1742eb5f5c8b4ee95ec4402b0272d7a61f29a043",
+    "prior_review": "03c883ec545fb73f879180ae4b92e78f3ee918dd",
+    "signature_check": {
+      "algorithm": "ECDSA P-256 SHA-256",
+      "signed_init_bytes": 96,
+      "signature_integer_byte_order": "little",
+      "common_candidate_count": 1,
+      "candidate_spki_der_sha256": "1dc3d62ddcea3edd32b809c18cbae91d9c3a69d87033c811c1a9f017e7f944c6",
+      "verified_descriptors": 2,
+      "bit_changes_rejected": 4,
+      "publisher_authenticated": false
+    },
+    "image_check": {
+      "field_10_member_lengths": [
+        7,
+        16
+      ],
+      "field_10_members_differ_between_packages": [
+        true,
+        true
+      ],
+      "scope": "Self-contained AES-CCM hypothesis only. Raw field order, no associated data, appended tag. See docs/firmware-inspection.md.",
+      "tag_lengths": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16
+      ],
+      "synthetic_accepted": 14,
+      "tampered_synthetic_rejected": 14,
+      "firmware_accepted": 0,
+      "bootloader_accepted": 0,
+      "cipher_confirmed": false,
+      "plaintext_recovered": false
+    }
+  }
+}

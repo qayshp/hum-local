@@ -13,7 +13,7 @@ Use a Colgate hum toothbrush without a Colgate account, recover history from sav
 | Use a brush for the first time | [Power up a new handle](docs/brush-setup.md#brand-new-or-never-set-up). Try local detection if desired. Automatic first-time setup and a correctly dated first offline recording remain unverified. |
 | Change app, phone or user | [Reconnect your own brush](docs/brush-setup.md#same-person-different-app-or-phone) or [start fresh for a different person](docs/brush-setup.md#previously-used-by-someone-else). Local assignments leave the firmware owner unchanged. Keep older users' files separate. |
 | Recover old sessions | [Choose a recovery source](docs/retirement.md#recover-history-from-what-you-have). An encrypted iPhone backup yielded real sessions with dates, durations, profile links and surface times. Your results depend on the surviving data. [Mac](docs/ios-mac-handoff.md) · [Windows](docs/ios-local-history.md#run-recovery-in-windows) · [Android](docs/export-fields.md#recover-rows-from-a-saved-android-database) |
-| Check battery, firmware version or pending count | [Scan and read details](docs/brush-setup.md#check-the-connection). Windows read these on three Hum Electric HE1 handles. [Recovering the firmware itself](docs/firmware.md) remains an open question. Pending files represent only the current queue. |
+| Check battery, firmware version or pending count | [Scan and read details](docs/brush-setup.md#check-the-connection). Windows read these on three Hum Electric HE1 handles. We preserved [two HE1 update packages and an older Connect M1 application](docs/firmware.md#how-the-investigation-unfolded). Reading the installed program remains unverified. Pending files represent only the current queue. |
 | Try timed prompts or view saved history | Start with a [demo](#try-the-local-coach) or the [family timeline](#keep-a-family-timeline). Timed prompts indicate where to brush next. [Surface measurements](#recover-surface-times) require separate data. |
 
 Physical testing so far covers HE1 information reads. A complete live coaching session, reliable [backlog retrieval](#read-stored-brushings) and surface accuracy still need physical tests. See the [component review and open questions](docs/project-handoff.md) for the evidence behind each claim.
@@ -24,7 +24,7 @@ Physical testing so far covers HE1 information reads. A complete live coaching s
 2. Use [Contributing](CONTRIBUTING.md) for the source map, a no-device baseline, platform checks and data boundaries. [AGENTS.md](AGENTS.md) gives coding agents the short version.
 3. For Colgate Connect archives, games, account history or firmware, use the [preservation handoff](docs/preservation-handoff.md). The detailed [references](#research-and-verification) are organized by topic.
 
-Considering a second AI session? [How two investigations found the game files](docs/parallel-ai-investigations.md) explains when to split the work, what to share and how to check the results.
+Working with several AI sessions? [Two searches for game files](docs/parallel-ai-investigations.md) shows how to divide the work. [Three firmware investigations](docs/parallel-ai-firmware.md) compares the contributions of Claude, DeepSeek and Codex, including corrections and a repeatable exercise.
 
 ## Try the local coach
 

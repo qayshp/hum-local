@@ -1,16 +1,120 @@
 # Can we preserve the firmware on a hum toothbrush?
 
-**As of December 13, 2026, we can read the installed firmware version on tested Hum Electric handles. We have no verified HE1 firmware or bootloader image and no demonstrated way to copy the running code over Bluetooth.** Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. For a saved installation, see [which files to preserve](#bootloader-evidence) before opening Connect.
+**On December 13, 2026, we verified two [privately recovered update packages](#verified-update-packages) for an HE1 hardware 3.2 catalog result and an [older Connect M1 application](#older-comparison-package). We still have no demonstrated way to copy the running code over Bluetooth.** Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. For a saved installation, see [which files to preserve](#bootloader-evidence) before opening Connect.
+
+## How the investigation unfolded
+
+Three questions shaped the search. **What is installed? What did the service distribute? Can we read the code?** Each required different evidence. This is the combined account through December 13, 2026. The [three-model case study](parallel-ai-firmware.md) records who found each result, when it entered Git and where the investigations influenced one another.
+
+**Start with the handles.** On December 2 the Surface read firmware 2.0.18 and hardware 3.2 on [three physical HE1s](#what-the-brush-tells-us). One was reportedly never paired. A factory-installed copy was plausible. The exposed update interfaces offered no straightforward way to read the program back. A version number gave us a target for an archive search.
+
+**Look where an update might have survived.** On December 12–13 the Mac review found no recognizable package among [141 app deliveries](#what-shipped-in-the-apps). The iPhone backup yielded [eight distinct historical checks](#what-the-client-authenticates) from 2024 and 2026, all with no update offered for 2.0.18. Android code explained why a clean installer or backup might contain nothing. Connect could download on an eligible connection, keep the file in a cache and install it later. Public reports and the [250RC test sample](#a-documented-earlier-rechargeable-sample) gave leads without verified HE1 bytes.
+
+**Separate the lookup from the transfer.** The [GoPirate recovery](#what-the-game-recovery-tells-us-about-firmware) suggested looking for the offer first. An anonymous request lacked app identification. The [Linux investigation](#linux-catalog-evidence) reached a different check for an account session. The Surface virtual brush then let the Mac pair stock Connect with a simulated HE1 whose queue was empty. [Two online trials](#virtual-he1-in-the-stock-app) showed a connection without a visible offer. A [later isolated test](#isolated-android-connection-observation) counted attempts to reach the API but blocked them locally. None establishes what the firmware service would have answered.
+
+**Recover the HE1 pair.** FreeBuff's separate Mac investigation reported a successful authenticated check. The same model and hardware received different outcomes depending on the supplied current version. A placeholder produced [two update packages](#verified-update-packages). Codex checked those exact downloads offline. Their contents explained the apparent hash discrepancy once the stored digest was read in reverse byte order. Both signatures verified under a single candidate key. The HE1 program images remain unreadable.
+
+**Find a comparison outside HE1.** FreeMilk followed a legacy client to [Connect M1 firmware 0.11.1](#older-comparison-package). Codex downloaded the named file separately. The readable M1 application verified under the key already recorded for HE1. Older and newer clients used different model labels and shared updater code. Those observations support a signing relationship across products, while the [three-image comparison](firmware-inspection.md#connect-m1-and-he1) leaves compatibility and decryption unresolved.
+
+For preservation today, [keep a previously used phone and its cache intact](#where-to-look-next). No experiment here installed an update on a brush. Current service availability, the installed HE1 bootloader and a complete release history remain unknown.
+
+## Verified update packages
+
+**[Can we read the images?](firmware-inspection.md)** We verified both ZIPs and matched the descriptor digests to the payloads. The roles of fields 10 and 11 remain uncertain. Both signatures verify with the same candidate public key. Publisher attribution and plaintext remain open.
+
+**Catalog evidence.** The [FreeBuff Mac report at `4ed4b3e`](https://github.com/qayshp/hum-local/blob/4ed4b3e2196b856eab39b1b5fffe7775cf99edb0/evidence/firmware-catalog-success.json) records seven authenticated outcomes. The source was a verified copy of the December 11 Android guest, Connect 2.17.0 (6825), Android 16 Play ARM64 revision 7, Emulator 36.1.9. The local inspection reportedly left all 40 saved files intact. An online session refresh rotated account state. Treat that saved session as potentially stale. Codex did not repeat the account transactions.
+
+| Reported HE1 hardware 3.2 context | Count | Result |
+| --- | ---: | --- |
+| Model and hardware only | 1 | HTTP 204, no offer |
+| Model, hardware and serial with current firmware 2.0.18 | 1 | HTTP 204, no offer |
+| Same four inputs with caller-supplied version 0.0.0 | 1 | HTTP 200, application and bootloader below |
+| Alternate field names | 4 | HTTP 400 validation failures |
+
+No handle reported 0.0.0. The service marked the firmware active, non-beta and optional. The bootloader was non-beta. Neither GRU nor DSP had an offered file. The firmware CRC fields were null. The corrected report dropped an earlier three-input 204 without a saved result. The seven entries describe one investigation, with no evidence of exhaustiveness or of a physical brush receiving an offer.
+
+**Independent file check.** Codex found the original ZIPs in the FreeBuff workspace on the Mac. The check used `c79ba48` as its base and was recorded in `e041c90`. Both passed ZIP integrity checks. Their lengths, SHA-256 values and all four binary member digests matched the report. Each manifest names an `encrypted.bin` and an `encrypted.dat`. We checked both manifest roles, calculated their SHA-256 values and verified separate private copies outside that workspace. See the [complete file and member inventory](../evidence/firmware-packages.json).
+
+| Catalog version | ZIP file | Bytes | Manifest role |
+| --- | --- | ---: | --- |
+| Firmware 2.0.18 | `pmm-ce2-2.0.18.zip` | 156,056 | `application` |
+| Bootloader 3.0.9 | `pmm-bootloader-ce2-3.0.9.zip` | 24,759 | `bootloader` |
+
+Both filenames contain `ce2`. Retain the original names and the reported HE1 query together. [Historical model labels](#what-the-client-authenticates) can differ. The packages do not establish interchangeability, the installed bootloader, the full set of releases or the content of any particular handle. The hashes identify these bytes. They do not verify a publisher signature. No decryption, physical connection or installation was part of this check.
+
+For the [offline package check](firmware-inspection.md#repeat-the-package-checks), ask the archive owner for access to the two ZIPs through a private channel. On a local copy, compare each ZIP’s size and SHA-256 with the inventory, run `python -m zipfile -t FILE.zip` and compare each uncompressed member with its recorded size and hash. Keep the files, account material and temporary links out of Git. The [two earlier stock-app trials](#virtual-he1-in-the-stock-app) remain separate observations with unknown HTTP outcomes.
+
+### Older comparison package
+
+**Connect M1 firmware 0.11.1 recovered on December 13, 2026 (Pacific).** The [FreeMilk search log at `5188400`](https://github.com/qayshp/hum-local/blob/5188400fbe6a91c13f70cbe42f47620250319713/docs/firmware-search-log.md) records an older catalog offer for `KLTB003`. The log uses December 14 UTC. Its [clock discrepancy](parallel-ai-firmware.md#when-evidence-crossed-between-sessions) prevents minute-level ordering. Working from `424ca18`, Codex independently followed the reported HTTPS file link. It returned HTTP 200 without account data or a signed query. We did not repeat the catalog requests. The ZIP matched the reported 283,588 bytes and SHA-256. The response's Last-Modified value was February 7, 2018. Release date and current availability remain unknown.
+
+We preserved `pmm-kltb003-0.11.1-gru_data_pmm_20.0.2.zip` privately. The [M1 inventory](../evidence/firmware-kltb003.json) lists its three members. The manifest has **one application and no separate bootloader**. The GRU suffix and a bootloader version format string in the image do not establish additional firmware releases.
+
+Three observations separate this sample from the HE1 packages.
+
+- [Kolibree 2.11.2 (282)](../evidence/legacy-android-games.tsv), `classes.dex`, initializes `CONNECT_M1`, `Connect M1` and `KLTB003` together at `0x42b6f8`–`0x42b700` in `ToothbrushModel`. We checked the inventory hash and disassembly independently.
+- The image itself contains the NUL-terminated string `Connect_M1` at file offset `0x21294`.
+- Connect 2.17.0 and 2.27.0 call M1 `CM1` and Hum Electric `HE1`. Their [shared updater implementation](firmware-inspection.md#he1-updater-selection) explains the KLTB003 class name on the HE1 path.
+
+The [comparison of all three signatures and images](firmware-inspection.md#connect-m1-and-he1) links the signed packages across products. We still have no earlier HE1 firmware or bootloader ZIP. A package for one model gives no assurance it can run on another. Keep the M1 file separate and offline.
+
+### Search for additional versions
+
+**December 13, 2026 · Mac, search begun from `424ca18`, consolidated in `87b720f`.** The three ZIPs above are the verified set. The catalog responses describe eligibility given an installed version. We have no documented way to select a historical build. The [250RC sample on 1.6.4](#a-documented-earlier-rechargeable-sample) remains a version lead. It used hardware 3.1. The [Android thresholds](#how-the-updater-gets-a-file) and [emulator bootloader version](#distinguish-a-saved-version-from-a-file) do not identify recoverable releases.
+
+| Source | Result and limits |
+| --- | --- |
+| [141 app archives](#what-shipped-in-the-apps) | Rechecked inventory SHA-256 values and scanned 282,534 entries, including names and decompressed contents. Neither package format surfaced. We looked for the known signed packet prefixes, the SHA-256 submessage header `42 24 08 03 12 20`, HE1 field 10's nested 7- and 16-byte layout, payload and descriptor names, and the first 32 M1 image bytes. The known packages served as positive controls. Differently wrapped or encrypted data can evade this check. |
+| Android name matches | In Kolibree builds 266 and 267, `Connect_M1` occurs in `ToothbrushModel` in `classes.dex`. In 254, the `KolibreeMainApp` match was a constructor constant alongside `KLTB002`. None was a packaged image. |
+| iOS versioned files | CE2 3.0.3, 3.0.4 and 3.0.6 occurred in 3, 2 and 66 deliveries respectively. Their 328,560-byte files under `GRUWeightFiles` have companion IVs. They are [scoring resources](native-coverage.md#comparison-with-iphone-and-watch-packages). |
+| Preserved December 11 Android 2.17.0 guest | On temporary copies of four userdata/cache files and three saved memory files, the HE1 search found no full signed packet marker, nested layout or package filenames. Two short prefix matches failed the nested layout check. We checked the copy hashes and rechecked the originals against the preservation manifest. No boot, mount or account access. Encryption, compression and fragmentation limit raw byte searches. |
+| Published sources | Searches for the application and bootloader filenames and [Colgate support materials](https://shop.colgate.com/pages/colgate-connect) yielded no further file. The [Wayback CDX index](https://github.com/internetarchive/wayback/tree/master/wayback-cdx-server) returned zero distinct HTTP 200 captures for the reported M1 download host's `/fw/` prefix. [Common Crawl](https://index.commoncrawl.org/) returned no records in `CC-MAIN-2026-47`. Requests for `2018-51` and `2020-50` ended in HTTP 504. Archive coverage is incomplete. |
+
+The [250RC report](#a-documented-earlier-rechargeable-sample) also gives Canadian certification `22847-250RC`. A [Canadian equipment register](https://ised-isde.canada.ca/site/certification-engineering-bureau/en/wireless-program/radio-equipment-list-rel) lookup yielded no usable firmware identification. This leaves the Canadian version unresolved.
+
+The most useful next input is an already [preserved update cache](#where-to-look-next) with a different ZIP digest, model and version metadata. Keep it separate from the three known files. The [offline verifier](firmware-inspection.md#repeat-the-package-checks) rejects unfamiliar ZIPs by design. A mismatch requires a new inventory and independent checks before drawing conclusions about version or model.
+
+### Descriptor digest byte order
+
+**December 13, 2026 · Mac, based on `9464bc4`, recorded in `e708732`.** The [FreeBuff analysis at `a7d693a`](https://github.com/qayshp/hum-local/blob/a7d693a3957d54dbcb22685235fa5ceb835aefb0/docs/firmware-package-analysis.md#the-descriptor) correctly recorded the raw digests and a mismatch in direct order. Its inference that the descriptor hashes different content does not hold. **In both packages the 32 bytes are exactly the SHA-256 of the shipped `encrypted.bin`, stored in reverse byte order.** Reverse the digest bytes once. Leave the payload untouched.
+
+We independently parsed the two private `encrypted.dat` files as protobuf wire data using the reported field numbers. Under fields 2 → 1 → 2, the packed versions were `0x02000012` and `0x03000009`. Field 7 of the application and field 6 of the bootloader matched the respective payload lengths of 155,412 and 24,116 bytes. Field 8 contained a type value of 3 and a 32-byte value in subfield 2. Both values start at offset 36 within their descriptors, immediately after `42 24 08 03 12 20`. These offsets apply only to the two hash-identified files.
+
+**Check all three records with no private files.** From the repository root use Python 3.11+ to compare each recorded image hash with its descriptor in both orders. The M1 message is shorter and names a different image. The last test flips one bit in memory. It must break the match. This checks the published measurements against each other. Only the [private archive checks](firmware-inspection.md#repeat-the-package-checks) read actual image bytes and verify signatures.
+
+```python
+import json
+from pathlib import Path
+
+root = Path("evidence")
+he1 = json.loads((root / "firmware-packages.json").read_text())["files"]
+m1 = json.loads((root / "firmware-kltb003.json").read_text())["package"]
+for package in [*he1, m1]:
+    image, = (e for e in package["entries"] if e["name"].endswith(".bin"))
+    descriptor = package["descriptor"]
+    digest = bytes.fromhex(descriptor["digest_hex"])
+    expected = bytes.fromhex(image["sha256"])
+    if descriptor["image_bytes"] != image["bytes"] or len(digest) != 32:
+        raise ValueError("Inconsistent length")
+    if digest == expected or digest[::-1] != expected:
+        raise ValueError("Unexpected digest order")
+    changed = bytes([digest[0] ^ 1]) + digest[1:]
+    if changed[::-1] == expected:
+        raise ValueError("One-bit change went undetected")
+    print(package["file"], "reversed match, changed digest rejected")
+```
+
+For the two HE1 ZIPs, verify the archive hashes first, then compare `encrypted.dat` bytes `[36:68]` with `hashlib.sha256(payload).digest()[::-1]` where `payload` is the uncompressed `encrypted.bin` member. A second reviewer reproduced the comparison from the [other inventory](https://github.com/qayshp/hum-local/blob/a7d693a3957d54dbcb22685235fa5ceb835aefb0/evidence/firmware-package-analysis.json) and our payload hashes. This establishes internal consistency. The [later signature comparison](firmware-inspection.md#what-the-signatures-establish) found a common verification key for both descriptors. This check does not reveal plaintext or establish device compatibility.
 
 ## What the game recovery tells us about firmware
 
-The [game recovery](game-asset-search.md#catalog-evidence) worked in two steps. One investigation obtained a list of files. Another downloaded the listed files and verified their contents. The Android firmware client also separates the lookup from the transfer. The missing evidence for HE1 is an **actual update offer** with a matching file, or a surviving copy of the download.
+The [game recovery](game-asset-search.md#catalog-evidence) worked in two steps. One investigation obtained a list of files. Another downloaded the listed files and verified their contents. The Android firmware client also separates the lookup from the transfer. The [recovered packages](#verified-update-packages) now let us compare the catalog description with the files themselves.
 
 - **Delivery evidence.** A [February 2024 report by haxrob](https://haxrob.net/iot/gamified-tooth-brushing/) shows a Colgate mandatory update prompt. The next screenshot, under the 4:47 PM entry, shows a firmware GET to Amazon S3 with a signature and expiry. This is consistent with a [time-limited download link](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html). The filename is obscured. The screenshot shows the request only. It establishes neither a completed download nor the model, firmware version or present availability. The 12 game addresses worked without a signature. We cannot assume firmware files share that behavior.
 - **Public documentation.** [Baracoda's account of manufacturing hum](https://baracoda.com/resources/customer-stories/colgate) describes arranging for partners to embed firmware. It gives no build numbers. [Kolibree announced a firmware change for games in 2016](https://www.prnewswire.com/news-releases/kolibrees-new-toothbrush-games-and-features-help-smart-families-brush-better-300198415.html). That earlier product announcement cannot establish an HE1 release.
 - **Published developer interface.** The [Kolibree Connect OpenAPI document](https://api.p.kolibree.com/oas/api/v1/openapi.json) retrieved on December 13 identifies itself as version 1.1.2 (54,855 bytes, SHA-256 `c408ae916c2a3f6e20ec3abc64b59b7ad6fdf354b8ae41296c6f155811021bb8`). Its 15 paths include no firmware download or release history. The `firmware_version` example `1.2.3` describes a field. It is not evidence of a release. The game lookup is also absent, so the document is incomplete as a description of the stock app.
 
-The Linux investigation reported that one app configuration could obtain the game list on December 13. It cannot establish permission or eligibility for a firmware update. We did not reuse embedded client credentials, request a signed firmware link, contact the file store or change a brush. Preserve actual files and metadata together when available. A saved signed URL can expire and should stay private.
+The Linux investigation reported that one app configuration could obtain the game list on December 13. It cannot establish permission or eligibility for a firmware update. The independent file review used the existing downloads offline. Preserve actual files and metadata together when available. A saved signed URL can expire and should stay private.
 
 ### Did haxrob publish the files?
 
@@ -28,7 +132,7 @@ These are copies of one report. The version fields agree. The second copy's SHA-
 
 ## What the brush tells us
 
-All three [HE1 handles tested on Windows](bluetooth.md#discovery) reported hardware **3.2** and firmware **2.0.18**. One was reported never paired. That makes a factory-installed copy plausible. We cannot establish how any handle got that version, whether it was ever offered over the air, or whether it was the final release. These observations cover HE1 only.
+All three [HE1 handles tested on Windows](bluetooth.md#discovery) reported hardware **3.2** and firmware **2.0.18**. One was reported never paired. That makes a factory-installed copy plausible. We cannot establish how any handle got that version, whether those handles received an offer, or whether it was the final release. These observations cover HE1 only.
 
 The version read returns 17 bytes. On all three handles in normal mode, vendor service `02` exposed characteristic `02` with **write** only. Nordic service `FE59` exposed `8ec90003-f315-4f60-9fb8-838830daea50` with **write** and **indicate**. Neither characteristic exposed a GATT read. These are service discovery results only. We did not exercise either update interface or inspect bootloader mode.
 
@@ -122,7 +226,7 @@ The December 13 run yielded 32 archives, 70 APKs, 88,349 files, 30 matching tabl
 
 In 2.27.0, `api.gruware.i.f` passes the firmware link and filename to the downloader in `classes3.dex` (`jm0.a.e/g`). The app uses a separate HTTP client for the file and saves it under `getCacheDir()/kolibree_cached_files/`. Both releases include a Nordic DFU ZIP transfer path. A link could expire. The presence of the downloader gives no assurance that the service still supplies a package.
 
-On December 12, 2026, one anonymous request to the production v3 catalog for model `he1` and hardware `3.2` returned **HTTP 401 (E01)** for missing client credentials. It returned no catalog or download link. The request contained no serial, account data or app credentials. Availability to an authorized client remains unknown.
+On December 12, 2026, one anonymous request to the production v3 catalog for model `he1` and hardware `3.2` returned **HTTP 401 (E01)** for missing client credentials. It returned no catalog or download link. The request contained no serial, account data or app credentials. The [later authenticated result](#verified-update-packages) came from a separate investigation.
 
 **iPhone.** Across all 71 deliveries, the web services framework exposes `ToothbrushUpdateProvider.getToothbrushUpdates` with model, hardware, serial and installed-version inputs. Its cache holds `KLSDKToothbrushUpdateFile` objects with data, model, type, filename and version. The Bluetooth framework exposes `NRFToothbrushUpdater` taking firmware data and references Nordic DFU. In 2.20.0 (69065), the arm64 function labels are at `0x17BBDC` in `KLWebServices` and `0x49598` in `KLToothbrush`, respectively. We could not establish a persistent iPhone cache location.
 
@@ -175,12 +279,12 @@ The firmware service is a compatibility catalog. The app asks whether a particul
 | --- | --- | --- |
 | Which brush is the check about? | The normal Android check includes model, hardware revision, serial and current firmware. The service declaration also has a model and hardware variant. Historical iPhone diagnostics confirm the four inputs on actual requests. | Two declared inputs in one variant do not establish an accessible manual lookup or a way to dispense with a brush. |
 | How does the app identify itself? | In Android 2.17.0 and 2.27.0 the metadata request goes through the app's shared HTTP client. Its configuration handles app identification and a client signature. The anonymous server error specifically identified missing client identification or signature. | The 401 came from a request without client credentials. It provides no evidence that Colgate revoked or rejected a genuine installation's credentials. |
-| Does a signed-in account matter? | The Android client also supports account tokens through its authentication layer. The [sign-in and game catalog study](android-games.md#android-2170-sign-in-catalog-and-bundle-loading) describes the separate account flow. | The [Linux results](#linux-catalog-evidence) show session validation on the tested route. We have no successful account-authenticated firmware response from that investigation. |
-| How would the file be authorized? | The metadata response can supply a file link. The Android downloader uses a separate HTTP client and checks its local cache. | No firmware link was recovered. Its lifetime, access requirements and contents remain unknown. |
+| Does a signed-in account matter? | The Android client also supports account tokens through its authentication layer. The [sign-in and game catalog study](android-games.md#android-2170-sign-in-catalog-and-bundle-loading) describes the separate account flow. | The [Linux results](#linux-catalog-evidence) show session validation on the tested route. The [Mac recovery](#verified-update-packages) reports an authenticated offer. The [older service](#freemilk-and-the-legacy-service) had different behavior. |
+| How would the file be authorized? | The metadata response can supply a file link. The Android downloader uses a separate HTTP client and checks its local cache. | The [Mac follow-up](#verified-update-packages) reports temporary file links and downloaded ZIPs. Current link validity and future availability remain unknown. |
 
 **Eight historical checks.** The December 12 review of an encrypted iPhone backup matched 36 occurrences across 31 Colgate diagnostic files to their own requests. This supersedes the four complete requests visible in earlier, truncated excerpts. Grouping by recorded date and request URL removed 28 repeats without conflicting statuses. The eight distinct checks covered November 2024 (five), December 2024 (two) and August 2026 (one). All were for HE1 hardware 3.2 already running 2.0.18. All recorded [204 No Content](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.5). Seven had empty response fields and one omitted the field. No offer or file reference was recovered. The first December 13 follow-up checked the private aggregate report.
 
-**Model attribution.** A separate read-only check on December 13 (Mac, `42489e2`) matched one serial in recovered history to HE1 catalog requests for hardware 3.2 and firmware 2.0.18 in three of those diagnostic files. The history used both CE2 and HE1 for that serial. Use the model recorded on the request when interpreting that check. This does not establish that CE2 and HE1 are interchangeable or identify a particular physical handle today. The three files overlap the evidence above and add no new checks. The backup manifest hashes were unchanged.
+**Model attribution.** A separate read-only check on December 13 (Mac, based on `42489e2`, recorded in `45082b8`) matched one serial in recovered history to HE1 catalog requests for hardware 3.2 and firmware 2.0.18 in three of those diagnostic files. The history used both CE2 and HE1 for that serial. Use the model recorded on the request when interpreting that check. This does not establish that CE2 and HE1 are interchangeable or identify a particular physical handle today. The three files overlap the evidence above and add no new checks. The backup manifest hashes were unchanged.
 
 **A different HTTP outcome.** The later anonymous lookup received [401 Unauthorized](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.2). It did not establish update eligibility. The two observations differ in date, client context and inputs. Neither establishes what an authorized client would receive today or what an older firmware version would have been offered.
 
@@ -188,7 +292,7 @@ The firmware service is a compatibility catalog. The app asks whether a particul
 
 ### Linux catalog evidence
 
-The December 13 Linux report on `research/firmware-recovery` records the service results (`06668b0`), Android client analysis (`a241f81`) and public archive search (`21e8b7c`). The branch descends from the earlier Unity work. The Mac review at `02601e7` compared its saved responses and verified that its Android 2.17.0 base APK digest matches both deliveries in our inventory. We did not repeat the network tests or import authentication material.
+The December 13 Linux report on `research/firmware-recovery` records the service results (`06668b0`), Android client analysis (`a241f81`) and public archive search (`21e8b7c`). The branch descends from the earlier Unity work. The Mac review based on `02601e7` and recorded in `42489e2` compared its saved responses and verified that its Android 2.17.0 base APK digest matches both deliveries in our inventory. We did not repeat the network tests or import authentication material.
 
 - The Linux report records three HTTP 404 **E531** responses describing a missing session token after application identification. An invalid test value produced HTTP 401 **E05**. The JSON error explains why treating the 404 as proof of a missing catalog would be misleading. The reported Android account client agrees with this interpretation.
 - The attempted application-only grant failed. The results support a session requirement for the tested requests. They do not establish whether a valid session would still work, whether the catalog contains any HE1 updates or whether every client has the same requirements.
@@ -197,6 +301,16 @@ The December 13 Linux report on `research/firmware-recovery` records the service
 The [Linux follow-up at `0fe64be`](https://github.com/qayshp/hum-local/blob/0fe64be075be851af05d526242282fa0e1d01134/docs/firmware-recovery.md#limits) described proposed authenticated requests. It supplied no signed-in catalog result or image. For the separate Mac trials, see [virtual HE1 in the stock app](#virtual-he1-in-the-stock-app).
 
 Two corrections matter for attribution. The eight historical iPhone checks span 2024 and 2026, despite a 2022 reference in the Linux notes. The [haxrob evidence](#did-haxrob-publish-the-files) points to Pulse and cannot establish an update for the tested HE1 handles. The Linux report cites the earlier package review. Count that review once.
+
+The [later Linux record](https://github.com/qayshp/hum-local/blob/0fe64be075be851af05d526242282fa0e1d01134/docs/firmware-recovery.md#chronology) also reports a public dashboard frontend dated November 25, 2020. It named NAB, UBM, VAK and RAP. It supplied no HE1 release history and its three API hosts failed to resolve in that check. Public code searches found no verified image. One index rate-limited the search. A later method check narrowed an earlier suggestion to GET only. The Linux account tests used dummy values. The separate [Mac success](#verified-update-packages) changed what we know about the newer service.
+
+### FreeMilk and the legacy service
+
+The [FreeMilk log](https://github.com/qayshp/hum-local/blob/5188400fbe6a91c13f70cbe42f47620250319713/docs/firmware-search-log.md) records a general HTTP 401 E02 failure, then retracts the conclusion that the application credentials were invalid across services. Its retest returned HTTP 200 with 12 game bundles and HTTP 404 E531 for missing session information on the newer firmware service. The proposed cause of the original E02 was never demonstrated. This differs from the earlier anonymous E01 and the Linux E05. None establishes a general shutdown or global revocation.
+
+The legacy v1 firmware service behaved differently. FreeMilk reports receiving argument errors (E70) before checking an [archived Kolibree 2.11.2 client](../evidence/legacy-android-games.tsv). HE1-style requests did not produce an offer. KLTB002 returned HTTP 500, which leaves availability unknown. For KLTB003 the service reportedly gave a 204 at the higher tested versions and an offer for 0.11.1 with a placeholder current version of 0.0.0, using application identification without an account session. A wider search stopped early with no recorded result. This tells us about a single historical application, without establishing the rules for other models or services.
+
+The APK size and SHA-256 in the log agree with the existing build 282 inventory. Its request builder treated M1 differently when including the hardware field, explaining why a generic request could fail. Its model list included Kolibree, Ara, Connect M1 and Connect E1. HE1 was absent. The [separate M1 download](#older-comparison-package) corroborates the link and file contents. Neither that download nor the HE1 file checks independently reproduced the catalog replies.
 
 ## When the app checks for an update
 
@@ -214,7 +328,7 @@ The 38 archived Android hum base manifests target API levels 31–36. None decla
 
 ### Virtual HE1 in the stock app
 
-**December 13, 2026, Mac, Android 16 ARM64, Connect 2.17.0 (6825), local changes based on `42489e2`.** After the no-device trials, we [paired the Surface fixture](bluetooth-lab.md#connect-2170-pairing-on-the-mac) with the unmodified app offline. For the first owner-authorized online trial we started over from a fresh copy of the same signed-in checkpoint. Its device list was initially empty. The simulated handle used an invented address and serial and kept an empty queue throughout. No physical brush participated.
+**December 13, 2026, Mac, Android 16 ARM64, Connect 2.17.0 (6825), local changes based on `42489e2`, recorded in `45082b8`.** After the no-device trials, we [paired the Surface fixture](bluetooth-lab.md#connect-2170-pairing-on-the-mac) with the unmodified app offline. For the first owner-authorized online trial we started over from a fresh copy of the same signed-in checkpoint. Its device list was initially empty. The simulated handle used an invented address and serial and kept an empty queue throughout. No physical brush participated.
 
 | Observation | What it establishes |
 | --- | --- |
@@ -223,15 +337,36 @@ The 38 archived Android hum base manifests target API levels 31–36. None decla
 | WorkManager reported cancellations followed by success for `UpdateToothbrushWorker` and failure for `SyncBrushHeadDateWorker`. | In `classes4.dex`, the pairing worker calls `tv0.e.c` with `UpdateToothbrushData`, including brush identifiers and version metadata. Treat the synthetic brush as potentially synced to the account. The separate brush-head date job does not establish why the message appeared. |
 | No update offer appeared in Devices, settings or Device info. The app log contained no identifiable catalog result. No matching file surfaced in the accessible external app files. | The private [download cache](#bootloader-evidence) remained inaccessible. No firmware or bootloader package was recovered. Whether the catalog was queried, accepted the session or returned a result remains unknown. Do not count this as another HTTP 204. |
 
-The guest went offline after the observation. We removed both disposable guests and verified all 40 original files against the preservation manifest. No token extraction, request replay, traffic decryption, app patch, firmware transfer to a device or installation was performed. The next useful evidence would be a matching catalog response or a cached package from an authorized, already readable source.
+The guest went offline after the observation. We removed both disposable guests and verified all 40 original files against the preservation manifest. No token extraction, request replay, traffic decryption, app patch, firmware transfer to a device or installation was performed. The [later package recovery](#verified-update-packages) does not identify what this guest received.
 
-**Second online observation, December 13, 2026, Mac at `d7f448c`.** We used the stock app’s own sign-in on another independently restored guest. This test had separate owner authorization. The gameplay copies stayed offline throughout.
+**Second online observation, December 13, 2026 · Mac, based on `d7f448c`, recorded in `c79ba48`.** We used the stock app’s own sign-in on another independently restored guest. This test had separate owner authorization. The gameplay copies stayed offline throughout.
 
 - Android reported a validated network **before** the empty virtual HE1 began advertising. The stock 2.17.0 app showed no devices before pairing. It then displayed **Connected**, read the version record once and showed the same simulated versions in Device info. No install action was taken. The synthetic queue stayed empty.
 - A transient message again included “try again”. A forced network statistics poll showed 32,460 bytes received and 12,303 sent above the app’s starting totals. These are application-wide counts. No matching catalog status, firmware download or update offer was visible. The one readable file in the external app folder had the same path and size before and after the check. The private download cache was inaccessible.
 - The session ended offline. We removed the copy and verified all 40 original files. No package was recovered. Neither online trial establishes what the catalog returned or whether the server registered this virtual brush. Repeating this setup alone is unlikely to distinguish an empty catalog result from a failed or skipped check.
 
+### Isolated Android connection observation
+
+**December 13, 2026 · Mac, based on `e041c90`, recorded with the [local observer in `9464bc4`](https://github.com/qayshp/hum-local/blob/9464bc4ea9977492c5ed65a56f7332729ae98e8c/tools/bluetooth-lab/connect_observer.py).** Can we tell whether the stock app tries to contact the API when a virtual HE1 connects? We restored a disposable copy of the December 11 checkpoint in Android Emulator 36.1.9, Android 16 ARM64, Connect 2.17.0 (6825). The host blocked outbound connections except loopback. Simulated Wi-Fi gave Android a default route without validated internet. No live account request, certificate change, TLS decryption or APK modification was needed.
+
+**Result.** The [empty virtual HE1](bluetooth-lab.md#connect-2170-pairing-on-the-mac) received one version read and one bootloader query. Connect showed the brush as connected, with the simulated versions 2.0.18, 3.2 and 1.0.0. The queue stayed empty. The observer counted five attempts to open a tunnel to `api.p.kolibree.com:443`. Independent counts from the guest network captures agreed.
+
+| Capture window | API tunnel attempts |
+| --- | ---: |
+| Before pairing, viewing the empty Devices list | 0 |
+| Advertising, finding and connecting the brush | 1 |
+| Returning to Devices and opening the paired brush | 3 |
+| Opening Device info | 1 |
+
+These counts cover the guest and the windows differ in length. Retries and other API work, including pairing sync, could account for them. The app's own network counters increased by 1,374 bytes received and 1,896 sent between forced polls. The guest clock still reflected December 11, so we used host capture order and the virtual peripheral's event log to align the observations.
+
+**Limits.** Each attempt ended with a **local 502** before TLS. The server never received these requests. The host name cannot distinguish a firmware lookup from other API calls. The captures and a check for firmware markers in the app's logs yielded no catalog path, server status or download evidence. A rejected tunnel may change normal app behavior. Keep these counts separate from the two online trials and the [reported catalog success](#verified-update-packages).
+
+**Reproduction and cleanup.** Use the [isolated observer record and cleanup notes](https://github.com/qayshp/hum-local/blob/87b720f2df83c8e23c90bc071143c4ab7c724f7b/docs/bluetooth-lab.md#observe-connection-attempts-offline) on the research branch. On the Mac we restored the unpaired checkpoint again with radios disabled, saved `astra-firmware-offline` in the disposable copy and loaded it after terminating and restarting the emulator. We confirmed no default network, no proxy and an empty Devices list, then shut down. All 40 original files still matched their SHA-256 manifest. The guest, raw captures and logs remain private. On this Mac the targeted suite passed all 60 tests, including three observer checks for destination classification, malformed input, local rejection and output privacy.
+
 ## Where to look next
+
+The HE1 pair and M1 comparison archive are preserved. An original app cache or an existing diagnostic that ties an offer to a specific build could independently confirm distribution, identify other versions or establish whether Connect saved the same bytes.
 
 1. Preserve a phone that actually downloaded a brush update. Avoid launching or reinstalling Colgate Connect or clearing its cache. A [retirement screen test](android-retirement-test.md) triggered data loss even offline.
 2. On an existing, readable copy of Android app data, look under the private `com.colgate.hum` cache for `kolibree_cached_files/`. An APK alone lacks the phone's downloaded cache. A computer backup of an iPhone can contain update diagnostics, but [Apple excludes standard cache and temporary directories from backups](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html).
