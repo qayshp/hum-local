@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-13",
+  "source_revision": "5188400fbe6a91c13f70cbe42f47620250319713",
+  "evidence_path": "docs/firmware-search-log.md",
+  "verification_base": "424ca1885c94f832d2f1d4d0f5b9801603cdea06",
+  "acquisition": "Separate public HTTPS GET of the reported file, HTTP 200. No catalog request.",
+  "last_modified_http": "Wed, 07 Feb 2018 10:29:30 GMT",
+  "model": "Connect M1",
+  "catalog_code_reported": "KLTB003",
+  "package": {
+    "bytes": 283588,
+    "sha256": "480827b82e45d555b20ec135bb756a1bc91efe7c8e38e30c2618466d80bff4c5",
+    "file": "pmm-kltb003-0.11.1-gru_data_pmm_20.0.2.zip",
+    "entries": [
+      {
+        "name": "app_gru.bin",
+        "bytes": 282992,
+        "sha256": "8cfeb10849b2c7f7d53e660048fa3f0f5320b244224cf6d038813374f8b775d2"
+      },
+      {
+        "name": "app_gru.dat",
+        "bytes": 137,
+        "sha256": "1ea1fde6e1b85dbd457c76b0053328692f7650fc6b3ac597aca0d220a3b80a8a"
+      },
+      {
+        "name": "manifest.json",
+        "bytes": 139,
+        "sha256": "4f9a74ea3b481d165e9a309773adaffedd4dadf87d616a34433f54e5c0d113c3"
+      }
+    ],
+    "component": "firmware",
+    "version": "0.11.1",
+    "manifest_role": "application",
+    "descriptor": {
+      "packed_version": "0x000b0001",
+      "hw_version": 52,
+      "sd_req": [
+        152
+      ],
+      "image_bytes": 282992,
+      "digest_offset": 35,
+      "digest_hex": "d275b7f874338138d0f64c2244b220530f3ffa4800663ed5f7c7b24908b1fe8c",
+      "signed_init_bytes": 60,
+      "init_fields": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    "image": {
+      "model_string": "Connect_M1",
+      "model_string_offset": 135828,
+      "initial_stack_pointer": "0x2000ff80",
+      "reset_vector": "0x3bc6d",
+      "entropy_bits_per_byte": 7.20683
+    }
+  },
+  "comparison": {
+    "he1_inventory": "firmware-packages.json",
+    "algorithm": "ECDSA P-256 SHA-256",
+    "candidate_spki_der_sha256": "1dc3d62ddcea3edd32b809c18cbae91d9c3a69d87033c811c1a9f017e7f944c6",
+    "signature_verified_with_he1_candidate": true,
+    "publisher_authenticated": false,
+    "scope": "The application contains a model label and a plausible Cortex-M vector table. No separate bootloader. No evidence of HE1 compatibility.",
+    "he1_pair_only_for_candidate": true,
+    "bit_changes_rejected": 2,
+    "signature_verifiers": [
+      "cryptography 50.0.2",
+      "OpenSSL 4.0.3"
+    ]
+  }
+}

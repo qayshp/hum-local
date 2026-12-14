@@ -47,6 +47,8 @@ On the Mac we independently matched the two 2.17.0 deliveries and one 2.27.0 del
 
 In both methods switch case 7 for `HUM_ELECTRIC` branches to code unit `0x4d`, which reaches the factory’s `d` method. This case number is internal to the app. Both updaters reference `KLTB003ToothbrushUpdaterService`. For older archives, look for the ZIP, its manifest and signed descriptor even when the filename changes. This evidence identifies the client path in code. No transfer or physical response was observed.
 
+The [full trace notes at `58080f4`](https://github.com/qayshp/hum-local/blob/58080f45b5a0818a17b5ad8ba940f885555746aa/docs/firmware-engine-trace-notes.md) preserve the other investigation's method. We also decoded both switch tables for Connect M1. Cases 1 through 10 share that target, including M1 (case 1) and HE1 (case 7). Model initializers `r60.i` and `if0.i` retain distinct `CM1` and `HE1` labels. A common updater service alone cannot identify an update's target.
+
 ## Where the descriptors differ from stock Nordic DFU
 
 We checked the original serialized fields in both 173-byte `encrypted.dat` files. The [Nordic v6.1.7 schema](https://github.com/NordicSemiconductor/pc-nrfutil/blob/v6.1.7/nordicsemi/dfu/dfu-cc.proto#L18-L89) accounts for the signed wrapper, image types, size slots and SHA-256 designation. Nordic's [hash implementation](https://github.com/NordicSemiconductor/pc-nrfutil/blob/v6.1.7/nordicsemi/dfu/package.py#L550-L566) reverses the bytes. The packages do not identify their build tool or its version.
@@ -69,6 +71,25 @@ The two lengths in field 10 fit a 7-byte nonce and a 16-byte authentication tag 
 - The SHA-256 fingerprint of the candidate public key in DER SubjectPublicKeyInfo form is `1dc3d62ddcea3edd32b809c18cbae91d9c3a69d87033c811c1a9f017e7f944c6`. An independently published vendor verification key would let us check attribution.
 
 The shared point comes from these two packages. It establishes internal signature consistency without authenticating the publisher. A verification key does not decrypt either image. No signing material is needed to repeat this comparison.
+
+### Connect M1 and HE1
+
+**December 13, 2026 · Mac at `424ca18`.** We compared the [separately downloaded Connect M1 package](firmware.md#older-comparison-package) with both HE1 ZIPs. All three manifest roles agree with the signed image type and size. All three descriptors contain the payload SHA-256 in reverse byte order. Offsets below are decimal, zero-based within the uncompressed descriptor. The field numbers follow the [Nordic schema](https://github.com/NordicSemiconductor/pc-nrfutil/blob/v6.1.7/nordicsemi/dfu/dfu-cc.proto#L44-L59).
+
+| Measurement | M1 application 0.11.1 | HE1 application 2.0.18 | HE1 bootloader 3.0.9 |
+| --- | ---: | ---: | ---: |
+| Image bytes | 282,992 | 155,412 | 24,116 |
+| Descriptor bytes | 137 | 173 | 173 |
+| Signed initialization bytes | 60 | 96 | 96 |
+| Digest offset | 35 | 36 | 36 |
+| DFU hardware integer | 52 | 49 | 49 |
+| SoftDevice requirement | 152 | 152 | 152 |
+| Initialization fields present | 1–9 | 1–11 | 1–11 |
+| Byte entropy (bits per byte) | 7.20683 | 7.99857 | 7.99232 |
+
+**An independent third signature verifies.** We derived the public point from the HE1 pair alone and checked its fingerprint against the previously committed value. Using this point unchanged, both cryptography 50.0.2 and OpenSSL 4.0.3 verified the M1 signature over `app_gru.dat[9:69]` with P-256 and SHA-256. Each rejected one-bit changes at the first and last bytes of that message. The 64-byte signature begins at offset 73. This supports a shared signing key across the three artifacts. The vendor's identity and hardware compatibility remain separate questions.
+
+**The M1 image has readable content.** Its first two little-endian words are `0x2000ff80` and `0x0003bc6d`, consistent with a Cortex-M stack pointer and Thumb reset vector. It has a model label, GRU diagnostics and a bootloader version format string. We have no measured bootloader version from this file. We did not execute it. The readable image lacks the two additional descriptor fields found in both HE1 packages. That difference is consistent with a packaging change, but it cannot identify a cipher, date the change or supply the corresponding HE1 plaintext.
 
 ### Check against the archived clients
 

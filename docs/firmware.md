@@ -19,6 +19,20 @@ Both filenames contain `ce2`. Retain the original names and the reported HE1 que
 
 For the [offline package check](firmware-inspection.md#repeat-the-package-checks), ask the archive owner for access to the two ZIPs through a private channel. On a local copy, compare each ZIP’s size and SHA-256 with the inventory, run `python -m zipfile -t FILE.zip` and compare each uncompressed member with its recorded size and hash. Keep the files, account material and temporary links out of Git. The report describes a session refresh, so treat the preserved sign-in as potentially stale. The [two earlier stock-app trials](#virtual-he1-in-the-stock-app) remain separate observations with unknown HTTP outcomes.
 
+### Older comparison package
+
+**Connect M1 firmware 0.11.1 recovered on December 13, 2026.** The [FreeMilk search log at `5188400`](https://github.com/qayshp/hum-local/blob/5188400fbe6a91c13f70cbe42f47620250319713/docs/firmware-search-log.md) records an older catalog offer for `KLTB003`. The log uses December 14 UTC, which was still December 13 on the Mac. At `424ca18` we followed the exact plain HTTPS file link from the report independently. It returned HTTP 200 without account data or a signed query. We did not repeat the catalog requests. The ZIP matched the reported 283,588 bytes and SHA-256. The response's Last-Modified value was February 7, 2018. Release date and current availability remain unknown.
+
+We preserved `pmm-kltb003-0.11.1-gru_data_pmm_20.0.2.zip` privately. The [M1 inventory](../evidence/firmware-kltb003.json) lists its three members. The manifest has **one application and no separate bootloader**. The GRU suffix and a bootloader version format string in the image do not establish additional firmware releases.
+
+Three observations separate this sample from the HE1 packages.
+
+- [Kolibree 2.11.2 (282)](../evidence/legacy-android-games.tsv), `classes.dex`, initializes `CONNECT_M1`, `Connect M1` and `KLTB003` together at `0x42b6f8`–`0x42b700` in `ToothbrushModel`. We checked the inventory hash and disassembly independently.
+- The image itself contains the NUL-terminated string `Connect_M1` at file offset `0x21294`.
+- Connect 2.17.0 and 2.27.0 call M1 `CM1` and Hum Electric `HE1`. Their [shared updater implementation](firmware-inspection.md#he1-updater-selection) explains the KLTB003 class name on the HE1 path.
+
+The [comparison of all three signatures and images](firmware-inspection.md#connect-m1-and-he1) links the signed packages across products. We still have no earlier HE1 firmware or bootloader ZIP. A package for one model gives no assurance it can run on another. Keep the M1 file separate and offline.
+
 ### Descriptor digest byte order
 
 **December 13, 2026, Mac at `9464bc4`.** The [other investigation at `a7d693a`](https://github.com/qayshp/hum-local/blob/a7d693a3957d54dbcb22685235fa5ceb835aefb0/docs/firmware-package-analysis.md#the-descriptor) correctly recorded the raw digests and a mismatch in direct order. Its inference that the descriptor hashes different content does not hold. **In both packages the 32 bytes are exactly the SHA-256 of the shipped `encrypted.bin`, stored in reverse byte order.** Reverse the digest bytes once. Leave the payload untouched.
