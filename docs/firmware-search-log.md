@@ -79,6 +79,30 @@ So the production pair is still accepted. The earlier `E02` result could not be 
 - The package is for `KLTB003`, which the 2.11.2 app names **Connect M1**. It is **not** evidence of HE1 firmware.
 - It is a usable firmware image for a different product and a different version line, and it shows the catalog still serves old packages without an account token.
 
+### Where the earlier E02 answer came from (inferred)
+
+Before 05:56 on December 14 a probe of the same routes answered `E02 "Invalid client credentials"` everywhere, including the assetbundle route that then returned HTTP 200. That result is withdrawn.
+
+The likely cause is a secret derived with the wrong initialization vector. The probe did not use the production secret recorded in [the request recipe](firmware-catalog-request.md), and a garbled secret that is still valid Base64 receives exactly `E02`, because the server rejects the credential value rather than the signature format. The recipe's pair reproduces both recorded signatures and was accepted on December 14. This explanation is inferred. The earlier run was not reconstructed, so the cause is not established.
+
+Keep both results with their dates. A route answer is only as good as the credential derivation behind it, so reproduce the signature vector before reading a negative answer as a property of the service.
+
+### Records kept outside Git
+
+Licensed and private material from this session stays in the chat scratchpad. The repository records only sizes and digests.
+
+| Item | Size | SHA-256 |
+| --- | --- | --- |
+| `com.kolibree` 2.11.2 (282) APK | 62,319,495 | `91bc2ee6c1f8f27c6bff70a1d7bc48431ee1525dd83d11caaaffc4ca138a28a5` |
+| `pmm-kltb003-0.11.1-gru_data_pmm_20.0.2.zip` and its extracted files | 283,588 | `480827b82e45d555b20ec135bb756a1bc91efe7c8e38e30c2618466d80bff4c5` |
+| `dexdump -d` of `classes.dex` and `classes2.dex` | 127,641,076 and 58,140,691 | not recorded |
+
+The APK came from the public catalog the project's [archive fetcher](../tools/fetch_android_archives.py) already uses (`api.pureapk.com`). It was accepted only because its size and SHA-256 matched the row already in [the older Android inventory](../evidence/legacy-android-games.tsv); a catalog download is not evidence until the recorded digest agrees. The firmware package carries the S3 `Last-Modified` date 2018-02-07 and a Nordic `manifest.json`, init packet and application image. Neither file was installed, connected or flashed.
+
+### Repeat the probes
+
+[The probe tool](../tools/probe_kolibree.py) sends one signed or anonymous request and prints only the status and error code. Its `--self-test` checks the signing code against the two recorded vectors, which must match before any answer is read. `--save` writes one request's status, headers and body to a directory outside Git, so a file link is recorded before it can expire. Credentials come from `KOLIBREE_CLIENT_ID` and `KOLIBREE_CLIENT_SECRET` and are never printed or written.
+
 ## What is not done
 
 - The `kltb001`–`kltb099` sweep was not finished.
