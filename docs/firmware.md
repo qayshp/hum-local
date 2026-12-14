@@ -10,7 +10,7 @@ The [game recovery](game-asset-search.md#catalog-evidence) worked in two steps. 
 - **Public documentation.** [Baracoda's account of manufacturing hum](https://baracoda.com/resources/customer-stories/colgate) describes arranging for partners to embed firmware. It gives no build numbers. [Kolibree announced a firmware change for games in 2016](https://www.prnewswire.com/news-releases/kolibrees-new-toothbrush-games-and-features-help-smart-families-brush-better-300198415.html). That earlier product announcement cannot establish an HE1 release.
 - **Published developer interface.** The [Kolibree Connect OpenAPI document](https://api.p.kolibree.com/oas/api/v1/openapi.json) retrieved on December 13 identifies itself as version 1.1.2 (54,855 bytes, SHA-256 `c408ae916c2a3f6e20ec3abc64b59b7ad6fdf354b8ae41296c6f155811021bb8`). Its 15 paths include no firmware download or release history. The `firmware_version` example `1.2.3` describes a field. It is not evidence of a release. The game lookup is also absent, so the document is incomplete as a description of the stock app.
 
-The Linux investigation reported that one app configuration could obtain the game list on December 13. It cannot establish permission or eligibility for a firmware update. A later check did reuse the embedded client credentials and found the server now rejects them (see [Client credentials after December 13](#client-credentials-after-december-13)). No signed firmware link was requested and no brush was changed. Preserve actual files and metadata together when available. A saved signed URL can expire and should stay private.
+The Linux investigation reported that one app configuration could obtain the game list on December 13. It cannot establish permission or eligibility for a firmware update. A later check reused the embedded client credentials. The production pair still signs requests the assetbundle route accepts, but the gruware route needs an account token (see [Client credentials after December 13](#client-credentials-after-december-13)). No signed firmware link was requested and no brush was changed. Preserve actual files and metadata together when available. A saved signed URL can expire and should stay private.
 
 ### Did haxrob publish the files?
 
@@ -174,7 +174,7 @@ The firmware service is a compatibility catalog. The app asks whether a particul
 | Question | Evidence | Limit |
 | --- | --- | --- |
 | Which brush is the check about? | The normal Android check includes model, hardware revision, serial and current firmware. The service declaration also has a model and hardware variant. Historical iPhone diagnostics confirm the four inputs on actual requests. | Two declared inputs in one variant do not establish an accessible manual lookup or a way to dispense with a brush. |
-| How does the app identify itself? | In Android 2.17.0 and 2.27.0 the metadata request goes through the app's shared HTTP client. Its configuration handles app identification and a client signature. The anonymous server error specifically identified missing client identification or signature. The production client credential recovered from `resources.arsc` returned HTTP 200 on the assetbundle game catalog on December 13, 2026, but now returns E02 "Invalid client credentials" on every route including gruware; see [Client credentials after December 13](#client-credentials-after-december-13). | The embedded credentials are now server-rejected. A currently valid client credential pair is required before the account-token check can be reached. |
+| How does the app identify itself? | In Android 2.17.0 and 2.27.0 the metadata request goes through the app's shared HTTP client. Its configuration handles app identification and a client signature. The anonymous server error specifically identified missing client identification or signature. The production client credential recovered from `resources.arsc` returned HTTP 200 on the assetbundle game catalog on December 13 and again on December 14, 2026. On gruware it answers E531 "Missing access token", so the account-token check is reached (see [Client credentials after December 13](#client-credentials-after-december-13)). | The client pair is accepted. The account token is still required for gruware. An earlier E02 result on December 14 could not be reproduced and is withdrawn. |
 | Does a signed-in account matter? | The Android client also supports account tokens through its authentication layer. The [sign-in and game catalog study](android-games.md#android-2170-sign-in-catalog-and-bundle-loading) describes the separate account flow. | The [Linux results](#linux-catalog-evidence) show session validation on the tested route. We have no successful account-authenticated firmware response from that investigation. |
 | How would the file be authorized? | The metadata response can supply a file link. The Android downloader uses a separate HTTP client and checks its local cache. | No firmware link was recovered. Its lifetime, access requirements and contents remain unknown. |
 
@@ -188,19 +188,17 @@ The firmware service is a compatibility catalog. The app asks whether a particul
 
 The production client credential pair recovered from `resources.arsc` (ID `SWNta3JHcjJJcDZZS1pCeXB1TmMxYnA0ekxyNnNiR3hwbjNabm5JT0JFMA==`, secret decrypted with IV `66C3DBDDAD525668D032A61A4B87B6E0`) returned HTTP 200 for both `ANDROID` and `IOS` on the assetbundle game catalog on December 13, 2026. The signing recipe — `x-client-id = base64(client_id)` and `x-client-sig = base64(HMAC-SHA256(client_secret, exact absolute URL))` — was verified by reproducing both known-good signatures exactly.
 
-On the same day, that pair began returning **HTTP 401 E02 "Invalid client credentials"** on every endpoint tested:
+On December 14, 2026 the same pair was retested. It is still accepted:
 
-| Endpoint | December 13 (first result) | December 13 (later, same pair) |
-|---|---|---|
-| assetbundle ANDROID | HTTP 200 | HTTP 401 E02 |
-| assetbundle IOS | HTTP 200 | HTTP 401 E02 |
-| gruware `/v3/gruware/?model=he1&hardware=3.2` | HTTP 404 E531 (Linux) | HTTP 401 E02 |
-| gruware `/v3/gruware/?model=he1&hardware=3.2&firmware=2.0.18` | — | HTTP 401 E02 |
-| gruware `/v2/gruware/?model=he1&hardware=3.2` | HTTP 404 E531 | HTTP 401 E02 |
+| Endpoint | Result |
+|---|---|
+| assetbundle IOS, `loader_version=3.0.3` | HTTP 200, 12 bundles listed |
+| gruware `/v3/gruware/?model=he1&hardware=3.2`, with and without serial and firmware | HTTP 404 E531 "Missing access token" |
+| gruware `/v2/gruware/?model=he1&hardware=3.2` | HTTP 404 E531 |
 
-The dev pair (ID `17`) produces E03 "Wrong signature" on every route, which confirms the signature construction is accepted — the server rejects the credential value, not the signature format. The default pair (ID `eE1pQTZWOTB1djBnbTZPNktCaWx3Q1lPU2dJSDQ2bldSUE02ZkFYRHM0bw==`, decrypted with IV `A1496678BE2F59B59A1BA6644F85248E`) was decrypted from `resources.arsc` and also returns E02 on every route; it had previously been rejected by the OAuth token-grant route but had never been tried against gruware or assetbundle before this check. The 2.27.0 (7002, December 2, 2026) build carries byte-identical credential resources and behaves the same.
+Gruware reads its inputs only after the account token check, so the query cannot be tested without a valid account token. An earlier December 14 result reported E02 on every route. It could not be reproduced and its cause is unknown, so it is withdrawn. Details are in the [search log](firmware-search-log.md).
 
-**Conclusion.** Client credentials embedded in both 2.17.0 (6825) and 2.27.0 (7002) are now rejected by `api.p.kolibree.com`. Since gruware never reaches its account-token (`x-access-token`) check without a valid client credential, the firmware catalog cannot be queried through an app-only request. The earlier E531 "Missing access token" responses are no longer reachable with the embedded pair. A currently valid client credential pair, or an account session accepted by gruware, is required before a firmware catalog response or download link can be obtained.
+On December 14 the v1 route `/v1/firmware/` answered with client signing only, without any account token. It served a Nordic DFU package for model `kltb003`. The 2.11.2 Android enum names `KLTB003` as Connect M1, not HE1, so the package is not HE1 firmware (see the [search log](firmware-search-log.md)).
 
 **How we checked.** For every archived Android hum base package we compared the manifest version and build to the [archive index](../evidence/android-archives.json) and checked the DEX string tables for the catalog path, cache directory and update errors. Eighteen forms reference v2 and twenty reference v3. All 38 have the cache name. We also reviewed the disassembly of the 2.17.0 ARM64 and 2.27.0 bases. Both catalog implementations reference the response models, handle 204 and call a separate file service that checks cached file length. These are static observations. Source names can disappear in optimized builds. A matching string cannot establish that a network transaction occurred.
 
