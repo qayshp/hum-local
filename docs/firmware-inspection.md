@@ -4,6 +4,25 @@
 
 Start with the [package provenance](firmware.md#verified-update-packages) and [file inventory](../evidence/firmware-packages.json). Keep the two original ZIPs and all derived bytes private. Use local copies and check their SHA-256 before and after analysis.
 
+## Repeat the package checks
+
+The [read-only verifier](../tools/verify_he1_packages.py) accepts a private directory containing the two ZIPs named in the inventory. It checks each archive hash before opening the ZIP, reads the members in memory and writes nothing. It uses the exact offsets of this pair and intentionally rejects different deliveries. It does not decrypt firmware. Run these commands from the checkout with Python 3.11+ and substitute the path to your local copies.
+
+```sh
+python -B -S tools/verify_he1_packages.py "/path/to/private/copies"
+python -B -S -m unittest tests/test_he1_packages.py
+```
+
+For the optional signature comparison use an isolated research environment. The tested combination on the Mac was Python 3.14, ecdsa 0.19.1 and cryptography 50.0.2. Run the following with that environment active. Only installing dependencies needs a package source.
+
+```sh
+python -m pip install ecdsa==0.19.1 cryptography==50.0.2
+python -B tools/verify_he1_packages.py "/path/to/private/copies" --signatures
+python -B -m unittest tests/test_he1_packages.py
+```
+
+On December 13 at `521cc04` with this verifier added, the standard check passed for both archived files. The signature check passed on the working copies. Four [inventory and synthetic tests](../tests/test_he1_packages.py) passed with both dependencies. The standard-library run passed three tests and skipped the signature test. No private files are required for those tests.
+
 ## What the other investigation covered
 
 The [Freebuff analysis at `03c883e`](https://github.com/qayshp/hum-local/blob/03c883ec545fb73f879180ae4b92e78f3ee918dd/docs/firmware-package-analysis.md#the-image) reports these results. We used them to avoid repeating low-information tests.

@@ -4,7 +4,7 @@
 
 ## Verified update packages
 
-**[Can we read the images?](firmware-inspection.md)** The descriptors and download integrity are understood. Both signatures verify with the same candidate public key. Publisher attribution and plaintext remain open.
+**[Can we read the images?](firmware-inspection.md)** We verified both ZIPs and matched the descriptor digests to the payloads. The roles of fields 10 and 11 remain uncertain. Both signatures verify with the same candidate public key. Publisher attribution and plaintext remain open.
 
 **Catalog evidence.** The [Freebuff Mac report at `4ed4b3e`](https://github.com/qayshp/hum-local/blob/4ed4b3e2196b856eab39b1b5fffe7775cf99edb0/evidence/firmware-catalog-success.json) records a separate authenticated check on December 13. For HE1 hardware 3.2 it reports HTTP 204 with the installed firmware version 2.0.18 and HTTP 200 with a caller-supplied placeholder 0.0.0. No physical brush reported 0.0.0. The successful result names the two files below. It marks the firmware active, non-beta and optional. There were no GRU or DSP entries with files. This explains how an available package can coexist with earlier no-offer results. We did not independently repeat the HTTP calls.
 
@@ -17,7 +17,7 @@
 
 Both filenames contain `ce2`. Retain the original names and the reported HE1 query together. [Historical model labels](#what-the-client-authenticates) can differ. The packages do not establish interchangeability, the installed bootloader, the full set of releases or the content of any particular handle. The hashes identify these bytes. They do not verify a publisher signature. No decryption, physical connection or installation was part of this check.
 
-For independent verification ask the archive owner for access to the two ZIPs through a private channel. On a local copy, compare each ZIP’s size and SHA-256 with the inventory, run `python -m zipfile -t FILE.zip` and compare each uncompressed member with its recorded size and hash. Keep the files, account material and temporary links out of Git. The report describes a session refresh, so treat the preserved sign-in as potentially stale. The [two earlier stock-app trials](#virtual-he1-in-the-stock-app) remain separate observations with unknown HTTP outcomes.
+For the [offline package check](firmware-inspection.md#repeat-the-package-checks), ask the archive owner for access to the two ZIPs through a private channel. On a local copy, compare each ZIP’s size and SHA-256 with the inventory, run `python -m zipfile -t FILE.zip` and compare each uncompressed member with its recorded size and hash. Keep the files, account material and temporary links out of Git. The report describes a session refresh, so treat the preserved sign-in as potentially stale. The [two earlier stock-app trials](#virtual-he1-in-the-stock-app) remain separate observations with unknown HTTP outcomes.
 
 ### Descriptor digest byte order
 
