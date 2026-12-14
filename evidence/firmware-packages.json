@@ -26,7 +26,14 @@
           "sha256": "3be629de5ae4ac8bde4f43a29e2c51e91eecd3bfb3ca1b7b3f31430c98d9103e"
         }
       ],
-      "manifest_role": "application"
+      "manifest_role": "application",
+      "descriptor": {
+        "packed_version": "0x02000012",
+        "image_bytes": 155412,
+        "digest_offset": 36,
+        "digest_hex": "45ad485d05933a255cdaf6f1cca10561be45c1b1fd51f1358014009641898de4",
+        "matches_reversed_bin_sha256": true
+      }
     },
     {
       "component": "bootloader",
@@ -51,9 +58,23 @@
           "sha256": "cd666a8f6bc71228d61e428cfce97d26fece2e78538a1921764ac25792623288"
         }
       ],
-      "manifest_role": "bootloader"
+      "manifest_role": "bootloader",
+      "descriptor": {
+        "packed_version": "0x03000009",
+        "image_bytes": 24116,
+        "digest_offset": 36,
+        "digest_hex": "3d63e65ef88292063fd35a10fbcc0312dfdd98f4568c98f4fd7f3c4a48f3c521",
+        "matches_reversed_bin_sha256": true
+      }
     }
   ],
   "verification_revision": "c79ba489af8f521a304e32b209b4c0edaf765a5f",
-  "scope": "Local macOS verification of both ZIPs and their members. The source report supplies the HE1 3.2 catalog context and versions. No installation or physical compatibility test."
+  "scope": "Local macOS verification of both ZIPs and their members. The source report supplies the HE1 3.2 catalog context and versions. No installation or physical compatibility test.",
+  "descriptor_review": {
+    "source_revision": "a7d693a3957d54dbcb22685235fa5ceb835aefb0",
+    "evidence_path": "evidence/firmware-package-analysis.json",
+    "verification_revision": "9464bc4ea9977492c5ed65a56f7332729ae98e8c",
+    "date": "2026-12-13",
+    "scope": "The descriptor digest equals the SHA-256 of encrypted.bin in reverse byte order in both verified ZIPs. Offset is zero-based within encrypted.dat. No signature verification or decryption."
+  }
 }

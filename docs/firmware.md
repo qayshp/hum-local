@@ -17,6 +17,28 @@ Both filenames contain `ce2`. Retain the original names and the reported HE1 que
 
 For independent verification ask the archive owner for access to the two ZIPs through a private channel. On a local copy, compare each ZIP’s size and SHA-256 with the inventory, run `python -m zipfile -t FILE.zip` and compare each uncompressed member with its recorded size and hash. Keep the files, account material and temporary links out of Git. The report describes a session refresh, so treat the preserved sign-in as potentially stale. The [two earlier stock-app trials](#virtual-he1-in-the-stock-app) remain separate observations with unknown HTTP outcomes.
 
+### Descriptor digest byte order
+
+**December 13, 2026, Mac at `9464bc4`.** The [other investigation at `a7d693a`](https://github.com/qayshp/hum-local/blob/a7d693a3957d54dbcb22685235fa5ceb835aefb0/docs/firmware-package-analysis.md#the-descriptor) correctly recorded the raw digests and a mismatch in direct order. Its inference that the descriptor hashes different content does not hold. **In both packages the 32 bytes are exactly the SHA-256 of the shipped `encrypted.bin`, stored in reverse byte order.** Reverse the digest bytes once. Leave the payload untouched.
+
+We independently parsed the two private `encrypted.dat` files as protobuf wire data using the reported field numbers. Under fields 2 → 1 → 2, the packed versions were `0x02000012` and `0x03000009`. Field 7 of the application and field 6 of the bootloader matched the respective payload lengths of 155,412 and 24,116 bytes. Field 8 contained a type value of 3 and a 32-byte value in subfield 2. Both values start at offset 36 within their descriptors, immediately after `42 24 08 03 12 20`. These offsets apply only to the two hash-identified files.
+
+Anyone can reproduce the comparison from the repository root with Python 3.11+ and the [inventory](../evidence/firmware-packages.json). No private files or network are needed for this comparison.
+
+```python
+import json
+from pathlib import Path
+
+for package in json.loads(Path("evidence/firmware-packages.json").read_text())["files"]:
+    image, = (e for e in package["entries"] if e["name"] == "encrypted.bin")
+    digest = bytes.fromhex(package["descriptor"]["digest_hex"])
+    if len(digest) != 32 or digest[::-1].hex() != image["sha256"]:
+        raise ValueError(package["component"])
+    print(package["component"], package["version"], "digest matches")
+```
+
+With the private ZIPs, verify the archive hashes first, then compare `encrypted.dat` bytes `[36:68]` with `hashlib.sha256(payload).digest()[::-1]` where `payload` is the uncompressed `encrypted.bin` member. A second reviewer reproduced the comparison from the [other inventory](https://github.com/qayshp/hum-local/blob/a7d693a3957d54dbcb22685235fa5ceb835aefb0/evidence/firmware-package-analysis.json) and our payload hashes. This establishes internal consistency. The 64-byte signature fields remain unverified. This check does not reveal plaintext or establish device compatibility.
+
 ## What the game recovery tells us about firmware
 
 The [game recovery](game-asset-search.md#catalog-evidence) worked in two steps. One investigation obtained a list of files. Another downloaded the listed files and verified their contents. The Android firmware client also separates the lookup from the transfer. The [recovered packages](#verified-update-packages) now let us compare the catalog description with the files themselves.
