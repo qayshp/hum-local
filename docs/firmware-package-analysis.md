@@ -17,7 +17,7 @@ Both ZIPs open. Their entries extract. The 173-byte `encrypted.dat` decodes to a
 
 ## Provenance
 
-The `gruware` catalog supplied both files on December 13, 2026 at 14:17 PST. The presigned links expired and are not recorded. The files stay in the ignored `private/firmware/` folder and are not in Git. This pass read that private copy only. It made no network request.
+The `gruware` catalog supplied both files on December 13, 2026 at about 14:17 PST. The presigned links expired and are not recorded. The files stay in the ignored `private/firmware/` folder and are not in Git. This pass read that private copy only. It made no network request.
 
 | Component | Version | File | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -157,7 +157,9 @@ I searched the traced methods for `javax.crypto.Cipher`, `decrypt`, `encrypt` an
 
 ## Chronology
 
-| Time (PST) | Action | Result |
+The clock times are approximate. They come from file times and tool output, not a recorded timeline.
+
+| Time (PST, approximate) | Action | Result |
 | --- | --- | --- |
 | 14:17 | Catalog download completed in the earlier pass | Two ZIPs in `private/firmware/` |
 | 15:32 | Opened both ZIPs; read manifests and entry tables | Three stored entries per ZIP |
