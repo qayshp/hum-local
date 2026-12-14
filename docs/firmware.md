@@ -4,6 +4,8 @@
 
 ## Verified update packages
 
+**[Can we read the images?](firmware-inspection.md)** The descriptors and download integrity are understood. Both signatures verify with the same candidate public key. Publisher attribution and plaintext remain open.
+
 **Catalog evidence.** The [Freebuff Mac report at `4ed4b3e`](https://github.com/qayshp/hum-local/blob/4ed4b3e2196b856eab39b1b5fffe7775cf99edb0/evidence/firmware-catalog-success.json) records a separate authenticated check on December 13. For HE1 hardware 3.2 it reports HTTP 204 with the installed firmware version 2.0.18 and HTTP 200 with a caller-supplied placeholder 0.0.0. No physical brush reported 0.0.0. The successful result names the two files below. It marks the firmware active, non-beta and optional. There were no GRU or DSP entries with files. This explains how an available package can coexist with earlier no-offer results. We did not independently repeat the HTTP calls.
 
 **Independent file check.** On the Mac at `c79ba48` we found the original ZIPs in the other investigation’s private workspace. Both passed ZIP integrity checks. Their lengths, SHA-256 values and all four binary member digests matched the report. Each manifest names an `encrypted.bin` and an `encrypted.dat`. We checked both manifest roles, calculated their SHA-256 values and verified separate private copies outside that workspace. See the [complete file and member inventory](../evidence/firmware-packages.json).
@@ -37,7 +39,7 @@ for package in json.loads(Path("evidence/firmware-packages.json").read_text())["
     print(package["component"], package["version"], "digest matches")
 ```
 
-With the private ZIPs, verify the archive hashes first, then compare `encrypted.dat` bytes `[36:68]` with `hashlib.sha256(payload).digest()[::-1]` where `payload` is the uncompressed `encrypted.bin` member. A second reviewer reproduced the comparison from the [other inventory](https://github.com/qayshp/hum-local/blob/a7d693a3957d54dbcb22685235fa5ceb835aefb0/evidence/firmware-package-analysis.json) and our payload hashes. This establishes internal consistency. The 64-byte signature fields remain unverified. This check does not reveal plaintext or establish device compatibility.
+With the private ZIPs, verify the archive hashes first, then compare `encrypted.dat` bytes `[36:68]` with `hashlib.sha256(payload).digest()[::-1]` where `payload` is the uncompressed `encrypted.bin` member. A second reviewer reproduced the comparison from the [other inventory](https://github.com/qayshp/hum-local/blob/a7d693a3957d54dbcb22685235fa5ceb835aefb0/evidence/firmware-package-analysis.json) and our payload hashes. This establishes internal consistency. The [later signature comparison](firmware-inspection.md#what-the-signatures-establish) found a common verification key for both descriptors. This check does not reveal plaintext or establish device compatibility.
 
 ## What the game recovery tells us about firmware
 
