@@ -58,11 +58,14 @@
         "wire": "protobuf-like, schema not published in the package",
         "packed_version": "0x02000012",
         "image_type": 0,
-        "length_fields": {"field6": 0, "field7": 155412},
+        "length_fields": {"field6_bl_size": 0, "field7_app_size": 155412},
         "digest_type": 3,
         "digest_bytes": 32,
+        "digest_offset": 36,
+        "digest_header_offset": 30,
         "digest": "45ad485d05933a255cdaf6f1cca10561be45c1b1fd51f1358014009641898de4",
-        "digest_matches_bin_sha256": false,
+        "digest_matches_bin_sha256_direct_order": false,
+        "digest_matches_bin_sha256_reversed": true,
         "digest_matches_zip_sha256": false,
         "signature_bytes": 64,
         "signature_verified": false,
@@ -96,11 +99,14 @@
         "wire": "protobuf-like, schema not published in the package",
         "packed_version": "0x03000009",
         "image_type": 2,
-        "length_fields": {"field6": 24116, "field7": 0},
+        "length_fields": {"field6_bl_size": 24116, "field7_app_size": 0},
         "digest_type": 3,
         "digest_bytes": 32,
+        "digest_offset": 36,
+        "digest_header_offset": 30,
         "digest": "3d63e65ef88292063fd35a10fbcc0312dfdd98f4568c98f4fd7f3c4a48f3c521",
-        "digest_matches_bin_sha256": false,
+        "digest_matches_bin_sha256_direct_order": false,
+        "digest_matches_bin_sha256_reversed": true,
         "digest_matches_zip_sha256": false,
         "signature_bytes": 64,
         "signature_verified": false,
@@ -124,15 +130,23 @@
     {"method": "repeating XOR, period 1 to 64", "result": "no period; best same-byte rate 0.42% firmware and 0.51% bootloader, near the 1/256 chance rate"},
     {"method": "AES-128-ECB using the descriptor 16-byte field as key", "result": "first block is not a Cortex-M vector table"},
     {"method": "AES-128-CTR with zero, key and constant-padded counters", "result": "first block is not a Cortex-M vector table"},
-    {"method": "digest compare", "result": "descriptor digest matches neither the shipped bin nor the ZIP"}
+    {"method": "digest compare", "result": "direct order fails. Reversed byte order matches the shipped bin SHA-256 in both packages. The digest does not match the ZIP."}
   ],
   "result": {
     "container": "opens and extracts",
-    "descriptor": "decodes to version, type, size, digest and a 64-byte signature",
+    "descriptor": "decodes to version, type, size slots, digest and a 64-byte signature; the digest is the payload SHA-256 in reverse byte order",
     "image": "not readable; encrypted or custom-packed",
     "app_decryption": "none found in the traced 2.17.0 or 2.27.0 methods",
     "engine_selection": "observed in 2.17.0 and 2.27.0 code; HE1 model case 7 reaches the KLTB003 component and DfuServiceInitiator.setZip",
     "verdict": "The firmware and bootloader containers and descriptors can be unpacked. The images cannot, with the package and app code at hand."
+  },
+  "corrections": {
+    "date": "2026-12-15",
+    "source": "Recheck of both private ZIPs",
+    "changes": [
+      "The descriptor digest is SHA-256(encrypted.bin) in reverse byte order. Digest bytes 36-67 follow the six-byte header at offset 30.",
+      "Fields 6 and 7 are Nordic bl_size and app_size slots, not one size value."
+    ]
   },
   "limits": [
     "Static analysis only; no brush, update or flash.",

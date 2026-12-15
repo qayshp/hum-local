@@ -65,7 +65,7 @@ All entries carry the same ZIP timestamp, 2020-04-29 10:19. The catalog supplied
 
 ## The descriptor
 
-`encrypted.dat` is a protobuf-wire message. I do not have its schema, so the table gives wire positions and values, not official names.
+`encrypted.dat` is a protobuf-wire message. I do not have its schema in the package, so the table gives wire positions and values. The field 6 and 7 names follow Nordic's published schema; the other labels are descriptive.
 
 | Level | Field | Firmware value | Bootloader value |
 | --- | --- | --- | --- |
@@ -80,8 +80,8 @@ All entries carry the same ZIP timestamp, 2020-04-29 10:19. The catalog supplied
 | Image information | 3 (bytes, 2) | `98 01` | `98 01` |
 | Image information | 4 (varint) | 0 | 2 |
 | Image information | 5 (varint) | 0 | 0 |
-| Image information | 6 (varint) | 0 | 24,116 |
-| Image information | 7 (varint) | 155,412 | 0 |
+| Image information | 6 (`bl_size`, bootloader slot) | 0 | 24,116 |
+| Image information | 7 (`app_size`, application slot) | 155,412 | 0 |
 | Image information | 8 (message) | digest | digest |
 | Digest | 1 (varint) | 3 | 3 |
 | Digest | 2 (bytes, 32) | `45ad485d05933a255cdaf6f1cca10561be45c1b1fd51f1358014009641898de4` | `3d63e65ef88292063fd35a10fbcc0312dfdd98f4568c98f4fd7f3c4a48f3c521` |
@@ -89,9 +89,11 @@ All entries carry the same ZIP timestamp, 2020-04-29 10:19. The catalog supplied
 | Image information | 10 (message) | 7-byte and 16-byte values | 7-byte and 16-byte values |
 | Image information | 11 (bytes, 4) | `08 01 12 00` | `08 01 12 00` |
 
-The packed version values match the catalog: `0x02000012` for 2.0.18 and `0x03000009` for 3.0.9. Field 4 separates the application (0) from the bootloader (2). Fields 6 and 7 carry the size in the matching package. The signature is a raw 64-byte value, not DER. The 7-byte and 16-byte values in field 10 are not recorded here.
+The packed version values match the catalog: `0x02000012` for 2.0.18 and `0x03000009` for 3.0.9. Field 4 separates the application (0) from the bootloader (2). Fields 6 and 7 are Nordic's `bl_size` and `app_size` slots. These two packages are single-component, so each fills the slot for its own image and leaves the other at zero. The signature is a raw 64-byte value, not DER. The 7-byte and 16-byte values in field 10 are not recorded here.
 
-**The 32-byte digest is not the SHA-256 of the shipped `.bin` or of the ZIP.** It is a candidate digest of the plaintext image, or of a different transform. That mismatch is direct evidence that the bytes in `encrypted.bin` are not the bytes the descriptor hashes.
+The 32-byte digest sits at bytes 36–67 of the 173-byte descriptor, directly after the six-byte header `42 24 08 03 12 20` at offset 30.
+
+**The 32-byte digest is the SHA-256 of the shipped `.bin`, stored in reverse byte order.** I checked both packages on December 15, 2026: bytes 36–67 of `encrypted.dat` equal `SHA-256(encrypted.bin)[::-1]`. A direct-order compare fails, which caused the earlier mismatch. Reverse the digest bytes once and leave the payload untouched. This establishes internal consistency, not decryption or publisher identity.
 
 I could not verify the signature. That needs the vendor public key, which is not in the package. The signature shows the descriptor was signed, not that this copy is authentic.
 
@@ -119,7 +121,7 @@ Attempts to open it:
 | Repeating XOR, period 1 to 64 | No period. Best match rate 0.42%, near the 1/256 chance rate. | No period. Best match rate 0.51%. |
 | AES-128-ECB with the descriptor's 16-byte field as key | First block is not a Cortex-M vector table | Same |
 | AES-128-CTR with three candidate counters | First block is not a Cortex-M vector table | Same |
-| Digest compare | No match | No match |
+| Digest compare | Direct order fails; reversed order matches `encrypted.bin` SHA-256 | Same |
 
 The length is 4 bytes past a 16-byte boundary. Plain AES-CBC with PKCS#7 padding would end on a 16-byte boundary, so that is not the scheme as shipped. A stream cipher or a custom container fits the length and entropy better. I did not identify the exact cipher or key.
 
@@ -195,7 +197,7 @@ No step wrote to the ZIPs. The extraction went to `/tmp`.
 - I did not identify the cipher, the key or the compression scheme. "Encrypted" is the package's name and is consistent with the entropy; it is not a proven algorithm.
 - The descriptor schema is not published in the package. The field numbers and values are wire facts; the names in the table are descriptive.
 - I could not verify the 64-byte signature without the vendor public key.
-- The digest in the descriptor does not match the shipped `.bin`. I cannot prove it is the plaintext digest until an image is opened.
+- The descriptor digest matches the shipped `.bin` in reverse byte order. It does not identify the plaintext image or the publisher.
 - The 2020 ZIP timestamp is not evidence of the build date.
 - A vendor confirmation of the package, version and hardware would close the provenance gap.
 

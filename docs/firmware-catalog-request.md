@@ -1,6 +1,6 @@
 # Firmware catalog request recipe
 
-**December 13, 2026.** This page gives the exact request for the live `gruware` catalog, so a token holder can make the call without guessing the signature. No token, serial or firmware image is recorded here. The route and its answers are in [the search record](firmware-recovery.md). A local read-only pass confirmed the token refresh route and the query fields; the token values are private.
+**December 13, 2026.** This page gives the exact request for the live `gruware` catalog, so a token holder can make the call without guessing the signature. No token, serial or firmware image is recorded here. The route and its answers are in [the search record](firmware-recovery.md). A local read-only pass confirmed the token refresh route and the accepted field names; the token values are private.
 
 ## What the request needs
 
@@ -115,10 +115,10 @@ print(urllib.request.urlopen(request).read().decode())
 
 | Variant | Query | State |
 | --- | --- | --- |
-| Two inputs | `?model=he1&hw=3.2` | Confirmed. The server names `hw`, not `hardware`. |
+| Two inputs | `?model=he1&hw=3.2` | Accepted: HTTP 204 with no offer. The names passed validation; the answer does not show that the server read both values for a brush. The server names `hw`, not `hardware`. |
 | Four inputs | `?model=he1&hw=3.2&serial=<serial>&fw=2.0.18` | Confirmed. `fw` is the installed version. `fw_version`, `firmware` and `firmwareVersion` return 400 "Not allowed." |
 
-The no-query answer names `model` and `hw`. A request with `hardware` returns 400 `{"hw": ["This field is required."]}`. The four-input route adds `serial` and `fw`. The installed `2.0.18` returned 204. A caller-supplied `fw=0.0.0` returned 200 with the current package. Record clearly that the lower value was supplied by the caller, not read from the brush.
+The no-query answer names `model` and `hw`. A request with `hardware` returns 400 `{"hw": ["This field is required."]}`. The four-input route adds `serial` and `fw`. The installed `2.0.18` returned 204. A caller-supplied `fw=0.0.0` returned 200 with the current package. A two-input 204 is not evidence of a manual lookup; it may mean no match or no eligible update. Record clearly that the lower value was supplied by the caller, not read from the brush.
 
 `--candidates` tries these in order: no query, the two-input form, the four-input form with the serial, then the v2 route. The no-query call is first because its error names the required inputs.
 
@@ -153,7 +153,7 @@ The installed firmware value is `2.0.18`, the version on the three tested HE1 ha
 ## Limits
 
 - A token was recovered from a preserved December 11 snapshot. The token values are not recorded. The authenticated answer was observed on December 13; the recipe still depends on a token source.
-- The query names are confirmed for `model`, `hw`, `serial` and `fw`. The v2 route was not tested with the confirmed fields.
+- `model` and `hw` passed validation, and `fw` changed the answer: 204 for 2.0.18 and 200 for 0.0.0. `serial` was accepted, but its effect was not isolated. The v2 route was not tested with these fields.
 - The app refresh route was tested with the recovered token. The OAS refresh route rejected that token. A real Google ID token is still untested.
 - The token may be tied to an account that no longer exists. The refresh route accepted the old pair once and rotated the refresh token.
 - The ZIP entries are named `encrypted.bin` and `encrypted.dat`. A [static package analysis](firmware-package-analysis.md) decoded the descriptor but not the image. No flashing was attempted.

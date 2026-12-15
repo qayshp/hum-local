@@ -4,6 +4,8 @@
 
 **December 13, 2026.** The v3 firmware catalog route is live. It needs a signed-in account token in `x-access-token`; the app-level credential alone returns E531. A bucket named `kolibree-firmware` exists but is private. A local read-only pass on a preserved December 11 Android guest recovered the account record from the snapshot RAM, refreshed the token through the app's GET route, and downloaded firmware 2.0.18 and bootloader 3.0.9. The files are private and not in Git. The OAS refresh route rejects the app token; the app's `GET /v3/accounts/refresh_token/` route accepted it. [Firmware and bootloader search](firmware-recovery.md). Colgate [documented in-app updates](https://shop.colgate.com/pages/colgate-connect) under “How to handle firmware update issues.” Its [US support and account deadline](https://shop.colgate.com/pages/colgate-connect-retirement) has passed. No public HE1 release list was found; the catalog returned the private package. No brush was connected and nothing was flashed.
 
+**Branch note.** Older branches carry pre-recovery text. See [firmware provenance corrections](firmware-provenance-corrections.md) before a merge.
+
 ## What the brush tells us
 
 All three [HE1 handles tested on Windows](bluetooth.md#discovery) reported hardware **3.2** and firmware **2.0.18**. One was reported never paired. That makes a factory-installed copy plausible. We cannot establish how any handle got that version, whether it was ever offered over the air, or whether it was the final release. These observations cover HE1 only.

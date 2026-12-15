@@ -66,7 +66,8 @@ The wrapper path is not the HE1 path. `su0.w.a` at `0x3e7110` sends firmware typ
 - I checked the DFU version string in `classes4.dex` for both builds.
 - I checked the [JSON evidence](../evidence/firmware-package-analysis.json) with `python3 -m json.tool`.
 - I checked local links, `git diff --check` and the staged files. No binary, token, serial, presigned link or private firmware file from this trace entered Git.
-- The auditor found two errors in the first draft: the 2.27.0 DFU version was missing, and the first text called `bm0.n.G` directly from `bm0.n.w`. I corrected both before I committed the trace.
+- The first draft called `bm0.n.G` directly from `bm0.n.w`. I corrected it before the commit.
+- A later audit found two problems in this page: the input table omitted the 2.17.0 `classes4.dex` file, and the wording about these checks was too broad. I added the input and narrowed the wording.
 
 ## Limits
 
