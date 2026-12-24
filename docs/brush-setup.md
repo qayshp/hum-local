@@ -15,7 +15,7 @@ This guide covers Bluetooth hum handles. The separate hum kids app used the phon
 3. Press the power button to brush. On the models above, brief presses cycle modes. After at least three seconds in the selected mode, press again to stop. For optional live timing, [connect](#check-the-connection) and [choose a coach](#choose-a-local-coach) before starting the motor.
 4. For a replacement brush used by the same person, give it a distinct local identity. You can assign both brushes to that person and retain the original history.
 
-Hum Local has no verified factory setup sequence. We have yet to establish whether a correctly dated first offline brushing requires a clock setting, an on-brush profile or another setup step. The [virtual brush](bluetooth-lab.md) simulates setup and cannot answer this question. [Clock experiment](https://github.com/qayshp/hum-local/issues/5) · [Offline setup work](https://github.com/qayshp/hum-local/issues/6)
+Hum Local has no verified factory setup sequence. We have yet to establish whether a correctly dated first offline brushing requires a clock setting, an on-brush profile or another setup step. The [virtual brush](bluetooth-lab.md) simulates setup and cannot answer this question. The original Android app's observed add-device steps are summarized in the [command catalogue](device-communication.md#what-the-stock-app-did-when-adding-a-brush). [Clock experiment](https://github.com/qayshp/hum-local/issues/5) · [Offline setup work](https://github.com/qayshp/hum-local/issues/6)
 
 ### Same person, different app or phone
 

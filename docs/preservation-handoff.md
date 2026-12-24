@@ -16,7 +16,7 @@ Start with [the combined firmware account](firmware.md#how-the-investigation-unf
 | [HE1 files](../evidence/firmware-packages.json) | FreeBuff reported an eligible response with a placeholder version. Codex checked the 2.0.18 and 3.0.9 ZIPs independently. Both [image digests match](firmware.md#descriptor-digest-byte-order). | HE1 plaintext, field semantics and independent publisher attribution. |
 | [Connect M1 file](../evidence/firmware-kltb003.json) | FreeMilk found the 0.11.1 application. A separate download matched. The [signature comparison](firmware-inspection.md#connect-m1-and-he1) links all three descriptors. | No separate M1 bootloader or [older HE1 package](firmware.md#search-for-additional-versions) verified. Cross-model installation has no evidentiary basis. |
 
-Keep binaries private. Use [the offline comparison](firmware-inspection.md#repeat-the-package-checks) for known copies. The authenticated research tools, synthetic connection observer and package verifier remain on their original branches. This documentation update includes only the evidence inventories and guides.
+Keep binaries private ([licensing and hosting](licensing.md)). Use [the offline comparison](firmware-inspection.md#repeat-the-package-checks) for known copies. The authenticated research tools, synthetic connection observer and package verifier remain on their original branches. This documentation update includes only the evidence inventories and guides.
 
 ### What would change the result
 

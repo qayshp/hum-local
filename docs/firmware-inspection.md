@@ -2,7 +2,7 @@
 
 **December 13, 2026 · Mac.** Both HE1 ZIPs open. We can read their descriptors and check the integrity of the distributed images. The HE1 firmware and bootloader remain unreadable. The [Connect M1 comparison](#connect-m1-and-he1) uses a different, readable application. No brush, live account, emulator or update service is needed for these checks.
 
-Start with the [package provenance](firmware.md#verified-update-packages) and [file inventory](../evidence/firmware-packages.json). Keep the two original ZIPs and all derived bytes private. Use local copies and check their SHA-256 before and after analysis.
+Start with the [package provenance](firmware.md#verified-update-packages) and [file inventory](../evidence/firmware-packages.json). Keep the two original ZIPs and all derived bytes private ([licensing and hosting](licensing.md)). Use local copies and check their SHA-256 before and after analysis.
 
 ## Repeat the package checks
 

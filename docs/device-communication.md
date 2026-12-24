@@ -47,6 +47,16 @@ The exact `50` path is `ys0.e.g → tt0.n2.h0 → tt0.n2.O2 → wt0.x.a1`. It us
 
 The CLI can read the optional mode fields with `python -m hum_local info BRUSH_ID --modes`. The three tested HE1 handles all advertised Regular, Slow and Strong in this reply. The four-byte timestamp refers to a mode update. The observed zero timestamp on two handles supplies no evidence about their current clock setting.
 
+## What the stock app did when adding a brush
+
+**December 24, 2026 summary of existing evidence.** These are static code reads and simulated-link observations, not a completed setup on a physical new handle. [New-brush guide](brush-setup.md#brand-new-or-never-set-up) · [Original onboarding work](https://github.com/qayshp/hum-local/issues/2)
+
+- **Account before brush setup.** Fresh offline Android guests reached `OnboardingActivity` in 2.16.0 (December 3) and 2.27.0 (December 11) but not brush setup through the anonymous screens exercised. A signed-in 2.17.0 guest then showed the game card and reached **Add new device**. [Observed launches](android-retirement-test.md#observed-launches) · [Mac emulator launch](android-games.md#mac-emulator-launch)
+- **Add new device against a virtual HE1.** Unmodified Connect 2.17.0 (6825), in a disposable copy of the December 11 signed-in checkpoint, read versions (`04/01`), requested bootloader information (`4D`), then the calibration selectors (`42 00`–`42 03`) and the scale factors (`43`). It requested a blue identification pulse (`15` with parameters) and disconnected. In `classes3.dex`, `sl0.z` accepts success byte `01` on commands `10`–`17` except `13`. With `15 01` and `11 01` replies the idle fixture reached **Found** and **Connect device**. The fixture treats the `13` write followed by `11 00` as the setup pair; what those two commands do to a real brush's stored files is unverified. [Pairing observations](bluetooth-lab.md#connect-2170-pairing-on-the-mac) · [Fixture](../tools/bluetooth-lab/stock_virtual_brush.py)
+- **Around a connection.** The app [sets the UTC clock](clock-calibration.md#set-the-clock-on-one-brush) (`33`) on a normal connection, updates the configured name with `38` plus text, and reads or writes the profile identifier (`32`) and owner marker (`3F`) during setup or recovery. The pairing worker sends `UpdateToothbrushData`, brush identifiers and version metadata, to the account. The iPhone frameworks expose the same family of file, record and sensor operations, but no iPhone onboarding transaction was observed. [Firmware test](firmware.md#virtual-he1-in-the-stock-app) · [iPhone Bluetooth interfaces](ios-bluetooth-history.md)
+
+Whether any of these writes is required before a brand-new handle stores its first offline brushing, or dates it correctly, remains unknown. All three physical HE1 handles, including the one reported never paired, ran 2.0.18 and returned identical calibration replies; owner and profile queries timed out. [What a zero count tells us](bluetooth.md#what-a-zero-count-tells-us)
+
 ## History and live streaming
 
 | Channel | Phone request or operation | Reply and handling |

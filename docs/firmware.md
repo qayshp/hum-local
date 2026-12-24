@@ -364,6 +364,19 @@ These counts cover the guest and the windows differ in length. Retries and other
 
 **Reproduction and cleanup.** Use the [isolated observer record and cleanup notes](https://github.com/qayshp/hum-local/blob/87b720f2df83c8e23c90bc071143c4ab7c724f7b/docs/bluetooth-lab.md#observe-connection-attempts-offline) on the research branch. On the Mac we restored the unpaired checkpoint again with radios disabled, saved `astra-firmware-offline` in the disposable copy and loaded it after terminating and restarting the emulator. We confirmed no default network, no proxy and an empty Devices list, then shut down. All 40 original files still matched their SHA-256 manifest. The guest, raw captures and logs remain private. On this Mac the targeted suite passed all 60 tests, including three observer checks for destination classification, malformed input, local rejection and output privacy.
 
+## Can the firmware be modified?
+
+**December 24, 2026 review of the existing evidence.** No byte of either ZIP was changed, and no transfer or installation to a handle was attempted.
+
+Two independent obstacles separate a desired behavior change from a running HE1:
+
+1. **Producing a readable image.** Both HE1 images have high byte entropy and failed decompression, repeated-XOR and embedded-key tests. No decryption call was identified in the traced Android paths; a decryptor could run on the brush instead. [Inspection](firmware-inspection.md#can-the-package-decrypt-itself) The 2018 Connect M1 application is readable Cortex-M code with a vector table at offset zero; that shows the kind of content a decrypted HE1 image could hold, not that the two share a layout.
+2. **Getting the brush to accept it.** All three descriptors carry a P-256 ECDSA signature over their initialization message and verify under one common public point. The descriptor also stores the SHA-256 of the shipped `encrypted.bin`. Changing one byte of the payload breaks that digest, and the signature covers the initialization message and digest. Nordic Secure DFU expects the bootloader to verify the signed init packet before applying an image. A package changed and re-signed with another key would therefore be expected to fail; that rejection has not been tested on a physical handle. We hold only a public verification point, not a signing key.
+
+Editing the distributed bytes directly is not useful: the digest and signature cover exactly those bytes. For the readable M1 image, an edit at a known offset is mechanically possible, but the result would still need a valid signature. A physical route over SWD or JTAG would mean opening a handle; no debug access has been tested. No signature bypass was attempted.
+
+**What does not need a firmware change.** Coaching is host software: Hum Local [sets the clock](clock-calibration.md#set-the-clock-on-one-brush), reads calibration and runs its own timed prompts on the computer; [Hum Coach](iphone-coach.md) and the [Android preview](android-standalone-coach.md) run their prompts on the phone. The [device catalogue](device-communication.md#device-parameters-catalogue) also documents mode, profile, owner and name settings that the stock app writes; Hum Local's CLI writes only the clock and reads versions, battery, name and, with flags, serial and modes. The firmware catalog response has separate firmware, bootloader, GRU and DSP entries. Whether any GRU or DSP parameter is writable over the vendor service is untested.
+
 ## Where to look next
 
 The HE1 pair and M1 comparison archive are preserved. An original app cache or an existing diagnostic that ties an offer to a specific build could independently confirm distribution, identify other versions or establish whether Connect saved the same bytes.
