@@ -9,12 +9,10 @@ from tkinter import filedialog, ttk
 
 from .consolidated_rows import HEADINGS, history_rows
 from .consolidation import HistoryStore
+from .dashboard import recovered, sessions
+from .dashboard_view import ACCENT, INK, MUTED, PAPER, DashboardPane
 
 
-PAPER = "#f3faf7"
-INK = "#17392e"
-ACCENT = "#17614f"
-MUTED = "#48645b"
 PAGE_SIZE = 200
 NOTES = {
     "Sessions": "One per recognized recording. Check link flags possible duplicates on different brushes.",
@@ -36,36 +34,44 @@ def _read(path, result):
     try:
         with HistoryStore(path, read_only=True) as store:
             snapshot = store.snapshot()
-        result.put((history_rows(snapshot), None))
+        datasets = {"Sessions": sessions(snapshot), "Recovered": recovered(snapshot)}
+        result.put(((history_rows(snapshot), datasets), None))
     except (OSError, ValueError, sqlite3.Error, RecursionError, OverflowError, TypeError, KeyError) as exc:
         result.put((None, str(exc)))
 
 
 class ConsolidatedViewer:
-    def __init__(self, root, path):
+    def __init__(self, root, path, *, dashboard=False):
         self.root = root
         self.path = path
         self.tables = {}
         self.shown = []
         self.section = "Sessions"
         self.pending = None
+        self.show_dashboard = dashboard
+        self.dashboard = None
+        self.selection = None
         self.page = 0
         self.search = tk.StringVar(root)
         self.status = tk.StringVar(root)
         root.title(f"Hum Local · Family history · {path.name}")
         root.configure(bg=PAPER)
-        root.geometry("990x670")
+        root.geometry("1040x720")
         root.minsize(760, 520)
         root.bind("<Destroy>", self._on_destroy, add="+")
         header = tk.Frame(root, bg=PAPER)
         header.pack(fill="x", padx=20, pady=(14, 8))
-        tk.Label(header, text="Family history", bg=PAPER, fg=INK,
-                 font=("Segoe UI", 19, "bold")).pack(side="left")
+        self.title = tk.Label(header, text="Family history", bg=PAPER, fg=INK,
+                              font=("Segoe UI", 19, "bold"))
+        self.title.pack(side="left")
         self.refresh_button = ttk.Button(header, text="Refresh", command=self.reload)
         self.refresh_button.pack(side="right")
         tk.Label(header, text="Read only", bg="#dcefe5", fg=ACCENT, padx=9, pady=4).pack(side="right", padx=10)
+        self.toggle = ttk.Button(header, text="Dashboard", command=self._switch)
+        self.toggle.pack(side="right")
 
-        tabs = tk.Frame(root, bg=PAPER)
+        self.history = tk.Frame(root, bg=PAPER)
+        tabs = tk.Frame(self.history, bg=PAPER)
         tabs.pack(fill="x", padx=20)
         self.buttons = {}
         for section in HEADINGS:
@@ -73,13 +79,15 @@ class ConsolidatedViewer:
                                command=lambda key=section: self.select(key))
             button.pack(side="left", padx=(0, 4))
             self.buttons[section] = button
-        controls = tk.Frame(root, bg=PAPER)
+        self.clear_selection = ttk.Button(self.history, text="Showing dashboard selection · Show all rows",
+                                          command=self._clear)
+        controls = self.controls = tk.Frame(self.history, bg=PAPER)
         controls.pack(fill="x", padx=20, pady=(9, 6))
         tk.Label(controls, text="Filter rows", bg=PAPER, fg=INK).pack(side="left")
         search = ttk.Entry(controls, textvariable=self.search, width=24)
         search.pack(side="left", padx=6)
         search.bind("<Escape>", lambda _: self.search.set(""))
-        root.bind("<Control-f>", lambda _: search.focus_set())
+        root.bind("<Control-f>", lambda _: search.focus_set() if search.winfo_ismapped() else None)
         self.search.trace_add("write", lambda *_: self.show_page(0))
         self.next_button = ttk.Button(controls, text="Next", width=8,
                                       command=lambda: self.show_page(self.page + 1))
@@ -88,10 +96,10 @@ class ConsolidatedViewer:
         self.next_button.pack(side="right")
         self.previous_button.pack(side="right", padx=4)
         tk.Label(controls, textvariable=self.status, bg=PAPER, fg=MUTED).pack(side="right", padx=8)
-        self.note = tk.Label(root, text="", bg=PAPER, fg=MUTED, anchor="w", justify="left")
+        self.note = tk.Label(self.history, text="", bg=PAPER, fg=MUTED, anchor="w", justify="left")
         self.note.pack(fill="x", padx=20, pady=(0, 6))
 
-        split = tk.PanedWindow(root, orient="vertical", bg=PAPER, sashwidth=8, bd=0)
+        split = tk.PanedWindow(self.history, orient="vertical", bg=PAPER, sashwidth=8, bd=0)
         split.pack(fill="both", expand=True, padx=20, pady=(0, 15))
         frame = ttk.Frame(split)
         split.add(frame, minsize=90, stretch="always")
@@ -127,6 +135,16 @@ class ConsolidatedViewer:
 
     def reload(self):
         self.refresh_button.configure(state="disabled")
+        self.toggle.configure(state="disabled")
+        if self.dashboard is not None:
+            self.dashboard.destroy()
+            self.dashboard = None
+        self.datasets = {}
+        self.selection = None
+        self.clear_selection.pack_forget()
+        self.history.pack(fill="both", expand=True)
+        self.title.configure(text="Family history")
+        self.toggle.configure(text="Dashboard")
         self.tables = {}
         self.show_page(0)
         self._message("")
@@ -135,12 +153,13 @@ class ConsolidatedViewer:
         self.status.set("Checking history…")
         self.note.configure(text="Validating sources and saved decisions…")
         result = SimpleQueue()
-        Thread(target=_read, args=(self.path, result), daemon=True).start()
+        self.reader = Thread(target=_read, args=(self.path, result), daemon=True)
+        self.reader.start()
         self.pending = self.root.after(40, self._finish, result)
 
     def _finish(self, result):
         try:
-            tables, error = result.get_nowait()
+            data, error = result.get_nowait()
         except Empty:
             self.pending = self.root.after(40, self._finish, result)
             return
@@ -151,16 +170,53 @@ class ConsolidatedViewer:
             self.note.configure(text="Choose a consolidated SQLite database, or refresh after fixing the file.")
             self._message(error)
             return
-        self.tables = tables
-        for section, rows in tables.items():
+        self.tables, self.datasets = data
+        self.toggle.configure(state="normal")
+        for section, rows in self.tables.items():
             self.buttons[section].configure(text=f"{section}  {len(rows)}", state="normal")
         active = self.section
-        if not tables[active]:
-            active = next((s for s, rows in tables.items() if rows), "Sessions")
+        if not self.tables[active]:
+            active = next((s for s, rows in self.tables.items() if rows), "Sessions")
         self.select(active)
+        if self.show_dashboard:
+            self._present()
+
+    def _switch(self):
+        self.show_dashboard = not self.show_dashboard
+        if self.selection is not None:
+            self._clear()
+        self._present()
+
+    def _present(self):
+        if self.show_dashboard:
+            if self.dashboard is None:
+                self.dashboard = DashboardPane(self.root, self.datasets, self._open_rows)
+            self.history.pack_forget()
+            self.dashboard.pack(fill="both", expand=True, padx=20, pady=(0, 12))
+            self.title.configure(text="Family dashboard")
+            self.toggle.configure(text="History")
+        else:
+            self.dashboard.pack_forget()
+            self.history.pack(fill="both", expand=True)
+            self.title.configure(text="Family history")
+            self.toggle.configure(text="Dashboard")
+
+    def _open_rows(self, section, records):
+        self._switch()
+        self.select(section)
+        self.selection = {r.key for r in records}
+        self.clear_selection.pack(before=self.controls, anchor="w", padx=20, pady=(6, 0))
+        self.search.set("")
+
+    def _clear(self):
+        self.selection = None
+        self.clear_selection.pack_forget()
+        self.search.set("")
 
     def select(self, section):
         if section != self.section:
+            if self.selection is not None:
+                self._clear()
             self.section = section
             if self.search.get():
                 self.search.set("")
@@ -176,6 +232,8 @@ class ConsolidatedViewer:
             self.table.heading(index, text=label, anchor="w")
         query = self.search.get().casefold().strip()
         rows = self.tables.get(self.section, [])
+        if self.selection is not None:
+            rows = [row for row in rows if row.record_id in self.selection]
         if query:
             rows = [r for r in rows if any(query in str(v).casefold() for v in r.values)]
         self.page = page

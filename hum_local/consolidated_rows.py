@@ -1,7 +1,7 @@
 """Present a validated HistoryStore snapshot without changing its identities or totals."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from .surfaces import SurfaceTime, surface_times
 
@@ -20,6 +20,7 @@ HEADINGS = {
 class Row:
     values: tuple
     detail: str
+    record_id: str | None = None
 
 
 def _stamp(seconds):
@@ -96,11 +97,25 @@ def _sessions(view, people):
         lines.extend(("", f"Session · {key}", f"Recording SHA-256 · {row['sha256']}"))
         if row["person"] is not None:
             lines.append(f"Person ID · {row['person']}")
-        yield Row((date, person, motor, coverage, count), "\n".join(lines))
+        yield Row((date, person, motor, coverage, count), "\n".join(lines), key)
+
+
+def saved_day(row):
+    """Match the iPhone recovered view, preserving the recorded calendar day."""
+    for field in ("assigned_date", "created_by_user_at", "end_date"):
+        text = row.get(field)
+        if text and (len(text) == 10 or text[10:11] == "T"):
+            try:
+                day = date.fromisoformat(text[:10])
+            except ValueError:
+                continue
+            if day.isoformat() == text[:10]:
+                return day
+    return None
 
 
 def _recovered(row):
-    date = row.get("created_by_user_at") or row.get("assigned_date") or row.get("end_date") or MISSING
+    day = saved_day(row)
     duration = _ms(row.get("duration_ms"))
     person = row.get("person") or MISSING
     status = row["coverage_status"]
@@ -117,7 +132,7 @@ def _recovered(row):
     for s in row["surfaces"]:
         lines.append(_surface(SurfaceTime(s["zone"], s.get("effective_ms"),
                                           s.get("expected_ms"), s.get("pass_count"))))
-    return (date, person, _duration(row.get("duration_ms")), status), lines
+    return (day.isoformat() if day else MISSING, person, _duration(row.get("duration_ms")), status), lines
 
 
 def _observed(entry, people):
@@ -129,7 +144,7 @@ def _observed(entry, people):
 
 def _reports(view, people, section):
     # Keep variants of a recovered record or observation together. No latest-wins rule.
-    for reports in view[section].values():
+    for key, reports in view[section].items():
         variants, lines = [], []
         for sid, entry in reports.items():
             source = view["sources"][sid]
@@ -138,7 +153,7 @@ def _reports(view, people, section):
             lines.extend((f"From {source['installation']}", *details,
                           f"Source SHA-256 · {source['object']['sha256']}", ""))
         columns = tuple(v[0] if len(set(v)) == 1 else "Varies" for v in zip(*variants))
-        yield Row((*columns, str(len(reports))), "\n".join(lines))
+        yield Row((*columns, str(len(reports))), "\n".join(lines), key)
 
 
 def _sources(view):
