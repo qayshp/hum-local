@@ -39,6 +39,11 @@ def read_roster(path: Path):
     """Read local path aliases and optional exact identities from the family roster."""
     with path.open(encoding="utf-8-sig") as stream:
         raw = json.load(stream)
+    return roster_targets(raw)
+
+
+def roster_targets(raw):
+    """Validate the same local identities for the status reader and family coach."""
     if not isinstance(raw, dict) or not isinstance(raw.get("people"), list):
         raise ValueError("The roster must contain a people list.")
     targets = []

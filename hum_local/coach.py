@@ -13,8 +13,10 @@ import tkinter as tk
 from tkinter import font, ttk
 from types import SimpleNamespace
 
+from . import device_info, transport
 from .cli import observe
 from .coach_audio import COMPLETE_PROMPT, WindowsSpeech, quadrant_prompt
+from .family import Family
 from .motor import MotorCoach, MotorStatus, QUADRANTS, QUADRANT_SECONDS, TARGET_SECONDS
 from .transport import connect, connect_device, discover_devices, handle_alias
 
@@ -32,7 +34,8 @@ def choices_for(scans):
 
 
 class CoachWindow:
-    def __init__(self, root, demo, interactive=False, calibrating=False, garden=False, speak=False):
+    def __init__(self, root, demo, interactive=False, calibrating=False, garden=False, speak=False,
+                 family_mode=False):
         self.root = root
         self.closed = False
         self.running_since = None
@@ -46,9 +49,11 @@ class CoachWindow:
         family = next((f for f in ("Atkinson Hyperlegible Next", "Inter", "Roboto") if f in available),
                       font.nametofont("TkDefaultFont").actual("family"))
         title = "Brushing garden" if garden else "Brushing coach"
-        root.title(title + (" • Demo" if demo else ""))
-        root.geometry("620x560" if garden else "620x535")
-        root.minsize(520, 475)
+        self.family_mode = family_mode
+        root.title(("Family coach" if family_mode else title) + (" • Demo" if demo else ""))
+        extra = 50 if family_mode else 0
+        root.geometry(f"620x{(560 if garden else 535) + extra}")
+        root.minsize(520, 475 + extra)
         root.configure(bg="#f3faf7")
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.heading = tk.StringVar(value="Timed practice" if demo else "Looking for your brush…")
@@ -66,6 +71,13 @@ class CoachWindow:
             self.scan_button.pack(side="left", padx=(0, 8))
             self.connect_button = ttk.Button(bar, text="Connect", state="disabled")
             self.connect_button.pack(side="left")
+            if family_mode:
+                row = ttk.Frame(root, padding=(8, 5))
+                row.pack(fill="x", padx=24, pady=(0, 4))
+                self.assignment = tk.StringVar()
+                self.add_button = ttk.Button(row, text="Add brush…", state="disabled")
+                self.add_button.pack(side="right")
+                ttk.Label(row, textvariable=self.assignment, wraplength=360).pack(side="left")
         if calibrating:
             from .coach_calibration import CalibrationPanel
             root.title("Brush motion calibration")
@@ -147,7 +159,7 @@ class CoachWindow:
         labels = list(choices)
         self.selector.configure(values=labels)
         default = next((label for label in labels if choices[label].address == selected_identifier), None)
-        self.selected.set(default or (labels[0] if labels else ""))
+        self.selected.set(default or (labels[0] if labels and not self.family_mode else ""))
         self.heading.set("Choose a brush" if labels else "No brush found • Wake it and try again")
 
     def show_area(self, area):
@@ -216,24 +228,37 @@ async def display(args):
     root = tk.Tk()
     interactive = not (args.demo or args.identifier)
     hand = getattr(args, "calibrate", None)
+    family_dir = getattr(args, "family", None)
     window = CoachWindow(root, args.demo, interactive, calibrating=hand is not None,
-                         garden=getattr(args, "garden", False), speak=getattr(args, "speak", False))
+                         garden=getattr(args, "garden", False), speak=getattr(args, "speak", False),
+                         family_mode=family_dir is not None)
     choices = {}
+    family = None
     task = None
 
     async def watch(identifier=None, device=None):
         if args.demo:
             await demo(window)
             return
+        if family is not None:
+            device, model, _ = await transport.find_for_inventory(identifier)
+            if model is None or model.model_code != 6:
+                raise ValueError("Could not confirm HE1. Wake the brush and scan again.")
         connection = connect(identifier) if device is None else connect_device(device)
         async with connection as client:
             profile = args.profile or (handle_alias(identifier) if interactive or args.archive else "local")
+            if family is not None:
+                async with asyncio.timeout(20):
+                    if (await device_info.read_versions(client))["mode"] != "normal":
+                        raise ValueError("The brush is not running normal firmware.")
+                    family.verify(identifier, await device_info.read_serial(client))
             if hand:
                 await calibration_session(client, window, args, profile)
                 return
             path = args.out
-            if args.archive:
-                folder = args.archive / profile
+            archive = family.captures if family is not None else args.archive
+            if archive:
+                folder = archive / profile
                 folder.mkdir(parents=True, exist_ok=True)
                 stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
                 path = folder / f"{stamp}-{token_hex(4)}.jsonl"
@@ -241,10 +266,40 @@ async def display(args):
             await observe(client, options, on_event=window.receive)
 
     async def scan():
-        nonlocal choices
+        nonlocal choices, family
         selected = choices.get(window.selected.get())
+        choices = {}
+        if family_dir is not None:
+            family = Family(family_dir)
         choices = choices_for(await discover_devices(6))
         window.show_choices(choices, selected.address if selected else None)
+
+    def selection_changed(_event=None):
+        if task is not None:
+            return
+        device = choices.get(window.selected.get())
+        if family_dir is not None:
+            person = family.person_for(device.address) if device else None
+            window.assignment.set(f"Coaching for {person}" if person else
+                                  "New to this roster" if device else "Select a brush from the list")
+            window.add_button.configure(state="normal" if device and not person else "disabled")
+            window.connect_button.configure(state="normal" if person else "disabled")
+        else:
+            window.connect_button.configure(state="normal" if device else "disabled")
+
+    async def add_brush(device):
+        from .brush_setup import AddBrushDialog
+
+        report = await device_info.initialization_for(device.address)
+        family.check_new(device.address, report)
+        if window.closed:
+            return
+        person = AddBrushDialog(root, window.selected.get(), report, family.people).result
+        if person is None:
+            window.heading.set("Cancelled • No assignment saved")
+            return
+        family.add(device.address, report, person)
+        window.heading.set("Brush added • Select Connect")
 
     def find():
         nonlocal task
@@ -252,10 +307,14 @@ async def display(args):
             return
         window.scan_button.configure(state="disabled")
         window.connect_button.configure(state="disabled")
+        window.selector.configure(state="disabled")
+        if family_dir is not None:
+            window.add_button.configure(state="disabled")
+            window.assignment.set("")
         window.reset("Looking for nearby brushes…")
         task = asyncio.create_task(scan())
 
-    def toggle_connection():
+    def toggle_connection(adding=False):
         nonlocal task
         if task is not None:
             task.cancel()
@@ -264,15 +323,20 @@ async def display(args):
         device = choices.get(window.selected.get())
         if device is None:
             return
-        window.reset("Connecting…")
+        window.reset("Checking brush…" if adding else "Connecting…")
         window.scan_button.configure(state="disabled")
         window.selector.configure(state="disabled")
-        window.connect_button.configure(text="Disconnect")
-        task = asyncio.create_task(watch(device.address, device))
+        if family_dir is not None:
+            window.add_button.configure(state="disabled")
+        window.connect_button.configure(text="Cancel" if adding else "Disconnect", state="normal")
+        task = asyncio.create_task(add_brush(device) if adding else watch(device.address, device))
 
     if interactive:
         window.scan_button.configure(command=find)
         window.connect_button.configure(command=toggle_connection)
+        if family_dir is not None:
+            window.add_button.configure(command=lambda: toggle_connection(adding=True))
+            window.selector.bind("<<ComboboxSelected>>", selection_changed)
         find()
     else:
         task = asyncio.create_task(watch(args.identifier))
@@ -288,8 +352,8 @@ async def display(args):
                 if interactive:
                     window.selector.configure(state="readonly")
                     window.scan_button.configure(state="normal")
-                    window.connect_button.configure(text="Connect",
-                                                    state="normal" if choices else "disabled")
+                    window.connect_button.configure(text="Connect")
+                    selection_changed()
             window.refresh()
             await asyncio.sleep(0.05)
     finally:
@@ -356,6 +420,7 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--demo", action="store_true")
     group.add_argument("--identifier", help="selected handle identifier from hum-local scan")
+    group.add_argument("--family", type=Path, help="add HE1 brushes and save family sessions in a private folder")
     parser.add_argument("--profile", help="alias for a directly selected handle")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--garden", action="store_true", help="grow a garden as you follow the timed prompts")
@@ -367,6 +432,8 @@ def main(argv=None):
     destination.add_argument("--out", type=Path, help="new observation log file for a directly selected handle")
     destination.add_argument("--archive", type=Path, help="save observations in per-handle folders")
     args = parser.parse_args(argv)
+    if args.family and (args.archive or args.calibrate):
+        parser.error("--family uses its own captures folder and cannot be combined with --archive or --calibrate")
     if not args.identifier and (args.profile or args.out):
         parser.error("--profile and --out require --identifier")
     if args.archive and args.demo:

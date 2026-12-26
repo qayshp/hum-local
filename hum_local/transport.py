@@ -8,7 +8,7 @@ import platform
 
 from bleak import BleakClient, BleakScanner
 
-from .protocol import COMPANY_ID, DEVICE_SERVICE, parse_advertisement
+from .protocol import COMPANY_ID, DEVICE_SERVICE, UnsupportedOperation, parse_advertisement
 
 
 def handle_alias(identifier: str) -> str:
@@ -90,7 +90,7 @@ async def find_for_inventory(identifier: str, *, timeout=20, model_grace=12):
 async def connect_device(device, timeout: float = 20) -> AsyncIterator[BleakClient]:
     async with BleakClient(device, timeout=timeout) as client:
         if client.services.get_service(DEVICE_SERVICE) is None:
-            raise ValueError("The selected device does not expose the Kolibree device service.")
+            raise UnsupportedOperation("The selected device does not expose the Kolibree device service.")
         yield client
 
 

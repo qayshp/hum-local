@@ -10,7 +10,7 @@ Use a Colgate hum toothbrush without a Colgate account, recover history from sav
 
 | I want to… | What to do now |
 | --- | --- |
-| Use a brush for the first time | [Power up a new handle](docs/brush-setup.md#brand-new-or-never-set-up). Try local detection if desired. Automatic first-time setup and a correctly dated first offline recording remain unverified. |
+| Use a brush for the first time | [Power up a new handle](docs/brush-setup.md#brand-new-or-never-set-up). For a rechargeable HE1, [add it to Family Coach](docs/brush-setup.md#add-a-brush-to-family-coach) in current desktop source. Firmware initialization and a correctly dated first offline recording remain unverified. |
 | Change app, phone or user | [Reconnect your own brush](docs/brush-setup.md#same-person-different-app-or-phone) or [start fresh for a different person](docs/brush-setup.md#previously-used-by-someone-else). Local assignments leave the firmware owner unchanged. Keep older users' files separate. |
 | Recover old sessions | [Choose a recovery source](docs/retirement.md#recover-history-from-what-you-have). An encrypted iPhone backup yielded real sessions with dates, durations, profile links and surface times. Your results depend on the surviving data. [Mac](docs/ios-mac-handoff.md) · [Windows](docs/ios-local-history.md#run-recovery-in-windows) · [Android](docs/export-fields.md#recover-rows-from-a-saved-android-database) |
 | Check battery, firmware version or pending count | [Scan and read details](docs/brush-setup.md#check-the-connection). Windows read these on three Hum Electric HE1 handles. We preserved [two HE1 update packages and an older Connect M1 application](docs/firmware.md#how-the-investigation-unfolded). Reading the installed program remains unverified. Pending files represent only the current queue. |
@@ -47,6 +47,8 @@ python -m hum_local demo
 ```
 
 For Bluetooth, follow [the setup guide](docs/brush-setup.md) first. Run `python -m hum_local scan --seconds 20` to list nearby advertising brushes. Only connect to a handle you can identify.
+
+For a family, use `python -m hum_local.coach --family private/family` and select **Add brush…** for each new HE1. Assign a local person before coaching. Keep using that folder for [family history](docs/brush-setup.md#add-a-brush-to-family-coach). The coach rechecks the serial on each connection. Windows preview 2 predates this option.
 
 Open the desktop coach with `python -m hum_local.coach`. Choose a nearby brush, select **Connect**, and wait for **Ready** before starting the brush. The highlighted area changes every 30 seconds of observed motor time. The progress bar shows the two-minute goal, and the timer pauses when a motor-off notification arrives. The window stays connected while open so a child can finish a session or start another one. Select **Disconnect** to switch handles. Use `python -m hum_local.coach --demo` to play the same two-minute routine in 15 seconds. The window uses Tk, included in the standard Windows Python installer.
 

@@ -1,13 +1,14 @@
 """Read a known Hum handle's ordinary inventory through its Android app protocol."""
 
 import asyncio
+from datetime import datetime, timezone
 import struct
 
-from bleak.exc import BleakError
+from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from . import transport
 from .history import records_count
-from .protocol import characteristic, read_parameter
+from .protocol import UnsupportedOperation, characteristic, read_parameter
 
 
 def decode_versions(data: bytes) -> dict:
@@ -40,8 +41,20 @@ def decode_battery(data: bytes, model_code: int | None) -> dict:
 async def read_versions(client):
     chan = client.services.get_characteristic(characteristic(4, 1))
     if chan is None or "read" not in chan.properties:
-        raise ValueError("Versions characteristic is unavailable.")
+        raise UnsupportedOperation("Versions characteristic is unavailable.")
     return decode_versions(await client.read_gatt_char(chan, use_cached=False))
+
+
+async def _text_field(client, opcode):
+    data = await read_parameter(client, opcode)
+    return data[1:].decode("utf-8").rstrip("\0") or None
+
+
+async def read_serial(client) -> str:
+    serial = await _text_field(client, 0x30)
+    if not serial or not serial.strip() or not serial.isprintable():
+        raise ValueError("Missing or invalid device serial.")
+    return serial
 
 
 async def read_brushing_modes(client) -> dict:
@@ -61,10 +74,6 @@ async def read_inventory(client, advertisement=None, *, include_serial=False, in
               "model_code": advertisement.model_code if advertisement else None}
     errors = {}
 
-    async def text_field(opcode):
-        data = await read_parameter(client, opcode)
-        return data[1:].decode("utf-8").rstrip("\0") or None
-
     async def battery():
         return decode_battery(await read_parameter(client, 0x22), result["model_code"])
 
@@ -77,7 +86,7 @@ async def read_inventory(client, advertisement=None, *, include_serial=False, in
             errors[field] = str(exc) or type(exc).__name__
 
     await read("versions", read_versions(client))
-    await read("name", text_field(0x38))
+    await read("name", _text_field(client, 0x38))
     if result["name"]:
         result["name_source"] = "device_parameter"
     elif advertised_name:
@@ -86,7 +95,7 @@ async def read_inventory(client, advertisement=None, *, include_serial=False, in
     await read("battery", battery())
     await read("pending_classic_brushings", records_count(client))
     if include_serial:
-        await read("serial", text_field(0x30))
+        await read("serial", _text_field(client, 0x30))
     if include_modes:
         await read("brushing_modes", read_brushing_modes(client))
     if errors:
@@ -99,3 +108,108 @@ async def inventory_for(identifier: str, *, include_serial=False, include_modes=
     async with transport.connect_device(device) as client:
         return await read_inventory(client, model, include_serial=include_serial,
                                     include_modes=include_modes, advertised_name=name)
+
+
+async def _read_marker(client, opcode):
+    data = await read_parameter(client, opcode)
+    if len(data) != 5 or data[0] != opcode:
+        raise ValueError("Invalid marker reply.")
+    return int.from_bytes(data[1:], "little")
+
+
+def _failure(exc):
+    # Neither backend diagnostics nor raw replies are safe to include in reports.
+    if isinstance(exc, (UnsupportedOperation, BleakCharacteristicNotFoundError, NotImplementedError)):
+        return "unsupported"
+    # Bleak 3 exposes ATT Request Not Supported and Attribute Not Found as typed codes.
+    if isinstance(exc, BleakError) and getattr(exc, "code", None) in (0x06, 0x0A):
+        return "unsupported"
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, ConnectionError):
+        return "disconnected"
+    if isinstance(exc, ValueError):
+        return "malformed"
+    return "transport_error"
+
+
+async def _read_initialization(client, report):
+    errors = report["errors"]
+
+    async def read(field, operation, *args):
+        if not client.is_connected:
+            errors[field] = "disconnected"
+            return
+        try:
+            async with asyncio.timeout(20):
+                report[field] = await operation(client, *args)
+        except (BleakError, OSError, ValueError, RuntimeError) as exc:
+            errors[field] = _failure(exc) if client.is_connected else "disconnected"
+
+    async def battery(client):
+        return decode_battery(await read_parameter(client, 0x22), 6)
+
+    async def classic_count(client):
+        # Never substitute the legacy records-status count for a Classic count.
+        channel = client.services.get_characteristic(characteristic(6, 1))
+        if (channel is None or not {"notify", "indicate"}.intersection(channel.properties)
+                or not {"write", "write-without-response"}.intersection(channel.properties)):
+            raise UnsupportedOperation("Classic file commands unavailable.")
+        return await records_count(client)
+
+    await read("versions", read_versions)
+    if report["versions"] is None:
+        return
+    if report["versions"]["mode"] != "normal":
+        errors["firmware"] = "unsupported"
+        return
+    await read("serial", read_serial)
+    await read("name", _text_field, 0x38)
+    await read("battery", battery)
+    await read("owner", _read_marker, 0x3F)
+    await read("profile", _read_marker, 0x32)
+    await read("pending_classic_brushings", classic_count)
+
+
+async def initialization_for(identifier: str) -> dict:
+    """Private readings for one explicitly selected HE1. No factory-state inference."""
+    errors = {}
+    report = dict(checked_at_utc=datetime.now(timezone.utc).isoformat(), identifier=identifier,
+                  advertised_name=None, model=None, model_code=None, seamless_connection=None,
+                  advertised_owner=None, versions=None, name=None, serial=None, battery=None,
+                  owner=None, profile=None, pending_classic_brushings=None, errors=errors)
+    try:
+        device, ad, name = await transport.find_for_inventory(identifier)
+    except (BleakError, OSError, ValueError, RuntimeError) as exc:
+        errors["scan"] = "not_advertising" if isinstance(exc, ValueError) else _failure(exc)
+        return report
+    report["advertised_name"] = name
+    if ad is None:
+        errors["model"] = "missing"
+        return report
+    report.update(model=ad.model, model_code=ad.model_code, seamless_connection=ad.seamless_connection,
+                  advertised_owner=ad.owner)
+    if ad.model_code != 6:
+        errors["model"] = "unsupported"
+        return report
+    phase = "connection"
+    try:
+        async with transport.connect_device(device) as client:
+            await _read_initialization(client, report)
+            phase = "disconnect"
+    except (BleakError, OSError, ValueError, RuntimeError) as exc:
+        errors[phase] = _failure(exc)
+    return report
+
+
+def redacted_initialization(report: dict) -> dict:
+    """Only return measurements and non-identifying marker categories for display."""
+    public = {key: report[key] for key in ("checked_at_utc", "model", "model_code", "seamless_connection",
+                                         "versions", "battery", "pending_classic_brushings", "errors")}
+    for field in ("name", "serial"):
+        public[field] = "redacted" if report[field] is not None else None
+    for field in ("advertised_owner", "owner"):
+        value = report[field]
+        public[field] = None if value is None else ("zero_wildcard" if value == 0 else "nonzero")
+    public["profile"] = {None: None, 0: "zero", 1: "shared"}.get(report["profile"], "other")
+    return public

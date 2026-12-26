@@ -12,7 +12,7 @@ For a physical trial, start with the [new or previously used brush guide](brush-
 
 1. Keep other phones and brush apps from connecting. Leave Colgate Connect closed and wake just one nearby handle.
 2. Select **Find nearby brushes** and grant Bluetooth access. Select the brush in the list. A short suffix helps distinguish otherwise identical names.
-3. Wait for **Ready. Start your brush.** Start the motor using the brush's own button.
+3. Wait for **Ready. Start your brush.** With the motor stopped, check **Family → Connected brush → Person** and select the person who will use it. This works for a brush listed as **Unnamed brush** too. Start the motor with the brush's button. The session takes its assignment at motor start.
 4. Follow the highlighted area. The schedule uses 30 seconds per area. Keep the app open until it sees the session end. The timer reaching two minutes alone does not save a session. Select **History** to check the motor time.
 
 Moving the app to the background or losing Bluetooth ends the observation as interrupted. Timing covers only the part the phone saw while connected. The highlights are timed instructions. Tooth-surface coverage still needs separate validation. [Live motion evidence](live-zones.md)

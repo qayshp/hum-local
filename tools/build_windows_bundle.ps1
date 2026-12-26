@@ -89,6 +89,25 @@ if errorlevel 1 pause
 
 @'
 @echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --family "%LOCALAPPDATA%\HumLocal\family"
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Family coach.cmd')
+
+@'
+@echo off
+setlocal
+set "family=%LOCALAPPDATA%\HumLocal\family"
+if not exist "%family%\captures\" (
+    echo Add a brush and record a session in Family coach first.
+    pause
+    exit /b 0
+)
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.history_viewer --captures "%family%\captures" --roster "%family%\roster.json"
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Family history.cmd')
+
+@'
+@echo off
 "%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --demo
 if errorlevel 1 pause
 '@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Coach demo.cmd')

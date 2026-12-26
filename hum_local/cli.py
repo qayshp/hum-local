@@ -6,7 +6,9 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
+import stat
 import sys
 from time import monotonic
 
@@ -14,7 +16,7 @@ from bleak.exc import BleakError
 
 from . import transport
 from .clock import sync_clock
-from .device_info import inventory_for
+from .device_info import initialization_for, inventory_for, redacted_initialization
 from .history import first_file, records_count
 from .legacy_history import peek_legacy
 from .motor import MotorCoach, decode_motor_status
@@ -130,6 +132,10 @@ def parser():
         if name == "info":
             command.add_argument("--serial", action="store_true", help="also query the device serial number")
             command.add_argument("--modes", action="store_true", help="also query current and available brushing modes")
+            command.add_argument("--initialization", action="store_true",
+                                 help="check one HE1's setup markers and pending count, hiding identifiers")
+            command.add_argument("--private-report", type=Path, metavar="NEW.json",
+                                 help="with --initialization, save identifiers and readings to a new private file")
         if name in {"peek", "peek-legacy"}:
             command.add_argument("--out", type=Path, required=True, help="new file for the brush data")
         if name == "observe":
@@ -186,6 +192,28 @@ async def imu(client, args):
         print(json.dumps(dict(samples=counts["samples"], unknown_packets=counts["unknown_packets"])))
 
 
+async def _initialization(args):
+    if not args.initialization or args.serial or args.modes:
+        raise ValueError("Use --initialization [--private-report NEW.json] without --serial or --modes.")
+    path = args.private_report
+    if path is not None and path.exists():
+        raise ValueError("Choose a new file for the private report.")
+    try:
+        report = await initialization_for(args.identifier)
+    except Exception:
+        # Even unexpected backend exceptions can include a Bluetooth address or name.
+        raise ValueError("Could not inspect the selected brush. Check Bluetooth and scan again.") from None
+    print(json.dumps(redacted_initialization(report), indent=2))
+    if path is not None:
+        # Exclusive creation also protects against the destination appearing during the scan.
+        with open(path, "x", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, 0o600)) as out:
+            if not stat.S_ISREG(os.fstat(out.fileno()).st_mode):
+                raise ValueError("Choose a regular file for the private report.")
+            json.dump(report, out, indent=2, ensure_ascii=False)
+            out.write("\n")
+    return 1 if report["errors"] else 0
+
+
 async def run(args):
     if args.command == "demo":
         coach = MotorCoach()
@@ -202,6 +230,8 @@ async def run(args):
         print(json.dumps(await transport.discover(args.seconds), indent=2, ensure_ascii=False))
         return
     if args.command == "info":
+        if args.initialization or args.private_report is not None:
+            return await _initialization(args)
         print(json.dumps(await inventory_for(args.identifier, include_serial=args.serial,
                                               include_modes=args.modes), indent=2))
         return
@@ -238,10 +268,12 @@ async def run(args):
 def main():
     args = parser().parse_args()
     try:
-        asyncio.run(run(args))
+        return asyncio.run(run(args)) or 0
     except (BleakError, OSError, TimeoutError, ValueError) as exc:
-        print(f"hum-local: {exc or type(exc).__name__}", file=sys.stderr)
+        if args.command == "info" and args.private_report is not None and isinstance(exc, OSError):
+            print("hum-local: Could not create a new private report. Check the folder and filename.", file=sys.stderr)
+        else:
+            print(f"hum-local: {exc or type(exc).__name__}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130
-    return 0

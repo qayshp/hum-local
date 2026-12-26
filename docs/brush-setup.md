@@ -4,18 +4,38 @@
 
 This guide covers Bluetooth hum handles. The separate hum kids app used the phone camera and a marked connector. Its tracking cannot be restored with these Bluetooth tools.
 
-[New brush](#brand-new-or-never-set-up) · [Different app or phone](#same-person-different-app-or-phone) · [Different person](#previously-used-by-someone-else) · [Troubleshoot Bluetooth](#check-the-connection)
+[New brush](#brand-new-or-never-set-up) · [Add to Family Coach](#add-a-brush-to-family-coach) · [Different app or phone](#same-person-different-app-or-phone) · [Different person](#previously-used-by-someone-else) · [Troubleshoot Bluetooth](#check-the-connection)
 
 ## Choose your starting point
 
 ### Brand new or never set up
 
 1. Check the model on the box. Charge a rechargeable handle on its base. For a Smart Rhythm battery handle, check the two AAA batteries and their orientation. Fit your own clean brush head. [Colgate rechargeable guide](https://shop.colgate.com/pages/hum-adult-smart-rechargeable-electric-toothbrush) · [Colgate battery guide](https://shop.colgate.com/pages/hum-adult-smart-rhythm)
-2. If you want to test whether the handle stores its first brushing and it is already discoverable, [check its pending count before starting](#check-whether-a-new-brushing-was-stored). Skip this for standalone use.
+2. For family coaching on a computer, [add the handle](#add-a-brush-to-family-coach) before starting the motor. For a controlled test of offline storage on a spare, [check its pending count first](#check-whether-a-new-brushing-was-stored). Skip both for standalone use.
 3. Press the power button to brush. On the models above, brief presses cycle modes. After at least three seconds in the selected mode, press again to stop. For optional live timing, [connect](#check-the-connection) and [choose a coach](#choose-a-local-coach) before starting the motor.
 4. For a replacement brush used by the same person, give it a distinct local identity. You can assign both brushes to that person and retain the original history.
 
 Hum Local has no verified factory setup sequence. We have yet to establish whether a correctly dated first offline brushing requires a clock setting, an on-brush profile or another setup step. The [virtual brush](bluetooth-lab.md) simulates setup and cannot answer this question. The original Android app's observed add-device steps are summarized in the [command catalogue](device-communication.md#what-the-stock-app-did-when-adding-a-brush). [Clock experiment](https://github.com/qayshp/hum-local/issues/5) · [Offline setup work](https://github.com/qayshp/hum-local/issues/6)
+
+### Add a brush to Family Coach
+
+**For a rechargeable Hum Electric HE1, model 6.** Use a new Windows build containing **Family coach.cmd**, or run the first command below from a [Python checkout](../README.md#python-quick-start) with Tk. Windows previews 1 and 2 predate this feature. The existing **Coach.cmd** and its capture folders remain separate.
+
+1. Leave Colgate Connect closed. Keep one known brush nearby with its motor stopped. Open **Family coach.cmd** and wait for the list. If empty, wake the brush and select **Find brushes**. If you cannot tell two brushes apart, move the others away and repeat.
+2. Select the brush, including **Unnamed brush** if that is yours. **New to this roster** means this computer has no assignment for that Bluetooth identifier. Select **Add brush…**. The coach reconnects to that selection, checks [the handle's details](#inspect-one-he1-without-changing-settings) and disconnects. Allow time for individual queries to time out.
+3. Check the serial ending and model. Choose an existing person for a replacement handle or enter a new local label. Select **Add brush** to save it. **Cancel** saves nothing. Repeat for each family member. No Colgate account, model download or system pairing screen is needed.
+4. Check **Coaching for** before selecting **Connect**. For subsequent sessions just select that handle and connect. Wait for **Ready**, start the motor with its button, then stop it and wait for the coach to finish before disconnecting. **Family history.cmd** opens the new observations with the saved person assignments.
+
+For Python, use the same private folder for both commands. Substitute a location outside the checkout. Open history after recording a session.
+
+```sh
+python -m hum_local.coach --family private/family
+python -m hum_local.history_viewer --captures private/family/captures --roster private/family/roster.json
+```
+
+The Windows launchers use `%LOCALAPPDATA%\HumLocal\family`. Back up the whole folder privately. Its `roster.json` works with the [family status reader](bluetooth.md#check-a-family-roster) and [timeline](../README.md#keep-a-family-timeline). The roster stores local labels, a Bluetooth-derived alias, model code and a fingerprint of the serial. The app checks the model, normal firmware and serial again before opening a new capture. It never matches by display name or assigns a queued file. A positive or unavailable count, owner or profile does not prevent live coaching.
+
+**If the coach stops you**, check the physical brush and rescan. A missing serial, a different serial at the same address or a known serial under another identifier needs investigation. The app will not merge the two. Use the [ordinary unsaved coach](#choose-a-local-coach) if identification fails. A changed phone or computer can give the same handle a different identifier. A serial's stability across devices is unverified. For a change of person, preserve the original folder and [start separately](#previously-used-by-someone-else). Editing a saved assignment can relabel earlier observations.
 
 ### Same person, different app or phone
 
@@ -49,7 +69,7 @@ python -m hum_local scan --seconds 20
 python -m hum_local info BRUSH_ID
 ```
 
-The scan lists handles advertising the normal device service. The information check connects and sends queries for versions, name, battery and pending count. On a Classic handle it opens and closes a file session without selecting, downloading or erasing a recording. It sends no clock, profile or ownership settings. It cannot tell whether a brush has ever been paired or who used it. [Current inspection limits](https://github.com/qayshp/hum-local/issues/3) If you need to compare a **known** handle with your own inventory, add `--serial` and keep the output private. If you cannot tell two handles apart, move the other one out of range and scan again.
+The scan lists handles advertising the normal device service. The information check connects and sends queries for versions, name, battery and pending count. On a Classic handle it opens and closes a file session without selecting, downloading or erasing a recording. It sends no clock, profile or ownership settings. It cannot tell whether a brush has ever been paired or who used it. If you need to compare a **known** handle with your own inventory, add `--serial` and keep the output private. If you cannot tell two handles apart, move the other one out of range and scan again.
 
 | Observation | What it tells you |
 | --- | --- |
@@ -60,13 +80,25 @@ The scan lists handles advertising the normal device service. The information ch
 
 [Physical observations and roster checks](bluetooth.md) · [Hardware and pairing history](clock-calibration.md#read-a-handles-motion-calibration) · [Information queries](../hum_local/device_info.py)
 
+### Inspect one HE1 without changing settings
+
+This optional check is also available independently of the coach in current source and new builds. Use the identifier from the same computer's scan. For Windows builds replace `python -m hum_local` with `.\hum-local.cmd`.
+
+```sh
+python -m hum_local info BRUSH_ID --initialization
+```
+
+The JSON hides identifiers by default. It separates the advertised owner marker from the one the brush reports after connecting. A zero owner is a wildcard to Connect. Profile 1 means shared. Neither establishes factory state. A missing answer stays `null`. Check `errors` for partial readings, which return exit code 1. The command stops before parameter queries if it cannot establish model 6 and normal firmware. It does not check or set the clock. [Query formats and evidence](bluetooth.md#what-a-zero-count-tells-us)
+
+For a private before/after comparison append `--private-report private/before.json` and choose a different filename for each run. Create the private parent folder first. The file includes identifiers, names, serial and raw marker values when available. Existing files are refused. Do not share these files or scan output. Use plain `info` separately for `--serial` or `--modes`.
+
 ## Choose a local coach
 
 | Platform | First check |
 | --- | --- |
 | [Windows preview](windows-quickstart.md) or [Python desktop](../README.md#try-the-local-coach) | Try **Coach demo.cmd** or `python -m hum_local demo`. For live use, **Coach.cmd** saves observations automatically. For an unsaved session, use **Garden.cmd** or `python -m hum_local.coach`. Choose your brush, select **Connect** and wait for **Ready**. |
 | [Hum Coach on iPhone](iphone-coach.md#try-the-prototype) | Build from source with Xcode. Use **Try demo** without hardware. On a phone choose **Find nearby brushes**, select the handle, wait for **Ready**, then check **Family** while stopped. |
-| [Hum Local Android preview](android-standalone-coach.md#connect-a-brush) | On ARM64 Android 15 or later use **Find brushes** to look for HE1. Coaching and scoring require your own verified Colgate Connect 2.27.0 XAPK. Discovery works without it. Skip stored recording controls when checking connectivity. |
+| [Hum Local Android preview](android-standalone-coach.md#connect-a-brush) | On ARM64 Android 15 or later use **Find brushes** to look for HE1. Selection stops the scan. Coaching and scoring require your own verified Colgate Connect 2.27.0 XAPK. Discovery works without it. Skip stored recording controls when checking connectivity. |
 
 Start with the physical button only after the coach is ready. Confirm that the timer actually moves and pauses with the motor. When finished, check the saved person and duration if recording was enabled. Treat a missed start or a disconnect as an incomplete observation. A timed cue tells you **where to brush next**. It cannot tell where you actually brushed.
 

@@ -1,7 +1,11 @@
 """Normal-operation UUIDs and advertising fields from Android 2.27.0."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+
+class UnsupportedOperation(ValueError):
+    """The connected device lacks a required GATT capability."""
 
 
 def service(number: int) -> str:
@@ -21,9 +25,9 @@ async def exchange_parameter(client, opcode: int, make_body, *, reply_prefix=Non
     """Build the body once subscribed and await a notification with the specified prefix."""
     channel = client.services.get_characteristic(characteristic(4, 2))
     if channel is None or not {"notify", "indicate"}.intersection(channel.properties):
-        raise ValueError("The handle has no device-parameter notification channel.")
+        raise UnsupportedOperation("The handle has no device-parameter notification channel.")
     if not {"write", "write-without-response"}.intersection(channel.properties):
-        raise ValueError("The handle cannot receive a parameter query.")
+        raise UnsupportedOperation("The handle cannot receive a parameter query.")
     request = bytes([opcode])
     prefix = request if reply_prefix is None else reply_prefix
     if not prefix.startswith(request):
@@ -80,6 +84,7 @@ MODEL_NAMES = {
 class Advertisement:
     model_code: int
     seamless_connection: bool
+    owner: int | None = field(default=None, repr=False)
 
     @property
     def model(self) -> str:
@@ -90,4 +95,6 @@ def parse_advertisement(company_id: int, payload: bytes) -> Advertisement | None
     """Bleak removes the two company-ID bytes from the manufacturer field."""
     if company_id != COMPANY_ID or len(payload) < 6:
         return None
-    return Advertisement(model_code=payload[5], seamless_connection=bool(payload[0]))
+    # Android tu0.v.h uses ByteBuffer's default byte order here, unlike GATT replies.
+    return Advertisement(model_code=payload[5], seamless_connection=bool(payload[0]),
+                         owner=int.from_bytes(payload[1:5], "big"))

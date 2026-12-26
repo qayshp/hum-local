@@ -16,6 +16,8 @@ Each preview ZIP has a companion `.sha256` checksum. The `build-info.json` insid
 
 Live observation requires Bluetooth on the Windows PC. The demos and local history viewer work without a brush. It uses the included Python runtime and runs offline without admin access, a system Python installation, or a Colgate account. A brushing with the motor running moves the timer and timed prompts. A full hardware coaching session on the family's handles is still pending.
 
+**Adding a new or replacement HE1 in a newer build?** If your folder contains **Family coach.cmd**, open it, select one nearby handle and choose **Add brush…**. Check the serial ending and choose or enter the person who will use it. Confirm, check the person, select **Connect** and wait for **Ready**. **Family history.cmd** opens those observations. Keep `%LOCALAPPDATA%\HumLocal\family` private and back up its roster and captures together. These launchers are separate from **Coach.cmd** and absent from preview 2. [Family Coach setup and limits](https://github.com/qayshp/hum-local/blob/main/docs/brush-setup.md#add-a-brush-to-family-coach)
+
 Check **Spoken cues** in the coach or garden to hear each area and the two-minute cue using an installed Windows voice. Cues start off each time you open the window. To try the spoken demo, run `.\runtime\python.exe -I -m hum_local.coach --demo --speak` from PowerShell in the extracted folder.
 
 The accelerated Windows ARM64 demo generated all four area prompts and the two-minute cue locally. Playback was simulated. Audible output and timing alongside a real motor still need a listening test.
