@@ -4,6 +4,8 @@ This is the first [Phase 4 experiment](https://github.com/qayshp/hum-local/issue
 
 For separate Python processes and a Windows peer, continue with [the process and SSH drill](sync-process.md). The original command below still runs in one process.
 
+For the Family Coach review dialog, try [two offline edits](sync-conflict.md) and watch [sync and backup status](sync-status.md) for each client.
+
 ## Reproduce the experiment
 
 From the repository root with Python 3.11+ and the [recovery-drill extra](../CONTRIBUTING.md#component-checks) installed, run

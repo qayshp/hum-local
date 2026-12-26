@@ -57,3 +57,24 @@ December 26, 2026, macOS arm64, changes based on `329fdf8`. The local two-proces
 The first two-computer trial used an intermediate Mac snapshot based on `329fdf8`, before the status integration. Both sides reported normalized module digest `a273c1353ceb08bfb038e34887196ec2ddf81de2afd821dff1b8ac66156cdbf0`. The Mac and Windows Tk dialogs with simulated confirmation reached revisions 4, 6 and 7 as above. The data checks here and in the separate-process CLI compare reports explicitly even when the GUI flag is off.
 
 The [Windows status work](sync-status.md) landed at [`3b95d00`](https://github.com/qayshp/hum-local/commit/3b95d000733e04209e1eb3444d7cbb2789aaa997). Mac checks integrated the footer with the journal editor and verified that a fresh edit replaces any prior “both clients match” message. A simulated lost reply preserved the queued decision at revision five and a retry added nothing. The [UI checks](../tests/test_sync_coach.py) also exercise declined confirmation, revoked access, stale review, a verified backup of pending work, a second client's independent status and both conflict decisions. The [journal checks](../tests/test_sync_review_save.py) cover a second pending edit while accepting a reply, SQLite rollback and invalid or incomplete reviews.
+
+### Mac to Windows confirmation
+
+On December 26, 2026, both computers ran [`3ecb8df`](https://github.com/qayshp/hum-local/commit/3ecb8df29b79cf2838103fa79fd98846d043ce54) from clean source archives. The Mac verified the source archive digest on the Surface before extraction. Both workers reported module digest `d9c94234fb41fe0e5eab9a3fcc9054542b4b8f614d111d7e23042f092e7a00f7`. Both used Bleak 3.1.0 and cryptography 51.0.1.
+
+| Host | CPython / SQLite / Tk | Local checks |
+| --- | --- | --- |
+| macOS 27.3 arm64 | 3.14.11 / 3.55.0 / 9.0 | All 614 tests passed. |
+| Windows 11 ARM64 | 3.12.10 / 3.49.1 / 8.6 | 134 passed. Windows locks the open SQLite file, so the replacement test was skipped. |
+
+The Windows selection used unittest discovery with `test_sync*.py`, `test_scoped*.py`, `test_assignment_review.py`, `test_dashboard*.py`, `test_consolidated*.py` and `test_consolidation.py`. Mac Python 3.11.18 and 3.14.11 each passed all 85 sync and 10 scoped checks with warnings treated as errors. The existing restricted and replacement Tk trials also passed locally on both Python versions.
+
+The cross-computer run used the conflict driver over private SSH. Both Tk editors showed one pending edit after simulated confirmation. The Surface reopened its journal and retried the missed reply at revision five. Both clients then matched at revision six with one disputed session. One explicit review brought both to seven with five retained decisions, no pending uploads and one session per person. The 8% estimate and all 16 surface values survived, including 14 recorded zeros. The Windows worker's temporary directory was empty afterward.
+
+| Final evidence | SHA-256 on both clients in this run |
+| --- | --- |
+| Ordered journal | `c3d946099d04c3d5e36ebd8c12c4e7e7fd30df69f8320bbe5699c74e51d9c9ae` |
+| Projected history | `54cbc5be251a496980d1af95358ac25c5aa0755257277512345102bc3019853a` |
+| Portable ZIP | `aa8870f55e41d9e4abde102acc9e520aa0ea7e7656e36b8c7d45258e3db2fc9b` |
+
+Separately, the interactive demo and UI tests exercised per-client backup and sync status locally. A verified backup of a pending edit became stale on confirmation. The second client's status stayed independent. In a separate Mac check with a temporary journal, closing and reopening a client preserved the same unsent decision and disabled sharing. A fresh status object showed **Pending 1**, **Last sync unknown** and **Backup unknown**. After opting in, one exchange cleared the queue and the other client received the same decision ID. The cross-computer test used one operator. It did not establish independent backup custody, automatic device enrollment or behavior during physical network loss.

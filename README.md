@@ -137,6 +137,8 @@ Try the [family dashboard](docs/family-dashboard.md#try-it-without-family-data) 
 
 Already have a [consolidated database](docs/consolidation.md)? In current desktop source choose **History…** in Family Coach while disconnected, select the file and choose **Dashboard**. The [viewer](docs/windows-quickstart.md#view-a-consolidated-family-database) separates sessions from recovered rows and live observations that may overlap. Authorized reviewers can [correct a session assignment](docs/family-dashboard.md#review-one-session-in-family-coach) through Family Coach. The standalone history viewer stays read-only. [Restore an encrypted backup](docs/encrypted-history.md#keep-a-backup-and-test-it) to a new private database before opening it. Windows preview 2 predates this option.
 
+To try [two offline corrections](docs/sync-conflict.md#try-a-correction-in-family-coach), run `python -B -m hum_local.sync_coach` from source with Tk and the [recovery-drill extra](CONTRIBUTING.md#component-checks). The demo lets you back up pending work and resolve a disagreement between two fictional clients. It discards its data when closed. Corrections to an ordinary local file stay in that file.
+
 Open `History.cmd` from Windows preview 2 to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
 
 - **Open source** shows one source. Use **Add source** to view it alongside sources already open. You can combine Hum Local CSVs, capture folders, saved brushing or check-up archives, Hum Coach backups, recovered Colgate iPhone history, Apple Health exports, Apple Watch stores, and Android history.

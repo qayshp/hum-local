@@ -2,6 +2,8 @@
 
 The [Family Coach dashboard](family-dashboard.md) can show pending changes, the last successful sync and backup status for one open [synthetic journal](sync-lab.md). This is a [Phase 5](https://github.com/qayshp/hum-local/issues/16) experiment for a fully authorized client. An ordinary history snapshot has no queue or record of these operations. Its footer stays unavailable or unknown.
 
+Try [the interactive journal demo](sync-conflict.md#try-a-correction-in-family-coach) with fictional data. Verify a backup while an edit is pending, then sync. The new confirmed position makes that backup stale even if all pending edits have arrived.
+
 ## What the footer means
 
 - **This session** covers one open client. Reopening a journal preserves its queue. Sync time and backup status start as unknown again.
