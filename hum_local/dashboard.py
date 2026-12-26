@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from statistics import mean
 
+from . import activities
 from .consolidated_rows import STATES, _people, saved_day
 from .reported_duration import DurationCheck, compare
 from .surfaces import surface_times
@@ -22,6 +23,10 @@ class Record:
     candidate: bool = False
     ambiguous: bool = False
     duration_check: DurationCheck = DurationCheck()
+    activity: str = activities.MISSING
+    profile: tuple | None = None
+    surface_coverage: int | None = None
+    origin: tuple = ()
 
 
 @dataclass
@@ -30,7 +35,7 @@ class Dataset:
     people: dict
     brushes: dict[str, str]
 
-    def select(self, *, person=None, brush=None, start=None, end=None, undated=False):
+    def select(self, *, person=None, brush=None, activity=None, start=None, end=None, undated=False):
         """Inclusive calendar days. Only an unrestricted range includes missing dates."""
         if start and end and end < start:
             raise ValueError("The end date is earlier than the start date.")
@@ -39,6 +44,7 @@ class Dataset:
         return [r for r in self.records
                 if (person is None or r.person == person)
                 and (brush is None or r.brush == brush)
+                and (activity is None or r.activity == activity)
                 and (not undated or r.day is None)
                 and (not start or r.day is not None and r.day >= start)
                 and (not end or r.day is not None and r.day <= end)]
@@ -77,6 +83,7 @@ def recovered(view):
         # Compare each field across the reports of one upstream row. Keep
         # independent evidence (e.g. a duration) when another field varies.
         names, days, durations, times = set(), set(), set(), []
+        profiles = set()
         for source_id, row in versions.items():
             source = view["sources"][source_id]
             label = row.get("person")
@@ -84,16 +91,26 @@ def recovered(view):
             if label:
                 people[person] = f"{label} · {source['installation']}"
             names.add(person)
+            profile = row.get("profile")
+            profiles.add((source["installation"], profile["type"], profile["value"]) if profile else None)
             days.add(saved_day(row))
             durations.add(row.get("duration_ms"))
             times.append({s["zone"]: s["effective_ms"] for s in row["surfaces"]
                           if s.get("effective_ms") is not None} if row["coverage_status"] == "decoded" else {})
         agreed = all(t == times[0] for t in times)
+        # Versions of a recovered row share the source digest and Realm ordinal.
+        # The store's local UUID can differ on a fresh import of the same report.
+        sid, original = next(iter(versions.items()))
+        origin = (view["sources"][sid].get("upstream_sha256", ""), original["realm_row"])
         rows.append(Record(key, next(iter(days)) if len(days) == 1 else None,
                            next(iter(names)) if len(names) == 1 else "review", None,
                            next(iter(durations)) if len(durations) == 1 else None,
                            times[0] if agreed else {}, ambiguous=not agreed,
-                           duration_check=compare(versions.values())))
+                           duration_check=compare(versions.values()),
+                           activity=activities.activity(versions.values()),
+                           profile=next(iter(profiles)) if len(profiles) == 1 else None,
+                           surface_coverage=activities.estimate(times[0]) if agreed else None,
+                           origin=origin))
     return Dataset(rows, people, {})
 
 

@@ -15,13 +15,14 @@ function createFixture(path, data, profile, date) {
     const [path, data, profile, date] = process.argv.slice(1);
     const database = new Realm({ path, schema: [{
       name: "KLBrushing", properties: { key: "string", createdByUserAt: "date", durationMs: "int",
-        assignedDate: "KLAssignableDate?",
+        assignedDate: "KLAssignableDate?", game: "string?", isRemoteBrushing: "bool",
         profileObjectId: "objectId", kmlJson: "string?", jsonData: "data?", extra: "string" },
     }, { name: "KLAssignableDate", properties: { year: "int", month: "int", day: "int", extra: "string" },
     }, { name: "KLAccount", properties: { email: "string" } }] });
     database.write(() => {
       for (let i = 0; i < 2; i++) database.create("KLBrushing", {
         key: "test-" + i, createdByUserAt: new Date(date), durationMs: 124010,
+        game: i ? "co+" : null, isRemoteBrushing: true,
         assignedDate: { year: 2028, month: 2, day: i ? 29 : 30, extra: "excluded date property" },
         profileObjectId: new Realm.BSON.ObjectId(profile), kmlJson: i ? data : null,
         jsonData: new TextEncoder().encode(data), extra: "excluded brushing property",
@@ -55,7 +56,7 @@ test("reads a real Realm and saves only brushing fields without modifying the in
   assert.equal(report.source_file_format, 24);
   assert.equal(report.fields.createdByUserAt, "date");
   assert.equal(report.fields.kmlJson, "string?");
-  for (const sentinel of [data, profile, date, "KLAccount", "excluded brushing property"]) {
+  for (const sentinel of [data, profile, date, "KLAccount", "excluded brushing property", "co+"]) {
     assert.ok(!inspection.stdout.includes(sentinel));
   }
   assert.deepEqual(readdirSync(directory), initialEntries);
@@ -69,12 +70,15 @@ test("reads a real Realm and saves only brushing fields without modifying the in
   const exported = readFileSync(output, "utf8");
   assert.deepEqual(JSON.parse(exported), { source: "iOS Realm", table: "KLBrushing", row: 2, profile_object_id_type: "objectId",
     fields: { key: "test-1", createdByUserAt: date, assignedDate: "2028-02-29", durationMs: 124010, profileObjectId: profile,
-      kmlJson: data, jsonData: { encoding: "base64", data: Buffer.from(data).toString("base64") } } });
+      kmlJson: data, jsonData: { encoding: "base64", data: Buffer.from(data).toString("base64") }, game: "co+" } });
   const invalidDate = join(directory, "invalid-date.jsonl");
   const invalidResult = run("--row", "1", "--out", invalidDate);
   assert.equal(invalidResult.status, 0, invalidResult.stderr);
   assert.deepEqual(JSON.parse(invalidResult.stdout).unsupported_fields, ["assignedDate"]);
-  assert.equal(JSON.parse(readFileSync(invalidDate, "utf8")).fields.assignedDate, undefined);
+  const fields = JSON.parse(readFileSync(invalidDate, "utf8")).fields;
+  assert.equal(fields.assignedDate, undefined);
+  assert.equal(fields.game, null);
+  assert.ok(!Object.hasOwn(fields, "isRemoteBrushing"));
   assert.equal(run("--out", output).status, 1);
   assert.equal(readFileSync(output, "utf8"), exported);
   assert.equal(run("--row", "3", "--out", join(directory, "missing.jsonl")).status, 1);

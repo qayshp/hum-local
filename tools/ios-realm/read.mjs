@@ -15,7 +15,7 @@ const FIELDS = [
   "key", "createdByUserAt", "assignedDate", "endDate", "timestamp", "timeZoneOffset",
   "profileObjectId", "duration", "durationMs", "goalDuration", "toothbrushModel",
   "toothbrushSerial", "quality", "healthKitUUID", "kmlJson", "jsonData", "checkupData",
-  "checkupAverage",
+  "checkupAverage", "game",
 ];
 
 const USAGE = `Usage: node read.mjs COPY.realm [--probe | --out NEW.jsonl | --profile-report NEW.json] [--row N] [--upgrade-copy]
@@ -76,6 +76,12 @@ function exportRows(path, records, fields, row, Realm, schema) {
       let profileIdType;
       for (const field of fields) {
         const stored = records[i - 1][field];
+        // Only the original string is an activity code. Never stringify a linked
+        // object or use a sync flag to infer a missing activity.
+        if (field === "game" && stored !== null && typeof stored !== "string") {
+          unsupportedFields.add(field);
+          continue;
+        }
         if (field === "profileObjectId") {
           const { value, type } = identifier(stored, Realm);
           profileIdType = type;

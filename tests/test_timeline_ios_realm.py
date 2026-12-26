@@ -54,7 +54,7 @@ class IOSRealmTimeline(TestCase):
             copied = realm_row(7, profileObjectId="profile-a", createdByUserAt=CREATED,
                                assignedDate="2026-11-09T00:00:00.000-08:00", endDate="2026-11-09T08:14:08Z",
                                timestamp=44, durationMs=124010, duration=124, kmlJson=processed,
-                               checkupAverage=82.5)
+                               checkupAverage=82.5, game="co+")
             write_rows(first, copied,
                        realm_row(9, durationMs=31000, kmlJson="unknown coverage"))
             write_rows(second, copied)
@@ -108,6 +108,7 @@ class IOSRealmTimeline(TestCase):
                                   [(str(first), "7", "1", "person-a"), (str(second), "7", "1", "person-b"),
                                    (str(first), "9", "2", "")])
             for row in (row for row in realm if row["ios_realm_row"] == "7"):
+                self.assertEqual(row["ios_activity_code"], "co+")
                 self.assertEqual(
                     (row["ios_profile_object_id"], row["ios_duration_ms"], row["ios_reported_duration"],
                      row["ios_created_by_user_at"], row["ios_coverage_status"], row["ios_surfaces_with_times"]),
@@ -119,6 +120,7 @@ class IOSRealmTimeline(TestCase):
                     ("2026-11-09T00:00:00.000-08:00", "2026-11-09T08:14:08Z", "44", "82.5"),
                 )
             undated = next(row for row in realm if row["ios_realm_row"] == "9")
+            self.assertEqual(undated["ios_activity_code"], "")
             self.assertIs(rows[-1], undated)
             self.assertEqual(
                 (undated["ios_profile_object_id"], undated["ios_duration_ms"], undated["ios_reported_duration"],

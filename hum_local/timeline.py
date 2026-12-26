@@ -10,6 +10,7 @@ import hashlib
 import json
 from math import isfinite
 from pathlib import Path
+import re
 import sqlite3
 import sys
 
@@ -36,7 +37,8 @@ HEALTH_INPUT_FIELDS = {"start", "end", "duration_seconds", "source_name", "sourc
 IOS_DATES = ("ios_created_by_user_at", "ios_assigned_date", "ios_end_date")
 IOS_FIELDS = ("ios_realm_row", "ios_profile_object_id", *IOS_DATES, "ios_reported_timestamp",
               "ios_duration_ms", "ios_reported_duration", "ios_coverage_status",
-              "ios_surfaces_with_times", "ios_reported_checkup_average", "ios_profile_object_id_type")
+              "ios_surfaces_with_times", "ios_reported_checkup_average", "ios_profile_object_id_type",
+              "ios_activity_code")
 WATCH_DATES = ("watch_created_by_user_at", "watch_date", "watch_assigned_date", "watch_end_date")
 WATCH_VALUES = ("row_id", "model_version", "date", "created_by_user_at", "end_date", "assigned_date",
                 "profile_local_id", "profile_remote_id", "account_remote_id", "healthkit_uuid",
@@ -306,6 +308,12 @@ def _ios_scalar(value):
     return None
 
 
+def validate_ios_activity_code(value):
+    """Keep unknown codes verbatim, without normalizing them to known activities."""
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9+._-]{0,39}", value):
+        raise ValueError("Expected a valid iOS activity code of up to 40 characters.")
+
+
 def _ios_coverage(record):
     if all(record["fields"].get(field) is None for field in ("kmlJson", "jsonData")):
         return ("absent", None), None
@@ -331,6 +339,9 @@ def _ios_rows(path, people, with_person, *, stream=None):
                 fields = record["fields"]
                 kind = record.get("profile_object_id_type")
                 profile_key = _ios_profile_key(fields.get("profileObjectId"), kind)
+                activity_code = fields.get("game")
+                if activity_code is not None:
+                    validate_ios_activity_code(activity_code)
             except ValueError as error:
                 raise ValueError(f"{path}:{line_number}: {error}") from error
 
@@ -347,7 +358,7 @@ def _ios_rows(path, people, with_person, *, stream=None):
             if with_person:
                 row = (*row, people.get((resolved, *profile_key)) if profile_key is not None else None)
             yield (*row, line_number, ordinal, profile, *dates, timestamp, duration_ms, reported_duration,
-                   *coverage, average, kind), times
+                   *coverage, average, kind, activity_code), times
 
 
 def _checkup_rows(path, with_person):

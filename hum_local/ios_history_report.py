@@ -55,6 +55,8 @@ def _record(row, times):
         record["profile"] = {"type": kind, "value": str(profile)}
     if recovered["ios_duration_ms"] is not None:
         record["duration_ms"] = recovered["ios_duration_ms"]
+    if recovered["ios_activity_code"] is not None:
+        record["activity_code"] = recovered["ios_activity_code"]
     for name in SCALAR_FIELDS:
         value = recovered[f"ios_{name}"]
         if value is not None:

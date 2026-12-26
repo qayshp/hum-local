@@ -10,6 +10,7 @@ from . import iphone_coach_history as coach
 from .legacy_history import ZONES
 from .shared_manifest import _check_value
 from .stored_file import UnsupportedStoredFile, decode_stored_file
+from .timeline import validate_ios_activity_code
 
 
 _INT64_MAX = 2**63 - 1
@@ -134,7 +135,7 @@ def _recovered(document):
     identifiers = {"realm_row": set(), "source_line": set()}
     for row in records:
         _fields(row, "realm_row source_line coverage_status surfaces",
-                "person profile duration_ms " + " ".join(recovered.SCALAR_FIELDS))
+                "person profile duration_ms activity_code " + " ".join(recovered.SCALAR_FIELDS))
         for field, seen in identifiers.items():
             key = row[field]
             if type(key) is not int or not 1 <= key <= recovered.MAX_REALM_ROW or key in seen:
@@ -144,6 +145,8 @@ def _recovered(document):
             _profile(row["profile"])
         if row.get("person") is not None:
             coach._text(row["person"], "person")
+        if "activity_code" in row:
+            validate_ios_activity_code(row["activity_code"])
         for field in recovered.SCALAR_FIELDS:
             if row.get(field) is not None:
                 if not isinstance(row[field], str):

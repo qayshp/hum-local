@@ -7,6 +7,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from hum_local import ios_history_report
+from hum_local.consolidation import HistoryStore
 
 
 def realm_row(row, *, profile_type=None, **fields):
@@ -71,6 +72,33 @@ class IOSHistoryReportTests(TestCase):
                                   "reported_duration": "original – unit unknown", "surfaces": []})
         self.assertEqual(third, {"realm_row": 9, "source_line": 3, "coverage_status": "absent", "surfaces": []})
         self.assertEqual(self.source.read_bytes(), exact)
+
+    def test_activity_is_preserved_across_recovery_import_and_restore(self):
+        write_rows(self.source, realm_row(2, game="of", isRemoteBrushing=True),
+                   realm_row(7, game="co+", isRemoteBrushing=True), realm_row(4, game="Future-v2.0"),
+                   realm_row(3, game=None, isRemoteBrushing=False), realm_row(5))
+        report = self.report()
+        self.assertEqual([r.get("activity_code") for r in report["records"]],
+                         ["of", "co+", "Future-v2.0", None, None])
+        for row in report["records"][-2:]:
+            self.assertNotIn("activity_code", row)
+        bundle = self.root / "history.zip"
+        with HistoryStore(self.root / "history.sqlite", create=True) as store:
+            source = store.import_file(self.output, kind="recovered", installation="test")
+            store.export(bundle)
+        with HistoryStore(self.root / "restored.sqlite", create=True) as restored:
+            restored.restore(bundle)
+            rows = restored.snapshot()["recovered"].values()
+            self.assertCountEqual([versions[source] for versions in rows], report["records"])
+            self.assertEqual(restored.source_bytes(source), self.output.read_bytes())
+
+    def test_rejects_invalid_game_instead_of_converting_it_to_text(self):
+        for game in (True, 42, {"game": "co+"}, "", " of", "of\n", "a" * 41):
+            with self.subTest(game=game):
+                write_rows(self.source, realm_row(1, game=game))
+                with self.assertRaisesRegex(ValueError, "activity code"):
+                    self.report()
+                self.assertFalse(self.output.exists())
 
     def test_maps_only_the_exact_source_path_and_stored_profile_type(self):
         identifier = "000000000000000000000042"

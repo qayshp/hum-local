@@ -131,7 +131,8 @@ class DashboardWindowTests(TestCase):
             self.assertEqual(str(pane.buttons["Recovered"]["fg"]), "systemControlTextColor")
         self.assertTrue(pane.brush.instate(["disabled"]))
         self.assertEqual(pane.period.get(), "All dates")
-        self.assertEqual([v["text"] for v, _ in pane.metrics], ["3", "2 / 3", "96.00 s", "1"])
+        self.assertEqual([v["text"] for v, _ in pane.metrics], ["3", "2 / 3", "96.00 s", "—"])
+        self.assertEqual(pane.metrics[3][1]["text"], "Est. coverage (0/3)")
         self.assertEqual(len(values(pane.surfaces)), 16)
         for zone, mean, count in (("UpIncExt", "3.80 s", "2/3"), ("LoIncExt", "0.00 s", "1/3"),
                                   ("LoIncInt", "—", "0/3")):
@@ -215,6 +216,73 @@ class DashboardWindowTests(TestCase):
         choose(pane.person, "First")
         self.assertEqual(values(pane.weekly)[0][3], "45.25 s  (2/2)")
         self.assertEqual(values(pane.checks)[0][1], "2")
+        self.assertFalse(self.errors)
+
+    def test_activity_filter_composes_with_person_period_and_record_drilldown(self):
+        doc = report(assigned_date="2026-01-02", person="Alex", reported_duration="100",
+                     activity_code="co+", profile={"type": "integer", "value": "1"},
+                     surfaces=[dict(zone=z, effective_ms=5000, pass_count=1) for z in ZONES])
+        row, = doc["records"]
+        doc["records"].extend([
+            dict(row, realm_row=2, source_line=2, activity_code="of", reported_duration="110",
+                 surfaces=[dict(s, effective_ms=2500) for s in row["surfaces"]]),
+            dict(row, realm_row=3, source_line=3, activity_code="of", assigned_date="2026-04-04"),
+            dict(row, realm_row=4, source_line=4, activity_code="of", person="Other"),
+        ])
+        with HistoryStore(self.path, create=True) as store:
+            store.import_bytes(encoded(doc), kind="recovered", installation="Synthetic")
+        before = self.path.read_bytes()
+        window = viewer.ConsolidatedViewer(tk.Toplevel(self.root), self.path, dashboard=True)
+        pane = self.wait(window)
+        choose(pane.person, "Alex")
+        choose(pane.period, "2026-01")
+        pane.tabs.select(pane.comparison_tab)
+        self.assertEqual(values(pane.matched)[0][1:5], ("1/1", "100.00%", "50.00%", "+50.00 pp"))
+        pane.tighten.invoke()
+        self.assertEqual(values(pane.matched)[0][1:3], ("0/1", "—"))
+        pane.tabs.select(pane.activity_tab)
+        self.assertEqual(len(values(pane.by_activity)), 2)
+        choose(pane.activity, "Offline")
+        self.assertEqual(values(pane.by_activity)[0][1:], ("1", "1/1", "110.00 s  (1/1)", "50.0%  (1/1)", "1/1"))
+        self.assertEqual(pane.metrics[3][0]["text"], "50.0%")
+        self.assertEqual(values(pane.weekly)[0][4], "50.0%  (1/1)")
+        self.assertFalse(values(pane.matched))
+        pane.open.invoke()
+        only, = window.shown
+        self.assertIn("Offline · of", only.detail)
+        self.assertIn("Estimated coverage · 50%", only.detail)
+        window.toggle.invoke()
+        pane.show_all.invoke()
+        self.assertEqual(len(pane.records), 2)
+        pane.reset.invoke()
+        self.assertFalse(pane.tighten.instate(["selected"]))
+        pane.tighten.invoke()
+        self.assertTrue(pane.tighten.instate(["selected"]))
+        self.assertEqual(len(pane.records), 4)
+        self.assertFalse(self.errors)
+        self.assertEqual(before, self.path.read_bytes())
+
+    def test_activity_selection_handles_an_older_report_and_switching_to_brush_sessions(self):
+        self.load()
+        pane = self.wait(viewer.ConsolidatedViewer(tk.Toplevel(self.root), self.path, dashboard=True))
+        self.assertNotIn(str(pane.comparison_tab), pane.tabs.tabs())
+        pane.buttons["Recovered"].invoke()
+        self.assertEqual(len(values(pane.by_activity)), 3)
+        pane.tabs.select(pane.activity_tab)
+        item, = [i for i in pane.by_activity.get_children()
+                 if pane.by_activity.item(i, "values")[0] == "No activity recorded"]
+        pane.by_activity.focus(item)
+        pane._choose_activity()
+        self.root.update()
+        self.assertEqual(len(pane.records), 1)
+        self.assertEqual(values(pane.checks)[0][0], "Identical timestamps")
+        pane.buttons["Sessions"].invoke()
+        self.assertEqual(len(pane.records), 12)
+        self.assertFalse(pane.activity.winfo_ismapped())
+        self.assertNotIn(str(pane.activity_tab), pane.tabs.tabs())
+        pane.buttons["Recovered"].invoke()
+        self.assertEqual(pane.activity.get(), "All activities")
+        self.assertEqual(len(pane.records), 3)
         self.assertFalse(self.errors)
 
     def test_refresh_replaces_snapshot_resets_filters_and_drops_data_on_error(self):

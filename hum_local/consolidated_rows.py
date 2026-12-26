@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
+from . import activities
 from .reported_duration import compare, seconds_text
 from .surfaces import SurfaceTime, surface_times
 
@@ -123,6 +124,11 @@ def _recovered(row):
     person = row.get("person") or MISSING
     status = row["coverage_status"]
     lines = [f"Realm row {row['realm_row']}   ·   {person}"]
+    lines.append(f"Activity · {activities.label(row.get('activity_code') or activities.MISSING)}")
+    if status == "decoded":
+        estimate = activities.estimate({s["zone"]: s.get("effective_ms") for s in row["surfaces"]})
+        if estimate is not None:
+            lines.append(f"Estimated coverage · {estimate}% (5 s per surface)")
     if saved is not None:
         lines.append(f"Saved duration · {_ms(saved)}")
     if check.reported_us is not None:

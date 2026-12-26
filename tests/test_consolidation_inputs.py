@@ -106,6 +106,8 @@ class ConsolidationInputTests(TestCase):
         zone = {"zone": "LoIncExt"}
         for changes in (
             dict(realm_row=0), dict(source_line=True), dict(source_line=2**63), dict(reported_duration=42),
+            dict(activity_code=1), dict(activity_code=True), dict(activity_code="bad\ncode"),
+            dict(activity_code=""), dict(activity_code="x" * 41),
             dict(created_by_user_at=False), dict(person=" "), dict(profile={"type": "string", "value": 42}),
             dict(profile={"type": "integer", "value": "1.0"}), dict(profile={"type": "uuid", "value": "bad"}),
             dict(profile={"type": "objectId", "value": "123"}), dict(profile={"type": "other", "value": "42"}),

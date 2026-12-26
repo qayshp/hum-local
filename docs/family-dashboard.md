@@ -18,6 +18,7 @@ The demo creates a temporary SQLite database from fictional inputs, opens the da
 4. Reset and open **Weekly trends**. The newest week has two sessions and two estimates, averaging 80.0% coverage. The oldest has three sessions and two estimates, averaging 45.5%. Choose a surface to see how its mean changed.
 5. Switch to **Recovered reports** and **Surface times**. Two of the three rows contain measurements. The lower front teeth, outer surface, have a recorded zero in one row. The other two omit it. The upper front teeth, outer surface, average 3.80 seconds across two rows.
 6. Change **Duration source** from **Saved milliseconds** to **Reported seconds**. The fictional mean changes from 96.00 to 95.67 seconds. In **Duration check**, select **Identical timestamps** and choose **View group**. One report has a duration of 88 seconds even though its creation and end times are equal.
+7. Open **Activities**. Double-click **Guided · co+** to see its single report. Select **All activities** and check **Guided vs offline**. The demo has no named pair with complete surface times, so the comparison stays empty. The [window test](../tests/test_dashboard_view.py) also exercises a fictional pair with complete measurements.
 
 ## Open an existing collection
 
@@ -33,13 +34,27 @@ In current source, choose **History…** in disconnected Family Coach, select an
 | Source | One counted entry | What contributes to the means |
 | --- | --- | --- |
 | Brush sessions | One recognized recording on a confirmed handle group, regardless of receipt count | Motor duration comes from the frame. Coverage and surface times are saved estimates from the supported Colgate Connect Android 2.27.0 ARM64 engine. The dashboard runs no model. Distinct competing scores exclude the session from model means. Its motor time and all score details remain available. |
-| Recovered reports | One upstream Realm row within its installation, even with multiple reports | Saved duration and decoded effective surface times are reported separately. A saved name is a label within the installation. No handle link or percentage is inferred. The calendar day uses the assigned date, then the creation date, then the end date, preserving the date as written. The details retain the original fields. |
+| Recovered reports | One upstream Realm row within its installation, even with multiple reports | A saved name is a label within the installation. No handle link is assumed. The calendar day uses the assigned date, then the creation date, then the end date, preserving the date as written. The details keep the original measurements separate from [estimated coverage](#compare-guided-and-offline-brushing). |
 
 When recovered versions differ, the dashboard checks the name, day, each duration field and set of effective surface times independently. Conflicting names have their own filter. A disagreement on the day leaves it undated. A disagreement on a duration or the set of times excludes that value or set from its means. **View records** retains each version and its source digest.
 
 **With times** counts entries with at least one usable numeric effective surface time, including zero. Means weight each eligible entry once. Parentheses give contributors over all entries in the row or selection. A dash means no available value. Each of the 16 surfaces has its own contributor count. **Unavailable** includes missing values and excluded conflicts. Bars compare mean times within the current selection and rescale when the selection changes.
 
 Recovered reports, live observations and recordings may describe the same brushing. The dashboard never adds these sources together. Live observations, unrecognized inputs and import warnings remain in History. Sync, pending work and backup status cannot be established from this snapshot. Viewing, filtering and refreshing are read-only and require no background connection.
+
+## Compare guided and offline brushing
+
+Choose **Recovered reports**. The **Activity** filter works together with saved name and period. **Activities** summarizes those rows by code. Double-click a row to filter the dashboard, then choose **View records** for the source details. Unknown codes keep their original text. Reports without a code show **No activity recorded**. If several reports of one record supply different codes, it appears under **Conflicting activities**. An older report with no code does not contradict a later supplied code. [Activity evidence and older exports](ios-local-history.md#activity-codes)
+
+**Est. coverage** applies the [five-second default calculation](native-coverage.md#what-the-coverage-percentage-means) to saved times. Each of the 16 surfaces earns up to 100% for five seconds. The dashboard rounds each percentage and the mean to whole percentages, rounding halves up. It then averages the session percentages. Complete, agreed measurements in whole milliseconds are required. A measured zero counts, and an absent surface excludes the session from this estimate. Individual surface summaries can still use partial data. **All 16 reached** counts sessions with positive time on every surface, divided by those with complete times. A brief pass can reach a surface without earning full credit.
+
+To compare similar sessions, choose **Guided vs offline** with **All activities** selected. The button on that tab clears a single-activity filter while keeping the name and period. Each row shows matched pairs over all guided sessions for that saved name, the two matched coverage means, their difference in percentage points, mean reported seconds in guided / offline order and the average absolute gap in calendar days.
+
+1. Require the same installation, saved name and typed profile identifier. Both records must have a saved day, reported seconds and complete surface times. The comparison always uses reported seconds, regardless of the summary duration selector. Missing or conflicting profile evidence excludes a record from pairing.
+2. Process guided sessions in calendar order, breaking ties by source digest and Realm row. For each, consider unused offline sessions within **10 seconds and 30 days**, inclusive. Choose the smallest sum of the absolute duration difference divided by 10 and absolute day difference divided by 30. Ties favor closer duration, earlier day, shorter duration and source order. Neither coverage value influences the choice.
+3. Each member of a pair counts once. Unpaired guided records remain in the denominator. This greedy method can leave matches unused. Select **Tighter matches** to repeat the pairing from scratch with **5 seconds and 14 days**, scaling both differences by the new limits.
+
+The comparison describes recorded coverage for similarly long brushings around the same dates. A different filter can change which pairs are available. A small number of pairs or many unmatched sessions limits the comparison. Guidance can itself change duration, and the two modes can measure surfaces differently. The estimates cannot establish a causal effect, actual cleaning or the exact percentage the Colgate app displayed.
 
 ## Check reported duration
 
@@ -88,6 +103,7 @@ Both views retain the two sessions at every step. Only the 16-second session has
 
 ```powershell
 python -B -Werror -m unittest discover -s tests -p "test_dashboard*.py" -v
+python -B -Werror -m unittest discover -s tests -p "test_activities.py" -v
 python -B -Werror -m unittest discover -s tests -p "test_reported_duration.py" -v
 python -B -Werror -m unittest discover -s tests -p "test_consolidated*.py" -v
 python -B -Werror -m unittest discover -s tests -p "test_assignment_review.py" -v
@@ -111,3 +127,5 @@ The Surface [local review change](https://github.com/qayshp/hum-local/commit/f97
 On December 26, 2026, the reported-duration changes based on `3b95d00` passed all 29 focused duration, dashboard and consolidated viewer tests on Windows 11 ARM64 (CPython 3.12.10, Tk 8.6) and macOS ARM64 (CPython 3.14.11, Tk 9.0). The full Windows suite passed 610 tests and skipped one open-file replacement test. Synthetic checks included distinct sources, measured zeros, malformed inputs, conflicting versions, time offsets and exact interval categories. A separate private Mac check compared the displayed profile means against an independent calculation from the original report, verified the filtered group IDs and confirmed identical database bytes after viewing. The data, screenshots and household totals remain outside Git.
 
 After integrating the journal changes at [`6b65548`](https://github.com/qayshp/hum-local/commit/6b65548ca54d6d3ea624c9fc7d92288681096cdf), Windows passed 621 tests with the same open-file skip. The private Mac viewer passed all 29 focused tests again. Two additional sync modules skipped in that viewer environment because it lacks the optional recovery dependency. The read-only database check matched every record ID across all pages of each duration group.
+
+**December 26, 2026 · activities and matched coverage.** The changes based on [`689fda9`](https://github.com/qayshp/hum-local/commit/689fda9d38b67095b64d81aa3faa8e023b149426) passed 654 Python tests on Windows ARM64 (CPython 3.12.10) with one SQLite open-file skip. On macOS ARM64 (CPython 3.14.11), all 83 focused Python tests passed. The four synthetic Realm tests passed on both hosts. A separate private Mac check compared both matching windows against an independent calculation from the exports. Every selected pair and estimated score agreed. Opening all pages for the tested name and activity combinations preserved their exact record IDs and the database bytes. Individual results remain private.
