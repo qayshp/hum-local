@@ -62,7 +62,8 @@ class DashboardWindowTests(TestCase):
         opened = []
         real_viewer = viewer.ConsolidatedViewer
         with (patch.object(viewer.filedialog, "askopenfilename", return_value=str(self.path)),
-              patch.object(viewer, "ConsolidatedViewer", side_effect=lambda *a: opened.append(real_viewer(*a)))):
+              patch.object(viewer, "ConsolidatedViewer",
+                           side_effect=lambda *a, **kw: opened.append(real_viewer(*a, **kw)))):
             coach_window.history_button.invoke()
         window, = opened
         self.wait(window)

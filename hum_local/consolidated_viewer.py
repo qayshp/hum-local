@@ -7,6 +7,7 @@ from threading import Thread
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from .assignment_review import AssignmentDialog, review_data
 from .consolidated_rows import HEADINGS, history_rows
 from .consolidation import HistoryStore
 from .dashboard import recovered, sessions
@@ -22,26 +23,27 @@ NOTES = {
 }
 
 
-def choose_database(parent):
+def choose_database(parent, *, allow_review=False):
     path = filedialog.askopenfilename(
         parent=parent, title="Open consolidated family database",
         filetypes=[("Consolidated SQLite database", "*.sqlite *.sqlite3 *.db"), ("All files", "*")])
     if path:
-        return ConsolidatedViewer(tk.Toplevel(parent), Path(path))
+        return ConsolidatedViewer(tk.Toplevel(parent), Path(path), allow_review=allow_review)
 
 
-def _read(path, result):
+def _read(path, result, allow_review):
     try:
         with HistoryStore(path, read_only=True) as store:
             snapshot = store.snapshot()
         datasets = {"Sessions": sessions(snapshot), "Recovered": recovered(snapshot)}
-        result.put(((history_rows(snapshot), datasets), None))
+        reviews = review_data(snapshot) if allow_review else None
+        result.put(((history_rows(snapshot), datasets, reviews), None))
     except (OSError, ValueError, sqlite3.Error, RecursionError, OverflowError, TypeError, KeyError) as exc:
         result.put((None, str(exc)))
 
 
 class ConsolidatedViewer:
-    def __init__(self, root, path, *, dashboard=False):
+    def __init__(self, root, path, *, dashboard=False, allow_review=False):
         self.root = root
         self.path = path
         self.tables = {}
@@ -49,6 +51,7 @@ class ConsolidatedViewer:
         self.section = "Sessions"
         self.pending = None
         self.show_dashboard = dashboard
+        self.allow_review = allow_review
         self.dashboard = None
         self.selection = None
         self.page = 0
@@ -66,7 +69,8 @@ class ConsolidatedViewer:
         self.title.pack(side="left")
         self.refresh_button = ttk.Button(header, text="Refresh", command=self.reload)
         self.refresh_button.pack(side="right")
-        tk.Label(header, text="Read only", bg="#dcefe5", fg=ACCENT, padx=9, pady=4).pack(side="right", padx=10)
+        self.badge = tk.Label(header, bg="#dcefe5", fg=ACCENT, padx=9, pady=4)
+        self.badge.pack(side="right", padx=10)
         self.toggle = ttk.Button(header, text="Dashboard", command=self._switch)
         self.toggle.pack(side="right")
 
@@ -96,8 +100,15 @@ class ConsolidatedViewer:
         self.next_button.pack(side="right")
         self.previous_button.pack(side="right", padx=4)
         tk.Label(controls, textvariable=self.status, bg=PAPER, fg=MUTED).pack(side="right", padx=8)
-        self.note = tk.Label(self.history, text="", bg=PAPER, fg=MUTED, anchor="w", justify="left")
-        self.note.pack(fill="x", padx=20, pady=(0, 6))
+        note_row = tk.Frame(self.history, bg=PAPER)
+        note_row.pack(fill="x", padx=20, pady=(0, 6))
+        self.review_button = None
+        if allow_review:
+            self.review_button = ttk.Button(note_row, text="Review assignment…", command=self._review)
+            self.review_button.pack(side="right", padx=(8, 0))
+        self.note = tk.Label(note_row, text="", bg=PAPER, fg=MUTED, anchor="w", justify="left")
+        self.note.pack(fill="x", expand=True)
+        self.note.bind("<Configure>", lambda event: self.note.configure(wraplength=max(1, event.width - 4)))
 
         split = tk.PanedWindow(self.history, orient="vertical", bg=PAPER, sashwidth=8, bd=0)
         split.pack(fill="both", expand=True, padx=20, pady=(0, 15))
@@ -133,13 +144,16 @@ class ConsolidatedViewer:
             self.root.after_cancel(self.pending)
             self.pending = None
 
-    def reload(self):
+    def reload(self, saved_session=None):
+        self.saved_session = saved_session
         self.refresh_button.configure(state="disabled")
         self.toggle.configure(state="disabled")
         if self.dashboard is not None:
             self.dashboard.destroy()
             self.dashboard = None
         self.datasets = {}
+        self.reviews = None
+        self.badge.configure(text="Read only")
         self.selection = None
         self.clear_selection.pack_forget()
         self.history.pack(fill="both", expand=True)
@@ -153,7 +167,7 @@ class ConsolidatedViewer:
         self.status.set("Checking history…")
         self.note.configure(text="Validating sources and saved decisions…")
         result = SimpleQueue()
-        self.reader = Thread(target=_read, args=(self.path, result), daemon=True)
+        self.reader = Thread(target=_read, args=(self.path, result, self.allow_review), daemon=True)
         self.reader.start()
         self.pending = self.root.after(40, self._finish, result)
 
@@ -170,7 +184,9 @@ class ConsolidatedViewer:
             self.note.configure(text="Choose a consolidated SQLite database, or refresh after fixing the file.")
             self._message(error)
             return
-        self.tables, self.datasets = data
+        self.tables, self.datasets, self.reviews = data
+        if self.reviews:
+            self.badge.configure(text="Review available")
         self.toggle.configure(state="normal")
         for section, rows in self.tables.items():
             self.buttons[section].configure(text=f"{section}  {len(rows)}", state="normal")
@@ -178,8 +194,29 @@ class ConsolidatedViewer:
         if not self.tables[active]:
             active = next((s for s, rows in self.tables.items() if rows), "Sessions")
         self.select(active)
+        if self.saved_session:
+            # A correction can move the session outside the previous filters.
+            for index, row in enumerate(self.tables["Sessions"]):
+                if row.record_id == self.saved_session:
+                    page, offset = divmod(index, PAGE_SIZE)
+                    self.show_page(page)
+                    self.table.selection_set(str(offset))
+                    self.table.focus(str(offset))
+                    self.table.see(str(offset))
+                    self.note.configure(text="Decision saved. Originals and earlier decisions are preserved.")
+                    break
         if self.show_dashboard:
             self._present()
+
+    def _review(self):
+        selected = self.table.selection()
+        if self.reviews and self.section == "Sessions" and selected and not self.show_dashboard:
+            AssignmentDialog(self.root, self.path, self.shown[int(selected[0])], self.reviews,
+                             self._after_review)
+
+    def _after_review(self, saved):
+        self.search.set("")
+        self.reload(saved)
 
     def _switch(self):
         self.show_dashboard = not self.show_dashboard
@@ -248,11 +285,15 @@ class ConsolidatedViewer:
             self.status.set(f"{start + 1}–{end} of {len(rows)}" if rows else "No matching rows")
         if self.shown:
             self.table.selection_set("0")
+            self.table.focus("0")
             self.table.see("0")
         self.details()
 
     def details(self, event=None):
         selected = self.table.selection()
+        if self.review_button is not None:
+            available = self.reviews and self.section == "Sessions" and selected
+            self.review_button.configure(state="normal" if available else "disabled")
         if selected:
             self._message(self.shown[int(selected[0])].detail)
         elif self.tables:

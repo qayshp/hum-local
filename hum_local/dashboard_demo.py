@@ -120,7 +120,7 @@ def main():
         with HistoryStore(path, create=True) as store:
             populate(store)
         root = tk.Tk()
-        viewer = ConsolidatedViewer(root, path, dashboard=True)
+        viewer = ConsolidatedViewer(root, path, dashboard=True, allow_review=True)
         try:
             root.mainloop()
         finally:

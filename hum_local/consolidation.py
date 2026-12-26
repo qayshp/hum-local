@@ -1,6 +1,7 @@
 """Local SQLite consolidation. Keep source bytes and decisions separate from views."""
 
 from contextlib import contextmanager
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -157,9 +158,22 @@ class HistoryStore:
         with self._transaction() as (state, objects, _):
             return state, objects
 
-    def _decide(self, **record):
+    @staticmethod
+    def revision(snapshot: dict) -> str:
+        """Compare a full local view and its ordered review log across opens."""
+        # Other mappings can be read from SQLite in a different order.
+        digest = sha256()
+        for part in json.JSONEncoder(sort_keys=True, allow_nan=False, separators=(",", ":")).iterencode(
+                [snapshot, list(snapshot["decisions"])]):
+            digest.update(part.encode("utf-8"))
+        return digest.hexdigest()
+
+    def _decide(self, *, expected_revision=None, **record):
         key = str(uuid4())
-        with self._transaction(write=True) as (state, objects, _):
+        with self._transaction(write=True) as (state, objects, view):
+            # BEGIN IMMEDIATE covers the comparison and the append together.
+            if expected_revision is not None and expected_revision != self.revision(view):
+                raise ValueError("History changed. Refresh and review the session again.")
             state["decisions"].append(dict(id=key, **record))
             self._save(state, objects, allocate=True)
         return key
@@ -168,9 +182,10 @@ class HistoryStore:
         """An explicit local decision. Neither alias is sent to a toothbrush."""
         return self._decide(kind="match", alias=alias, target=target, review=review)
 
-    def assign(self, receipt: str, person: str | None, *, review: dict, replaces=()) -> str:
+    def assign(self, receipt: str, person: str | None, *, review: dict, replaces=(),
+               expected_revision: str | None = None) -> str:
         """Attach an edit to the receipt so it survives a later brush match."""
-        return self._decide(kind="assign", receipt=receipt, person=person,
+        return self._decide(expected_revision=expected_revision, kind="assign", receipt=receipt, person=person,
                             review=review, replaces=list(replaces))
 
     def export(self, destination: Path) -> None:

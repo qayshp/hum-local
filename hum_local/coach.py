@@ -123,7 +123,7 @@ class CoachWindow:
 
     def open_history(self):
         from .consolidated_viewer import choose_database
-        choose_database(self.root)
+        choose_database(self.root, allow_review=True)
 
     def close(self):
         self.closed = True

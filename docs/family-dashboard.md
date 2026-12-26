@@ -38,7 +38,20 @@ When recovered versions differ, the dashboard checks the name, day, duration and
 
 **With times** counts entries with at least one usable numeric effective surface time, including zero. Means weight each eligible entry once. Parentheses give contributors over all entries in the row or selection. A dash means no available value. Each of the 16 surfaces has its own contributor count. **Unavailable** includes missing values and excluded conflicts. Bars compare mean times within the current selection and rescale when the selection changes.
 
-Recovered reports, live observations and recordings may describe the same brushing. The dashboard never adds these sources together. Live observations, unrecognized inputs and import warnings remain in History. Sync, pending work and backup status cannot be established from this snapshot. There are no corrections, background connections or changes to the database. Restricted-profile access, corrections and live client status remain open in [#16](https://github.com/qayshp/hum-local/issues/16).
+Recovered reports, live observations and recordings may describe the same brushing. The dashboard never adds these sources together. Live observations, unrecognized inputs and import warnings remain in History. Sync, pending work and backup status cannot be established from this snapshot. Viewing, filtering and refreshing are read-only and require no background connection.
+
+## Review one session in Family Coach
+
+Use this option only if you can view and change the **full local family database**. The permission checkbox asks you to confirm that authority. It does not enforce profile access. The standalone `history_viewer --consolidated` command and **Open source** in the history viewer keep their read-only behavior. The [synthetic demo](#try-it-without-family-data) also offers review so you can practice without changing a real collection.
+
+1. In disconnected Family Coach, choose **History…** and open the full collection. In **Sessions**, select the recognized recording to review. To find a conflict, filter **Dashboard → Person → Needs review**, then choose **View records**.
+2. Choose **Review assignment…**. Compare the date, motor duration, session ID, original receipts and any prior decisions. Check the installation and full profile ID when names repeat. A possible duplicate on a different handle stays separate.
+3. Choose an existing person or **Unassigned** to explicitly clear the assignment. Enter the reviewer and the reason. Confirm permission and select **Save decision…**. Review the database path, the change and the number of active decisions it will supersede. Choose **Yes** to save this one decision. Canceling or declining leaves the file unchanged.
+4. On success the viewer refreshes, clears the filters and reselects the recording. Check the assignment and the history of decisions. To correct it again, append another reviewed decision.
+
+Only a confirmed save opens the database for writing. Inside one SQLite write transaction the store rebuilds the view, checks it against the snapshot you reviewed (including decision order), then appends one timestamped decision. Changes since opening the view, even a new source elsewhere in the database, require fresh review. The dialog will not automatically retry. The decision cites all active assignment decisions across the recording's confirmed receipts. Originals, earlier decisions, measurement sources and the session total survive. The demo's **Needs review** example gives Robin six sessions instead of five if you choose Robin. The overall count stays at 12.
+
+This changes the local assignment of one recording only. It cannot edit a recovered report, a live observation, a roster default, a brush or a sync service. Corrections on a restricted client and synchronization of these local decisions remain separate work in [#16](https://github.com/qayshp/hum-local/issues/16).
 
 ## Compare two synchronized clients
 
@@ -50,13 +63,15 @@ The [comparison test](../tests/test_sync_dashboard.py) requires the [recovery-dr
 | 6 · One client confirmed the assignment offline and the other cleared it, then both reconnected | 1 | 0 | 1 |
 | 7 · A reviewer restored the original assignment and cited both decisions | 1 | 1 | 0 |
 
-Both views retain the two sessions at every step. Only the 16-second session has a model estimate (8% coverage and 16 surface times). Its score stays in the household totals throughout the dispute. The original competing decisions remain in each database after review. The experiment exercises the in-process relay and the dashboard's data model. The window itself has no sync connection or editing controls.
+Both views retain the two sessions at every step. Only the 16-second session has a model estimate (8% coverage and 16 surface times). Its score stays in the household totals throughout the dispute. The original competing decisions remain in each database after review. The experiment exercises the in-process relay and the dashboard's data model. The local review dialog has no connection to that relay.
 
 ## Verification
 
 ```powershell
 python -B -Werror -m unittest discover -s tests -p "test_dashboard*.py" -v
 python -B -Werror -m unittest discover -s tests -p "test_consolidated*.py" -v
+python -B -Werror -m unittest discover -s tests -p "test_assignment_review.py" -v
+python -B -Werror -m unittest discover -s tests -p "test_consolidation.py" -v
 ```
 
 On December 26, 2026, the Surface tested [`9a399fe`](https://github.com/qayshp/hum-local/commit/9a399fe11972eba636ef40c3316936be8e5a58a0) on Windows 11 ARM64 with CPython 3.12.10 and Tk 8.6. The synthetic Family Coach picker, filters, row details, dates, measurement denominators, missing and zero values, and refresh after file removal were checked. A separate synthetic test opened 8,000 recovered rows across five saved names and reached the eighth page of 1,600 matching rows for one name. The database bytes stayed identical and no side files appeared during viewing. Both normal exit and closing during startup removed the demo database. Tk tests require a display. These checks cover the local source build only.
@@ -66,3 +81,7 @@ All 13 dashboard tests and eight consolidated viewer and row tests passed with w
 On the same date, macOS 27.3 arm64 with CPython 3.14.11 and Tk 9.0 passed all 563 tests after integration at `abff9c0`. A separate run changed the window size, source and tab 35 times, including 760 × 520. The tables and record button stayed mapped. The filters gave five, three and one matching session in turn. Opening the last record left the database bytes unchanged with no side files or callback errors. This check used no external window capture.
 
 Adding the two-client comparison at [`22cd86d`](https://github.com/qayshp/hum-local/commit/22cd86d02d0d4e7c536c19d9cf077d15ebc3d2ea) brought the clean Mac run to 564 passes with no skips. All 13 dashboard and eight viewer and row tests passed with warnings treated as errors. All 52 sync tests, including the comparison, passed the same way on CPython 3.11.18 and 3.14.11. These comparisons used local synthetic clients on one computer. The [earlier Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) predates this dashboard.
+
+On December 26, 2026, the local correction changes based on `42ca0dd` passed five review, 14 consolidation, 13 dashboard and eight viewer and row tests on Windows 11 ARM64, CPython 3.12.10 and Tk 8.6. Tests used disposable data, real SQLite and Tk controls, and simulated confirmation responses. They covered a cleared assignment, conflicts across receipts, identical names, decision order, a competing write, an unrelated import, canceling, and restoring the corrected archive. A keyboard check at 760 × 520 followed the same session through review and refresh. No restricted client or live synchronization participated in these checks.
+
+After including [the scoped reader](scoped-dashboard.md) at `cb9e6a0`, the combined Windows suite with the local corrections ran 590 tests with warnings treated as errors. It passed 589 and skipped the sync test that replaces an open SQLite file on Windows. The scoped reader is a separate read-only window.

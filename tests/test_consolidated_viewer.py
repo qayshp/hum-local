@@ -52,8 +52,8 @@ class FamilyDatabaseWindowTests(TestCase):
     def from_button(self, invoke):
         opened = []
 
-        def create(root, path):
-            opened.append(window_type(root, path))
+        def create(root, path, **options):
+            opened.append(window_type(root, path, **options))
 
         window_type = viewer.ConsolidatedViewer
         with (patch.object(viewer.filedialog, "askopenfilename", return_value=str(self.path)),
@@ -70,6 +70,8 @@ class FamilyDatabaseWindowTests(TestCase):
             app.history_button.invoke()
         self.assertFalse(any(isinstance(w, tk.Toplevel) for w in self.root.winfo_children()))
         window = self.from_button(app.history_button.invoke)
+        self.assertIsNotNone(window.review_button)
+        self.assertEqual(window.badge["text"], "Review available")
         self.assertEqual(len(window.shown), 2)
         window.search.set("8%")
         self.root.update()
@@ -109,6 +111,8 @@ class FamilyDatabaseWindowTests(TestCase):
             else:
                 index, = matches
                 window = self.from_button(lambda: menu.invoke(index))
+                self.assertIsNone(window.review_button)
+                self.assertEqual(window.badge["text"], "Read only")
                 self.assertEqual(len(window.shown), 2)
         self.assertEqual(history.records, [dict(person="Existing")])
         self.assertEqual(history.loaded_sources, ())
@@ -152,6 +156,7 @@ class FamilyDatabaseWindowTests(TestCase):
               patch.object(viewer, "ConsolidatedViewer", side_effect=open_window) as show):
             history_viewer.main(["--consolidated", str(self.path)])
         show.assert_called_once_with(self.root, self.path)
+        self.assertIsNone(windows[0].review_button)
         self.assertEqual(len(self.wait(windows[0]).shown), 2)
         with patch.object(viewer, "_read"):
             closing = viewer.ConsolidatedViewer(tk.Toplevel(self.root), self.path)

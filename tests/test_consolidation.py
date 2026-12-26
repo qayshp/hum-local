@@ -40,6 +40,53 @@ class ConsolidationTests(TestCase):
         for name, raw in zip("AB", (self.a, self.b)):
             self.db.import_bytes(raw, kind="coach", installation=name)
 
+    def test_review_revision_covers_evidence_and_prior_decision_order(self):
+        self.load()
+        view = self.db.snapshot()
+        receipt = next(iter(view["receipts"]))
+        first = self.db.assign(receipt, None, review=REVIEW, expected_revision=self.db.revision(view))
+        self.db.assign(receipt, owner(view), review=REVIEW)
+        current = self.db.snapshot()
+        reordered = deepcopy(current)
+        reordered["decisions"] = dict(reversed(list(current["decisions"].items())))
+        self.assertEqual(reordered, current)
+        self.assertNotEqual(self.db.revision(reordered), self.db.revision(current))
+        with self.assertRaisesRegex(ValueError, "History changed"):
+            self.db.assign(receipt, None, review=REVIEW, replaces=[first],
+                           expected_revision=self.db.revision(reordered))
+        self.assertEqual(self.db.snapshot(), current)
+
+    def test_review_revision_checked_inside_write_transaction_and_on_unrelated_import(self):
+        self.load()
+        path = self.root / "test.sqlite"
+        with HistoryStore(path, read_only=True) as reader:
+            snapshot = reader.snapshot()
+            revision = reader.revision(snapshot)
+        receipt = next(iter(snapshot["receipts"]))
+        with HistoryStore(path) as other:
+            other.import_bytes(encoded(report()), kind="recovered", installation="Archive")
+            newer = other.snapshot()
+        self.assertEqual(newer["sessions"], snapshot["sessions"])
+        before = path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "Refresh and review"):
+            self.db.assign(receipt, None, review=REVIEW, expected_revision=revision)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(self.db.snapshot(), newer)
+        checked = []
+
+        def check_lock(view):
+            with sqlite3.connect(path, timeout=0) as rival:
+                with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
+                    rival.execute("BEGIN IMMEDIATE")
+            rival.close()
+            checked.append(True)
+            return HistoryStore.revision(view)
+
+        with patch.object(self.db, "revision", side_effect=check_lock):
+            key = self.db.assign(receipt, None, review=REVIEW, expected_revision=HistoryStore.revision(newer))
+        self.assertEqual(checked, [True])
+        self.assertEqual(list(self.db.snapshot()["decisions"]), [key])
+
     def test_both_orders_retries_after_renaming_and_portable_restore(self):
         for order in ("AB", "BA"):
             archive = self.root / f"{order}.zip"
