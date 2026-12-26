@@ -60,7 +60,7 @@ A `repeatable` report means the count was one at all three checkpoints, and both
 
 ### Checking whether selection can reach a second record
 
-The `classes3.dex` in each of seven signed Android versions contains six direct calls to its Classic file-command writer. Those calls open and close the session, count by file type, select by type, stream, and erase. The SDK calls the two-byte selector `selectNextFile` in 1.16.x, 2.17.0 and 2.18.0. The 2.17.0, 2.18.0 and 2.27.0 selection replies contribute only byte 1 as status. The app passes no cursor or file identifier to the next call. The 2.27.0 loop at `yt0.t.t` (`0x479d44`) selects and then uses the get-and-erase path at `yt0.t.m` (`0x479bf8`). Despite the method name, [two selections without erasure](#physical-he1-transfer-on-windows) returned the same bytes on one HE1.
+The `classes3.dex` in each of the 33 archived Android releases contains six direct calls to its Classic file-command writer. Those calls open and close the session, count by file type, select by type, stream, and erase. The SDK calls the two-byte selector `selectNextFile` in 1.16.x, 2.17.0 and 2.18.0. The 2.17.0, 2.18.0 and 2.27.0 selection replies contribute only byte 1 as status. The app passes no cursor or file identifier to the next call. The 2.27.0 loop at `yt0.t.t` (`0x479d44`) selects and then uses the get-and-erase path at `yt0.t.m` (`0x479bf8`). Despite the method name, [two selections without erasure](#physical-he1-transfer-on-windows) returned the same bytes on one HE1.
 
 The [firmware review](firmware.md) found no identifiable brush image across the 407 verified base and split APK entries. The 2.27.0 OTA client `uy0.g.b` requests update metadata by model and hardware revision, normally adding serial and installed firmware version. The response format includes a separate download link and checksums. The downloader uses `cache/kolibree_cached_files/`. The firmware-side selection handler remains unknown. [Android archive manifest](android-archive-inventory.md)
 
@@ -74,13 +74,49 @@ The [firmware review](firmware.md) found no identifiable brush image across the 
 | 2.18.0 | `jp0.x.u0` | `lp0.z.d` (`0x3c0dc8`) |
 | 2.27.0 | `wt0.x.u0` | `yt0.z.d` (`0x47ad3c`) |
 
-After the one-record trial, use a spare handle with exactly two disposable brushings made at different times. Keep Colgate Connect closed. The tool checks that count before selecting and stops if it differs. Each pass opens one file session, selects and streams twice with no intervening count, then checks the count again. A fresh connection repeats the whole sequence. A third connection checks the final count. The commands used are open, count, select, stream and close. Verified frames are saved as `first-1.brush`, `first-2.brush`, `repeat-1.brush` and `repeat-2.brush` as they arrive.
+**December 25, 2026, Windows 11 ARM64, based on `83c8492`.** The seven locators above are examples from the initial investigation. We expanded the writer check across all 38 [archived forms](android-archive-inventory.md), verified the base APK hashes and checked 33 distinct `classes3.dex` images. Each had one matching two-byte selector and the same six direct writer calls. The session helper taking a Boolean had one direct caller passing literal true in each image. This limits what the clients demonstrate. It cannot exclude a different implementation or an undocumented firmware feature.
+
+In 2.27.0 (7002), `yt0.z.a` at `0x47afa4` passes true to `yt0.z.p` at `0x47afc0`. The flag reaches the conditional erase path in `yt0.z.t` at `0x47ad0c`. Skipping erase in that branch supplies no separate instruction to advance. The name `startNextFile` in `classes4.dex` belongs to Nordic's local update archive reader. The [iPhone symbols](ios-bluetooth-history.md) likewise yielded no indexed session selector. In the [readable M1 firmware](firmware-inspection.md#which-history-service-is-in-the-readable-firmware), service 05 uses a different protocol. The HE1 images supplied no readable selector implementation.
+
+To repeat the [Android audit](../tools/audit_classic_client.py), use Python 3.11+ and SDK Build Tools 35.0.0 from the repository root. Supply existing private APKs and XAPKs under the inventory filenames. Add `--version 2.27.0` to check one release. The script matches known instruction patterns and reports method locations. Some builds produced debug parameter iterator diagnostics. It reports their count and rejects unexpected diagnostics or call shapes.
 
 ```sh
-python -m hum_local.history_probe BRUSH_ID --check-next --out-dir private/two-brushing-trial
+python -B tools/audit_classic_client.py /path/to/archives --dexdump /path/to/build-tools/35.0.0/dexdump
 ```
 
-`two_records_repeatable` requires exactly two files at all five count checks, two distinct nonzero timestamps, and matching ordered SHA-256 digests across both passes. `one_file_observed` means the four transfers returned identical bytes. That result establishes what this select-and-stream sequence did and leaves other firmware behavior open. Distinct frames with the same or zero timestamps give `indistinguishable_timestamps`. A changed count or an inconsistent replay is reported separately. Simulation exercises the positive result and ambiguous or interrupted cases. The command still needs a physical two-record run.
+### Compare read orders on a spare
+
+The [desktop transfer](#physical-he1-transfer-on-windows) requested data notifications for each file and made no count request between selections. [Hum Local Android](../tools/android-model-lab/GattStoredRecording.java) and [Hum Coach](../ios/HumCoach/StoredFileReader.swift) check the count after each file and keep data notifications enabled between files. [Core Bluetooth](../ios/HumCoach/BrushConnection.swift) can reuse a subscription while creating a new stream buffer. These are application-level calls. No physical ATT trace verifies the resulting descriptor writes.
+
+Stock Android 2.27.0 is a separate case. `yt0.z.o` (`0x47ae78`) sets up the file-data stream. Its subscription and cancellation callbacks `yt0.z$c.a` and `yt0.z$d.run` request notification enable and disable through `wt0.x.o0` and `wt0.x.i0`. This code also uses the erase path described above. It cannot tell us what the handle does with either change alone.
+
+**Offline predictions.** [Tests](../tests/test_history_cursor.py) run the actual [two-file probe](../hum_local/history_probe.py) on a fake peripheral with disposable files A and B. Each cell shows the two returned files in order, repeated after reconnect. The Bluetooth link and the five example firmware behaviors are simulated. The host saves and verifies real local files containing invented data. Each pass starts at A. The physical run had four pending entries and tested only the first read order, with a separate single-read retry.
+
+| Assumed behavior | Resubscribe | Resubscribe + recount | Stay subscribed | Stay subscribed + recount |
+| --- | --- | --- | --- | --- |
+| Always select the head | AA | AA | AA | AA |
+| Stream advances unconditionally | AB | AB | AB | AB |
+| Count after a stream advances | AA | AB | AA | AB |
+| Stream advances until unsubscribed | AA | AA | AB | AB |
+| Count advances only while subscribed | AA | AA | AA | AB |
+
+A repeat in the desktop order is compatible with four of these five models. The combined change separates a head-only model from the other three that also repeat under desktop ordering. These predictions assume two distinct stable files and a new cursor on reconnect. Duplicate content, delayed packets, device timing and other policies can give different results.
+
+**Future authorized trial only.** Start with a configured empty spare, exclusive access and Connect closed. Reserve any genuinely untouched control for [#5](https://github.com/qayshp/hum-local/issues/5). Before creating files, use the [private inspector](brush-setup.md#inspect-one-he1-without-changing-settings) to save an empty-queue baseline outside the checkout. The report is sensitive. A prior zero cannot establish who made the files present today. Use only two known disposable brushings under continuous control.
+
+1. Run the [one-record check](#checking-whether-a-read-keeps-the-record) on A. Preserve its verified bytes and SHA-256. Add B at a different time with a distinguishable duration. Record host UTC and stopwatch intervals for each.
+2. Use the baseline order below on exactly two entries. Only if the same file repeats with stable counts and no errors, compare a separately authorized run using both options below in a new directory. If that succeeds, a single option at a time can distinguish which change mattered. No automatic sequence of trials.
+3. Preserve each report and its four original files privately. Compare A against the saved single-file hash, check B against the independent observations and verify the same ordered bytes after reconnect. Count changes, identity failures, unexpected packets, missing replies, storage failures or inconsistent replay mean stop and review the evidence.
+
+Use `--spare-report` for every HE1 comparison, including the baseline below. Without it, the original `--check-next` still downloads files but omits the serial comparison and rejects either new ordering option. With the report, the probe verifies the local identifier, advertised model, normal firmware, hardware and serial on each of three connections. It selects only after a count of two and sends no erase or setup command. Verified copies use `first-1.brush`, `first-2.brush`, `repeat-1.brush` and `repeat-2.brush`.
+
+```sh
+python -m hum_local.history_probe BRUSH_ID --check-next --spare-report private/empty.json --out-dir private/two-brushing-trial
+```
+
+For the phone-style comparison, add `--keep-subscribed --count-between` and change the output directory. The first flag keeps 06/02 active through the second stream and final count in each pass. The second requires a stable intermediate count before selecting again. Each connection still opens and closes a separate file session. The third connection only checks identity and count. A late callback from a discontinued subscription aborts the probe. On a continuous subscription, stale data arriving during a new stream can be indistinguishable from a genuine repeat. Cross-check the expected recordings before drawing conclusions.
+
+`two_records_repeatable` requires a count of two at all five checkpoints (seven with `--count-between`), two distinct nonzero timestamps and matching ordered SHA-256 digests across both passes. `one_file_observed` means all four transfers returned identical bytes. Distinct frames with the same or zero timestamps give `indistinguishable_timestamps`. An unexpected count or inconsistent replay is reported separately. Neither status nor a stable count proves that the expected recordings survived. Cross-check both originals against the control observations. The physical two-record trial remains open under [#11](https://github.com/qayshp/hum-local/issues/11).
 
 ### Keep a durable archive
 
@@ -127,7 +163,7 @@ The [decoder](stored-files.md) returned Classic v2, success status, 500 ms sampl
 
 **Stop here on the original handle.** The same file remained readable across reconnects. The order, contents and integrity of the other three remain unknown. A stable count cannot prove their preservation. Leave all four pending and defer further family downloads. We found no verified skip or index command, and have no proof that erase is necessary or selective.
 
-The [next experiment, #11](https://github.com/qayshp/hum-local/issues/11), starts with an authorized empty spare. An already configured spare is suitable. If the only spare is untouched, reserve it for the [first-use control](https://github.com/qayshp/hum-local/issues/5) first. Try the [one-file probe](#checking-whether-a-read-keeps-the-record), then add a second distinguishable disposable recording for [`--check-next`](#checking-whether-selection-can-reach-a-second-record). These probes omit erase. Stop if identity, counts or results are uncertain.
+The [next experiment, #11](https://github.com/qayshp/hum-local/issues/11), starts with an authorized empty spare. An already configured spare is suitable. If the only spare is untouched, reserve it for the [first-use control](https://github.com/qayshp/hum-local/issues/5) first. [Save the empty baseline before creating the first disposable recording](#compare-read-orders-on-a-spare). These probes omit erase. Stop if identity, counts or results are uncertain.
 
 ### Disposable erase trial
 

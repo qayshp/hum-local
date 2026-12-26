@@ -54,6 +54,8 @@ For the [offline package check](firmware-inspection.md#repeat-the-package-checks
 
 We preserved `pmm-kltb003-0.11.1-gru_data_pmm_20.0.2.zip` privately. The [M1 inventory](../evidence/firmware-kltb003.json) lists its three members. The manifest has **one application and no separate bootloader**. The GRU suffix and a bootloader version format string in the image do not establish additional firmware releases.
 
+For stored brushings, the [M1 service map](firmware-inspection.md#which-history-service-is-in-the-readable-firmware) includes the older Brushing service 05. The HE1 uses Files service 06. We cannot infer how to select the next HE1 recording from the M1 protocol. [Pending queue experiments](android-ble.md#compare-read-orders-on-a-spare)
+
 Three observations separate this sample from the HE1 packages.
 
 - [Kolibree 2.11.2 (282)](../evidence/legacy-android-games.tsv), `classes.dex`, initializes `CONNECT_M1`, `Connect M1` and `KLTB003` together at `0x42b6f8`–`0x42b700` in `ToothbrushModel`. We checked the inventory hash and disassembly independently.

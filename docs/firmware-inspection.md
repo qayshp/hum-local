@@ -4,6 +4,8 @@
 
 Start with the [package provenance](firmware.md#verified-update-packages) and [file inventory](../evidence/firmware-packages.json). Keep the two original ZIPs and all derived bytes private ([licensing and hosting](licensing.md)). Use local copies and check their SHA-256 before and after analysis.
 
+For the pending recording question, see the [M1 service map](#which-history-service-is-in-the-readable-firmware) and the [HE1 read experiments](android-ble.md#compare-read-orders-on-a-spare).
+
 ## Repeat the package checks
 
 The [read-only verifier](../tools/verify_he1_packages.py) and [tests](../tests/test_he1_packages.py) run directly from the repository root on Python 3.11+. They need no branch switch, account or hardware. The verifier checks each whole ZIP against the committed inventory before reading its members into memory. It writes no files, rejects unfamiliar deliveries and leaves the images encrypted.
@@ -131,6 +133,34 @@ We used ZIP directory dates and the frequency of each byte value in each complet
 **The M1 image has readable content.** Its first two little-endian words are `0x2000ff80` and `0x0003bc6d`, consistent with a Cortex-M stack pointer and Thumb reset vector. It has a model label, GRU diagnostics and a bootloader version format string. We have no measured bootloader version from this file. We did not execute it. The readable image lacks the two additional descriptor fields found in both HE1 packages. That difference is consistent with a packaging change, but it cannot identify a cipher, date the change or supply the corresponding HE1 plaintext.
 
 **No second recognizable image.** In `d126f68` we recorded a check of every byte offset for a four-byte-aligned initial stack pointer in the first MiB of SRAM, three odd handler addresses below 1 MiB and zero vector entries 7–10 and 13. The M1 image matched only at offset zero. Two copies of the first 64 bytes separated by three bytes matched at offsets 0 and 67. No ZIP local header, ZIP end record, known descriptor header or literal `bootloader.bin` or `bootloader.hex` was found inside the M1 image. These checks could miss compressed, encrypted or differently linked components.
+
+### Which history service is in the readable firmware?
+
+**December 25, 2026, Windows 11 ARM64, CPython 3.12.10, based on `83c8492`.** For [#11](https://github.com/qayshp/hum-local/issues/11), we compared private copies of all three preserved Mac ZIPs with the inventories using the standard verifier above. All ZIPs, members, roles and embedded digests matched. The Windows working copies remain private outside the checkout. This confirms a second copy of these three packages as of this test. The Mac and Windows files share a source. The HE1 2.0.18 and bootloader 3.0.9 packages supply opaque `encrypted.bin` images. Neither supplied a readable HE1 file-command handler. No image was decrypted, run or installed.
+
+The readable M1 0.11.1 application has a static registration table for the **legacy Brushing service 05**. It contains no entry for **Files service 06**, which answered the [physical HE1 transfers](android-ble.md#physical-he1-transfer-on-windows). The [legacy packet index](legacy-history.md#transfer) selects fragments of a single record. It supplies no evidence for a session index on HE1. In particular, never try the legacy `04` packet request on the Files channel. The Files protocol uses a one-byte `04` to request erasure.
+
+To reproduce the table, use Python 3.11+ from the repository root. The [reader](../tools/inspect_m1_services.py) checks the exact ZIP and member hashes before interpreting offsets. [Invented tables and malformed pointers](../tests/test_m1_services.py) exercise the reader without vendor files.
+
+```sh
+python -B -S -m tools.inspect_m1_services "/path/to/m1/pmm-kltb003-0.11.1-gru_data_pmm_20.0.2.zip"
+python -B -S -m unittest discover -s tests -p "test_m1_services.py"
+```
+
+| Service ID (hex) | Characteristic IDs in registration order (hex) |
+| --- | --- |
+| 01 | 01, 03, 04, 07 |
+| 02 | 02 |
+| 04 | 01, 02 |
+| 05 | 01, 02, 03 |
+
+**How we identified the table.** We inspected Thumb instructions in `app_gru.bin` with Capstone 6.0.0a11. Offsets below are relative to the start of that image. The inferred load address `0x1F000` puts the reset vector at offset `0x1CC6C` after clearing the Thumb bit. It also resolves literal references to the vendor service UUID template at `0x20E04`.
+
+1. The startup copy loop uses the three little-endian words at `0x1CC88` to initialize RAM in `[0x200027E0, 0x200039B0)` from image offset `0x216B4`. Two characteristic pointer arrays use this mapping.
+2. The registration loop loads the table bounds from `0x3260` and `0x3268`. It walks four service pointers in `[0x20CD8, 0x20CE8)`. Each descriptor begins with a service ID, a characteristic count and, at offset four, a pointer to the characteristic pointer array.
+3. At `0x30DE` the loop inserts the service ID into the UUID template. At `0x3116–0x3126` it inserts the characteristic ID, service ID and `55` byte for the [characteristic UUID](bluetooth.md#gatt). The respective registration calls are at `0x30E2` and `0x3140`. Searching for literal complete characteristic UUIDs alone would miss this construction.
+
+This is evidence about one M1 registration path. The table cannot establish runtime availability in every mode, rule out other code paths or reveal the HE1 cursor policy.
 
 ### Check against the archived clients
 

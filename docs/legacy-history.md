@@ -2,6 +2,8 @@
 
 The Android 2.27.0 SDK selects the legacy parser when it cannot discover the Files command characteristic. Service discovery is the runtime test. The retail model name alone does not identify the history format. Verify the profile of each family handle.
 
+The [readable Connect M1 0.11.1 service table](firmware-inspection.md#which-history-service-is-in-the-readable-firmware) contains service 05 with the three characteristic IDs below. On the HE1, [the Files protocol](android-ble.md#checking-whether-selection-can-reach-a-second-record) uses different commands. A fragment number here cannot be used to select a later HE1 session.
+
 ## Transfer
 
 A compatible handle exposes the Brushing service `05000000-a1d0-4989-b640-cfb64e5c34e0`. The three characteristics below share the suffix `-55d0-4989-b640-cfb64e5c34e0`. For a preconfigured brush, the SDK reads the pending count and obtains the current queue head through these operations.

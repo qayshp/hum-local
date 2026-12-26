@@ -85,18 +85,30 @@ async def file_session(client):
             await client.stop_notify(channel)
 
 
-@asynccontextmanager
-async def selected_classic_file(client, command):
-    """Select and stream a Classic file within an open file session."""
-    data_channel = client.services.get_characteristic(characteristic(6, 2))
-    if data_channel is None or not {"notify", "indicate"}.intersection(data_channel.properties):
-        raise ValueError("No file-data notification channel on the selected brush.")
-    frame = bytearray()
-    result = asyncio.get_running_loop().create_future()
+class ClassicFileReader:
+    """One file session. Only the disposable pair probe can retain the subscription."""
 
-    def receive(_, chunk):
-        if result.done():
+    def __init__(self, client, command, *, keep_subscribed=False):
+        self.client = client
+        self.command = command
+        self.keep_subscribed = keep_subscribed
+        self.channel = None
+        self.subscription = None
+        self.result = None
+        self.unexpected_data = False
+
+    def _check_quiet(self):
+        if self.unexpected_data:
+            raise ValueError("Unexpected file data outside a stream. Stop the trial.")
+
+    def _receive(self, subscription, chunk):
+        result = self.result
+        if subscription is not self.subscription and result is not None and not result.done():
+            result.set_result("Unexpected file data from an earlier subscription.")
+        if result is None or result.done():
+            self.unexpected_data = True
             return
+        frame = self.frame
         frame.extend(chunk)
         if len(frame) < 6:
             return
@@ -107,17 +119,55 @@ async def selected_classic_file(client, command):
             crc = int.from_bytes(frame[-4:], "little")
             result.set_result("" if zlib.crc32(frame[:-4]) == crc else "File CRC mismatch.")
 
-    await command(b"\x02\x01")
-    await client.start_notify(data_channel, receive)
-    try:
-        await command(b"\x03")
-        error = await asyncio.wait_for(result, timeout=30)
-        if error:
-            raise ValueError(error)
-        yield bytes(frame)
-    finally:
-        if client.is_connected:
-            await client.stop_notify(data_channel)
+    async def _stop(self):
+        self.subscription = None
+        channel, self.channel = self.channel, None
+        if channel is not None and self.client.is_connected:
+            await self.client.stop_notify(channel)
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        await self._stop()
+        if exc_type is None:
+            self._check_quiet()
+
+    @asynccontextmanager
+    async def select(self):
+        self._check_quiet()
+        channel = self.client.services.get_characteristic(characteristic(6, 2))
+        if channel is None or not {"notify", "indicate"}.intersection(channel.properties):
+            raise ValueError("No file-data notification channel on the selected brush.")
+        await self.command(b"\x02\x01")
+        if self.channel is None:
+            # A queued callback can outlive stop_notify. Never let it supply a new file.
+            token = self.subscription = object()
+            await self.client.start_notify(channel, lambda _, data: self._receive(token, data))
+            self.channel = channel
+        try:
+            self._check_quiet()
+            self.frame = bytearray()
+            self.result = asyncio.get_running_loop().create_future()
+            await self.command(b"\x03")
+            error = await asyncio.wait_for(self.result, timeout=30)
+            if error:
+                raise ValueError(error)
+            self._check_quiet()
+            yield bytes(self.frame)
+        finally:
+            self.result = None
+            if not self.keep_subscribed:
+                await self._stop()
+        self._check_quiet()
+
+
+@asynccontextmanager
+async def selected_classic_file(client, command):
+    """Select and stream one file, releasing notifications on exit."""
+    async with ClassicFileReader(client, command) as reader:
+        async with reader.select() as frame:
+            yield frame
 
 
 async def first_file(client, *, expected_count=None) -> bytes:
