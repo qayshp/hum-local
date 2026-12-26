@@ -51,3 +51,9 @@ December 26, 2026, [`cb9e6a0`](https://github.com/qayshp/hum-local/commit/cb9e6a
 | Dashboard rows and labels | `e528807654ebf87dc6dc3b012e8e117af7c8a560d70053b52a8d2d6d2fa44c5b` |
 
 The last four hashes matched on the Mac before the loss, on Windows after restore and both exchanges, and on the Mac after synchronization. New trials generate new IDs and keys. The archive and recovery key were temporary. This trial establishes recovery on another computer under the same operator.
+
+### Windows window check before enrollment
+
+Later on December 26, 2026 at [`1bcbe33`](https://github.com/qayshp/hum-local/commit/1bcbe3398bad431d9cd72a8853c7ff4e5f3061cf), a second combined run used the same computers and interpreter versions, a new source snapshot and fresh synthetic identities. The restricted reader repeated the one, zero, one and denied sequence. The replacement worker also opened a fresh offline database in the actual read-only dashboard in the Windows SSH session. It displayed two sessions, one of two with estimates, mean motor time 8.25 seconds and mean coverage 8.0%. Under **Needs review** the worker checked 14 zeros, 2.50 seconds and 3.50 seconds, then opened the single matching record with its two decisions. Database bytes stayed unchanged and sharing remained disabled until the check passed.
+
+The restored journal again went from four confirmed plus two pending to six confirmed plus zero pending. Both exchanges matched all four pre-loss hashes. For this second run the dashboard SHA-256 was `d2319459008eac6c28929e75171b3434c2aa71a87cce4b25a2d6b5e1eec392d8`. The worker directory was empty after both roles exited. This run used the same-operator key delivery described above. No production system or private history participated.

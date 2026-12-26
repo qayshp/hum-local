@@ -74,7 +74,7 @@ With permission to change the full local database, open **Family Coach → Histo
 - **Recovered** keeps saved Colgate rows separate from **Live observations** and **Sessions**. These sections can overlap, so avoid adding their counts. Multiple reports of the same source record share one row. **Varies** points to differing values in the details. A dash means unavailable. Zero is a measurement.
 - **Sources** lists the original inputs and warnings, including recordings omitted from the session count.
 
-The window stays separate from the timeline and saved source lists. It never imports new captures or edits assignments. To update a collection use the [import and review tools](https://github.com/qayshp/hum-local/blob/main/docs/consolidation.md#review-links-and-attribution).
+This collection stays separate from the timeline and saved source lists. The standalone viewer cannot edit assignments. Neither entry point imports new captures. To update a collection use the [import and review tools](https://github.com/qayshp/hum-local/blob/main/docs/consolidation.md#review-links-and-attribution).
 
 **December 26, 2026, Windows 11 ARM64, CPython 3.12.10, changes based on `b40c965`.** A synthetic Mac backup restored to SQLite and re-exported byte-for-byte identically to its unsealed ZIP. The Family Coach picker opened two sessions from three receipts. One retained both competing decisions and an 8% model score. The other remained unknown. The database bytes were unchanged after viewing. Separate synthetic checks covered measured zeros, multiple reports, pagination, refresh and source warnings. No personal records or devices were used for these tests.
 

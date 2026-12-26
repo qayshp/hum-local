@@ -1,6 +1,6 @@
 # Consolidate local history offline
 
-The [phase 2 prototype](https://github.com/qayshp/hum-local/issues/13) copies validated exports into a separate SQLite database. It can rebuild a collection after the source files disappear. [Family Coach can open the database read-only](windows-quickstart.md#view-a-consolidated-family-database). New desktop captures and mobile records still use their original stores.
+The [phase 2 prototype](https://github.com/qayshp/hum-local/issues/13) copies validated exports into a separate SQLite database. It can rebuild a collection after the source files disappear. [Viewing and filtering](windows-quickstart.md#view-a-consolidated-family-database) are read-only. Family Coach also offers [confirmed local corrections](family-dashboard.md#review-one-session-in-family-coach). New desktop captures and mobile records still use their original stores.
 
 ## Try the synthetic experiment
 
@@ -72,7 +72,7 @@ with HistoryStore(Path("history.sqlite")) as store:
 
 Confirm only after independent evidence identifies the brush. Conflict in the observed model codes blocks a merge. Every verified HE1 score also requires a compatible model. Keep a pre-review export. To undo a mistaken handle match, restore that earlier generation separately and replay later valid changes. The prototype has no interactive undo.
 
-Use `store.assign(receipt_id, person_id, review=review)` for a reviewed attribution. Choose IDs from `snapshot()["receipts"]` and `snapshot()["people"]`. Pass `None` as the person to deliberately clear an assignment. An absent or null assignment in a phone export supplies no such correction. Each call returns a decision ID. Concurrent conflicting choices produce `review`. Use `replaces=[first_id, second_id]` on a subsequent call to record their resolution. The original rows remain available. The store never writes to a toothbrush.
+Use `store.assign(receipt_id, person_id, review=review)` for a reviewed attribution. Choose IDs from `snapshot()["receipts"]` and `snapshot()["people"]`. Pass `None` as the person to deliberately clear an assignment. An absent or null assignment in a phone export supplies no such correction. Each call returns a decision ID. Concurrent conflicting choices produce `review`. Use `replaces=[first_id, second_id]` on a subsequent call to record their resolution. The original rows remain available. When acting on a previously displayed view, pass `expected_revision=HistoryStore.revision(reviewed_snapshot)` to `assign`. A stale revision fails inside the write transaction. Refresh the view and repeat the review. The store never writes to a toothbrush.
 
 ## Persistence and verification
 

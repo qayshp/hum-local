@@ -1,6 +1,6 @@
 # Shared family history and private preservation
 
-**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source includes a [read-only dashboard](family-dashboard.md) for a complete local database. Two fictional clients have exchanged changes and resolved a conflict across a Mac and Windows PC. Automatic synchronization between real devices and a permissioned dashboard remain future work.
+**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source supports [full-database review](family-dashboard.md#review-one-session-in-family-coach). Synthetic Mac and Windows clients have exchanged changes, resolved a conflict, restricted dashboard access and recovered a lost client. Automatic synchronization and enrollment for real devices remain future work.
 
 ## Try the prototypes
 
@@ -19,10 +19,10 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | [Mac to Windows restore](recovery-drill.md#mac-to-windows-restore) passed for this synthetic inventory. Test separately retained storage next. |
 | [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and separate storage. |
 | [Consolidated backup](encrypted-history.md) | Restore an older generation with the original bytes and a pending assignment conflict. [Mac to Windows recovery](encrypted-history.md#mac-to-windows-recovery) passed. | Repeat with independently retained storage and keys. |
-| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. Extend the scoped tests across hosts. |
+| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. Exercise outage handling with independently retained grants. |
 | [Profile access](sync-permissions.md) | Narrow a grant without changing the key. Restore pre-change history under current restrictions. | Verify current permissions independently of the operator. |
-| [Lost client](sync-recovery.md) | Resume an encrypted queue on a fresh installation after revoking the lost enrollment. | Rehearse independent retention, recovery and re-enrollment across computers. |
-| [Family Coach dashboard](family-dashboard.md#try-it-without-family-data) | Explore a synthetic database read-only. Trace totals and conflicts to the source records. | Check restricted views without sending the household file. |
+| [Lost client](sync-recovery.md) | Resume an encrypted queue on a fresh installation after revoking the lost enrollment. | [Windows recovered the queue](sync-transfer.md#first-mac-to-windows-transfer). Test separate custody of archives and keys. |
+| [Family Coach dashboard](family-dashboard.md#try-it-without-family-data) | Trace totals to evidence and append a reviewed local correction. | [Scoped reads passed on Windows](scoped-dashboard.md#first-mac-to-windows-trial). Check how to display stale and pending state. |
 
 The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
 
@@ -130,7 +130,7 @@ These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) imple
 
 The [desktop dashboard](family-dashboard.md) filters a complete local collection by person, handle and period. It shows dates, counts, trends and per-surface denominators. Undated, unassigned and disputed records stay visible. Saved report measurements and model estimates have separate views. The [two-client comparison](family-dashboard.md#compare-two-synchronized-clients) checks full-access snapshots at the same revisions before, during and after an assignment conflict.
 
-Do not give this file to a reader who may see only one profile. Filters only affect the display. A restricted dashboard still needs a scoped source that enforces permissions before returning filters, counts, details, downloads or exports. Review corrections, pending edits, last successful sync and backup status also need integration. See [#16](https://github.com/qayshp/hum-local/issues/16).
+Do not give this file to a reader who may see only one profile. Filters only affect the display. The [restricted prototype](scoped-dashboard.md) receives only permitted sessions and builds its filters and details from them. It has no export or correction controls. The [full local review flow](family-dashboard.md#review-one-session-in-family-coach) preserves earlier decisions. Those corrections do not enter the sync journal. Pending edits, last successful sync and backup status also need integration. See [#16](https://github.com/qayshp/hum-local/issues/16).
 
 ### Independent recovery
 
