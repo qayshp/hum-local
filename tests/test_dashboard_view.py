@@ -15,6 +15,7 @@ except ImportError as exc:
 from hum_local import coach, consolidated_viewer as viewer, dashboard_demo
 from hum_local.consolidation import HistoryStore
 from hum_local.legacy_history import ZONES
+from test_consolidation_inputs import encoded, report
 
 
 def values(table):
@@ -158,6 +159,63 @@ class DashboardWindowTests(TestCase):
         self.assertEqual(len(window.shown), 12)
         self.assertFalse(self.errors)
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_reported_and_saved_duration_sources_stay_separate_and_checks_link_to_history(self):
+        before = self.load()
+        window = viewer.ConsolidatedViewer(tk.Toplevel(self.root), self.path, dashboard=True)
+        pane = self.wait(window)
+        pane.buttons["Recovered"].invoke()
+        self.assertEqual(pane.duration_source.get(), "Saved milliseconds")
+        self.assertEqual(pane.metrics[2][0]["text"], "96.00 s")
+        choose(pane.duration_source, "Reported")
+        self.assertEqual(pane.metrics[2][0]["text"], "95.67 s")
+        self.assertEqual(pane.metrics[2][1]["text"], "Mean reported (3/3)")
+        self.assertEqual(values(pane.weekly)[0][3], "95.67 s  (3/3)")
+        self.assertEqual(values(pane.by_person)[0][4], "95.67 s  (3/3)")
+        pane.tabs.select(pane.check_tab)
+        groups = {r[0]: r for r in values(pane.checks)}
+        self.assertEqual(groups["Exact match"][4], "0 s")
+        self.assertEqual(groups["Longer by over 1 s"][4], "7 s")
+        self.assertEqual(groups["Identical timestamps"][4], "-88 s")
+        self.assertTrue(pane.inspect.instate(["disabled"]))
+        target, = [key for key in pane.checks.get_children()
+                   if pane.checks.item(key, "values")[0] == "Identical timestamps"]
+        pane.checks.selection_set(target)
+        self.root.update()
+        pane.inspect.invoke()
+        self.assertEqual(len(window.shown), 1)
+        self.assertIn("Reported duration · 88 s", window.shown[0].detail)
+        self.assertIn("End minus creation · 0 s", window.shown[0].detail)
+        window.toggle.invoke()
+        choose(pane.period, "Latest 7")
+        self.assertFalse(pane.checks.selection())
+        pane.buttons["Sessions"].invoke()
+        self.assertNotIn(str(pane.check_tab), pane.tabs.tabs())
+        self.assertEqual(pane.metrics[2][0]["text"], "102.67 s")
+        self.assertFalse(self.errors)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_report_only_defaults_to_seconds_filtered_means_count_measured_zeros(self):
+        doc = report(assigned_date="2026-01-01", person="First", reported_duration="0")
+        first, = doc["records"]
+        doc["records"].extend([
+            dict(first, realm_row=22, source_line=2, reported_duration="90.5"),
+            dict(first, realm_row=23, source_line=3, person="Other", reported_duration="unknown"),
+        ])
+        with HistoryStore(self.path, create=True) as db:
+            db.import_bytes(encoded(doc), kind="recovered", installation="Synthetic")
+        pane = self.wait(viewer.ConsolidatedViewer(tk.Toplevel(self.root), self.path, dashboard=True))
+        self.assertEqual(pane.duration_source.get(), "Reported seconds")
+        self.assertEqual(pane.metrics[2][0]["text"], "45.25 s")
+        self.assertEqual(pane.metrics[2][1]["text"], "Mean reported (2/3)")
+        self.assertEqual(values(pane.checks)[0][0:2], ("Cannot compare", "3"))
+        choose(pane.person, "Other")
+        self.assertEqual(pane.metrics[2][0]["text"], "—")
+        self.assertEqual(values(pane.weekly)[0][3], "—  (0/1)")
+        choose(pane.person, "First")
+        self.assertEqual(values(pane.weekly)[0][3], "45.25 s  (2/2)")
+        self.assertEqual(values(pane.checks)[0][1], "2")
+        self.assertFalse(self.errors)
 
     def test_refresh_replaces_snapshot_resets_filters_and_drops_data_on_error(self):
         with HistoryStore(self.path, create=True):

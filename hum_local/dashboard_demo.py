@@ -52,12 +52,15 @@ def _recording(day, person, brush, blocks, strength, template):
 def _recovered_report():
     """Exercise the real report writer without inferring any links to coach sessions."""
     fields = [
-        dict(assignedDate="2026-10-27", durationMs=96000, kmlJson=json.dumps({
+        dict(assignedDate="2026-10-27", durationMs=96000, duration=96,
+             createdByUserAt="2026-10-27T08:00:00Z", endDate="2026-10-27T08:01:36Z", kmlJson=json.dumps({
             "version": 1, "LoIncExt": {"expected_time": 50, "passes": []},
             "UpIncExt": {"expected_time": 50, "passes": [{"pass_datetime": 0, "effective_time": 32}]},
         })),
-        dict(assignedDate="2026-10-28", durationMs=104000),
-        dict(assignedDate="2026-10-29", durationMs=88000, kmlJson=json.dumps({
+        dict(assignedDate="2026-10-28", durationMs=104000, duration=103,
+             createdByUserAt="2026-10-28T08:00:00Z", endDate="2026-10-28T08:01:50Z"),
+        dict(assignedDate="2026-10-29", durationMs=88000, duration=88,
+             createdByUserAt="2026-10-29T08:00:00Z", endDate="2026-10-29T08:00:00Z", kmlJson=json.dumps({
             "version": 1, "UpIncExt": {"expected_time": 50, "passes": [{"pass_datetime": 0, "effective_time": 44}]},
         })),
     ]

@@ -8,6 +8,7 @@ from .consolidated_rows import STATES
 from .dashboard import average, weeks
 from .iphone_coach_history import CHECKUP_ENGINE
 from .legacy_history import ZONES
+from .reported_duration import seconds_text
 from .surfaces import SurfaceTime
 
 
@@ -18,6 +19,8 @@ MUTED = "#48645b"
 SURFACES = [SurfaceTime(z, None, None, None).surface for z in ZONES]
 PERIODS = ("All dates", "Latest 7 days", "Latest 30 days", "Latest 90 days", "Undated")
 SOURCES = {"Sessions": "Brush sessions", "Recovered": "Recovered reports"}
+SAVED = "Saved milliseconds"
+REPORTED = "Reported seconds"
 
 
 def mark_source(button, label, selected):
@@ -41,6 +44,10 @@ def _time(ms):
 
 def _percent(value):
     return "—" if value is None else f"{value:.1f}%"
+
+
+def _mean_us(value):
+    return _time(None if value is None else value / 1000)
 
 
 def _mean(records, field, formatter=_time):
@@ -90,6 +97,7 @@ class DashboardPane(tk.Frame):
     def __init__(self, root, datasets, open_rows):
         super().__init__(root, bg=PAPER)
         self.datasets = datasets
+        self.open_rows = open_rows
         self.buttons = {}
         sources = tk.Frame(self, bg=PAPER)
         sources.pack(fill="x")
@@ -106,8 +114,9 @@ class DashboardPane(tk.Frame):
         filters = tk.Frame(self, bg=PAPER)
         filters.pack(fill="x", pady=(10, 12))
         self.person_title = tk.Label(filters, text="Person", fg=MUTED, bg=PAPER)
+        self.brush_title = tk.Label(filters, text="Brush", fg=MUTED, bg=PAPER)
         for i, (widget, weight) in enumerate((
-                (self.person_title, 3), (tk.Label(filters, text="Brush", fg=MUTED, bg=PAPER), 3),
+                (self.person_title, 3), (self.brush_title, 3),
                 (tk.Label(filters, text="Period", fg=MUTED, bg=PAPER), 2))):
             widget.grid(row=0, column=i, sticky="w")
             filters.columnconfigure(i, weight=weight)
@@ -116,6 +125,8 @@ class DashboardPane(tk.Frame):
         for i, combo in enumerate((self.person, self.brush, self.period)):
             combo.grid(row=1, column=i, sticky="ew", padx=(0, 8))
             combo.bind("<<ComboboxSelected>>", self.update_results)
+        self.duration_source = ttk.Combobox(filters, state="readonly", width=10)
+        self.duration_source.bind("<<ComboboxSelected>>", self.update_results)
         self.reset = ttk.Button(filters, text="Reset", width=7, command=lambda: self.select(self.section))
         self.reset.grid(row=1, column=3, padx=(0, 8))
         self.open = ttk.Button(filters, text="View records", command=lambda: open_rows(self.section, self.records))
@@ -152,7 +163,7 @@ class DashboardPane(tk.Frame):
         self.tabs.add(surfaces, text="  Surface times  ")
         self.people_note = ttk.Label(people)
         self.people_note.pack(anchor="w", pady=(0, 6))
-        self.by_person = _table(people, (210, 76, 100, 100, 130, 130))
+        self.by_person = _table(people, (200, 76, 103, 103, 170, 130))
         self.by_person.bind("<Double-1>", self._choose_person)
         self.by_person.bind("<Return>", self._choose_person)
         top = ttk.Frame(weekly)
@@ -164,11 +175,22 @@ class DashboardPane(tk.Frame):
         self.zone.bind("<<ComboboxSelected>>", self._trend)
         self.hint = ttk.Label(top)
         self.hint.pack(side="left")
-        self.weekly = _table(weekly, (112, 72, 96, 150, 140, 140))
+        self.weekly = _table(weekly, (112, 72, 96, 170, 140, 140))
         self.legend = ttk.Label(surfaces)
         self.legend.pack(anchor="w", pady=(0, 6))
         self.surfaces = _table(surfaces, (205, 110, 192, 120, 90))
         self.surfaces.column(2, anchor="w")
+        if "Recovered" in datasets:
+            self.check_tab = ttk.Frame(self.tabs, padding=8)
+            bar = ttk.Frame(self.check_tab)
+            bar.pack(fill="x", pady=(0, 6))
+            self.inspect = ttk.Button(bar, text="View group", command=self._inspect, state="disabled")
+            self.inspect.pack(side="right")
+            ttk.Label(bar, text="Interval = end minus creation. Compare with reported seconds.").pack(side="left")
+            self.checks = _table(self.check_tab, (180, 70, 153, 146, 157, 124))
+            self.checks.bind("<<TreeviewSelect>>", self._check_selection)
+            self.checks.bind("<Return>", self._inspect)
+            self.checks.bind("<Double-1>", self._inspect)
         self.select(next((key for key in self.buttons if datasets[key].records), next(iter(self.buttons))))
 
     def set_status(self, text):
@@ -195,6 +217,23 @@ class DashboardPane(tk.Frame):
             f"Model estimates · {CHECKUP_ENGINE} · Brush clock in UTC" if self.model else
             "Colgate report measurements · Saved calendar dates · May overlap brush sessions"))
         self.person_title.configure(text="Person" if self.model else "Saved name")
+        self.brush_title.configure(text="Brush" if self.model else "Duration source")
+        if self.model:
+            self.duration_source.grid_remove()
+            self.brush.grid()
+            if "Recovered" in self.datasets and str(self.check_tab) in self.tabs.tabs():
+                self.tabs.forget(self.check_tab)
+        else:
+            self.tabs.add(self.check_tab, text="  Duration check  ")
+            self.brush.grid_remove()
+            self.duration_source.grid(row=1, column=1, sticky="ew", padx=(0, 8))
+            sources = []
+            if any(r.duration_ms is not None for r in self.dataset.records):
+                sources.append(SAVED)
+            if any(r.duration_check.reported_us is not None for r in self.dataset.records):
+                sources.append(REPORTED)
+            self.duration_source.configure(values=sources or ["Unavailable"])
+            self.duration_source.current(0)
         self.tabs.tab(0, text="  People  " if self.model else "  Saved names  ")
         self.people_note.configure(text="Double-click a row to filter. " + (
             "Assignments reflect the recorded history." if self.model else
@@ -235,15 +274,17 @@ class DashboardPane(tk.Frame):
         if ambiguous := sum(r.ambiguous for r in rows):
             flags.append(f"Conflicting surface results excluded {ambiguous}")
         self.flags.configure(text="     ·     ".join(flags))
-        duration, timed = average(r.duration_ms for r in rows)
+        self.show_reported = not self.model and self.duration_source.get() == REPORTED
+        self.mean_label = "Mean motor" if self.model else ("Mean reported" if self.show_reported else "Mean saved")
+        duration, timed = average(self._duration_ms(r) for r in rows)
         coverage, scored = average(r.coverage for r in rows)
         measured = sum(bool(r.times) for r in rows)
         labels = [
             (str(n), "Brush sessions" if self.model else "Recovered rows"),
-            (f"{measured} / {n}", "With estimates" if self.model else "With measurements"),
-            (_time(duration), ("Mean motor" if self.model else "Mean saved") + f" ({timed}/{n})"),
+            (f"{measured} / {n}", "With estimates" if self.model else "With surface times"),
+            (_time(duration), f"{self.mean_label} ({timed}/{n})"),
             (_percent(coverage), f"Mean coverage ({scored}/{n})") if self.model else
-            (str(n - measured), "No usable times"),
+            (str(n - measured), "No surface times"),
         ]
         for (value, caption), (text, label) in zip(self.metrics, labels):
             value.configure(text=text)
@@ -252,6 +293,46 @@ class DashboardPane(tk.Frame):
         self.groups = weeks(rows)
         self._trend()
         self._surfaces()
+        if not self.model:
+            self._check_durations()
+
+    def _duration_ms(self, row):
+        if self.show_reported:
+            us = row.duration_check.reported_us
+            return None if us is None else us / 1000
+        return row.duration_ms
+
+    def _check_durations(self):
+        self.check_groups = defaultdict(list)
+        for row in self.records:
+            self.check_groups[row.duration_check.group].append(row)
+        groups = sorted(self.check_groups.items(), key=lambda item: -len(item[1]))
+        results = []
+        for name, records in groups:
+            checks = [r.duration_check for r in records]
+            deltas = [c.difference_us for c in checks if c.difference_us is not None]
+            difference = "—"
+            if deltas:
+                difference = seconds_text(min(deltas))
+                if min(deltas) != max(deltas):
+                    difference += " to " + seconds_text(max(deltas))
+            results.append((name, len(records),
+                            _mean(checks, lambda c: c.reported_us, _mean_us),
+                            _mean(checks, lambda c: c.elapsed_us if c.elapsed_us is not None and c.elapsed_us >= 0
+                                  else None, _mean_us),
+                            difference, max((r.day for r in records if r.day), default="—")))
+        _fill(self.checks, ("Timestamp comparison", "Rows", "Mean reported", "Mean interval",
+                            "Interval − reported", "Last dated"), results)
+        self._check_selection()
+
+    def _check_selection(self, event=None):
+        self.inspect.configure(state="normal" if self.checks.selection() else "disabled")
+
+    def _inspect(self, event=None):
+        selection = self.checks.selection()
+        if selection and not self.model:
+            name = self.checks.item(selection[0], "values")[0]
+            self.open_rows("Recovered", self.check_groups[name])
 
     def _people(self):
         groups = defaultdict(list)
@@ -275,13 +356,12 @@ class DashboardPane(tk.Frame):
             self.update_results()
 
     def _headings(self):
-        return ("With times", "Mean motor" if self.model else "Mean saved",
-                "Mean coverage" if self.model else "No usable times")
+        return ("With times", self.mean_label, "Mean coverage" if self.model else "No surface times")
 
     def _metrics(self, records):
         n = len(records)
         timed = sum(bool(r.times) for r in records)
-        return (f"{timed}/{n}", _mean(records, lambda r: r.duration_ms),
+        return (f"{timed}/{n}", _mean(records, self._duration_ms),
                 _mean(records, lambda r: r.coverage, _percent) if self.model else f"{n - timed}/{n}")
 
     def _trend(self, event=None):

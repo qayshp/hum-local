@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from statistics import mean
 
 from .consolidated_rows import STATES, _people, saved_day
+from .reported_duration import DurationCheck, compare
 from .surfaces import surface_times
 
 
@@ -20,6 +21,7 @@ class Record:
     coverage: int | None = None
     candidate: bool = False
     ambiguous: bool = False
+    duration_check: DurationCheck = DurationCheck()
 
 
 @dataclass
@@ -90,7 +92,8 @@ def recovered(view):
         rows.append(Record(key, next(iter(days)) if len(days) == 1 else None,
                            next(iter(names)) if len(names) == 1 else "review", None,
                            next(iter(durations)) if len(durations) == 1 else None,
-                           times[0] if agreed else {}, ambiguous=not agreed))
+                           times[0] if agreed else {}, ambiguous=not agreed,
+                           duration_check=compare(versions.values())))
     return Dataset(rows, people, {})
 
 

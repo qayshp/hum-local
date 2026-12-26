@@ -17,6 +17,7 @@ The demo creates a temporary SQLite database from fictional inputs, opens the da
 3. Return to **Dashboard**, choose **Reset**, then select **Needs review** under **Person**. **View records** shows both competing decisions. Neither person receives that session in their own totals.
 4. Reset and open **Weekly trends**. The newest week has two sessions and two estimates, averaging 80.0% coverage. The oldest has three sessions and two estimates, averaging 45.5%. Choose a surface to see how its mean changed.
 5. Switch to **Recovered reports** and **Surface times**. Two of the three rows contain measurements. The lower front teeth, outer surface, have a recorded zero in one row. The other two omit it. The upper front teeth, outer surface, average 3.80 seconds across two rows.
+6. Change **Duration source** from **Saved milliseconds** to **Reported seconds**. The fictional mean changes from 96.00 to 95.67 seconds. In **Duration check**, select **Identical timestamps** and choose **View group**. One report has a duration of 88 seconds even though its creation and end times are equal.
 
 ## Open an existing collection
 
@@ -34,11 +35,25 @@ In current source, choose **History…** in disconnected Family Coach, select an
 | Brush sessions | One recognized recording on a confirmed handle group, regardless of receipt count | Motor duration comes from the frame. Coverage and surface times are saved estimates from the supported Colgate Connect Android 2.27.0 ARM64 engine. The dashboard runs no model. Distinct competing scores exclude the session from model means. Its motor time and all score details remain available. |
 | Recovered reports | One upstream Realm row within its installation, even with multiple reports | Saved duration and decoded effective surface times are reported separately. A saved name is a label within the installation. No handle link or percentage is inferred. The calendar day uses the assigned date, then the creation date, then the end date, preserving the date as written. The details retain the original fields. |
 
-When recovered versions differ, the dashboard checks the name, day, duration and set of effective surface times independently. Conflicting names have their own filter. A disagreement on the day leaves it undated. A disagreement on duration or the set of times excludes that value or set from its means. **View records** retains each version and its source digest.
+When recovered versions differ, the dashboard checks the name, day, each duration field and set of effective surface times independently. Conflicting names have their own filter. A disagreement on the day leaves it undated. A disagreement on a duration or the set of times excludes that value or set from its means. **View records** retains each version and its source digest.
 
 **With times** counts entries with at least one usable numeric effective surface time, including zero. Means weight each eligible entry once. Parentheses give contributors over all entries in the row or selection. A dash means no available value. Each of the 16 surfaces has its own contributor count. **Unavailable** includes missing values and excluded conflicts. Bars compare mean times within the current selection and rescale when the selection changes.
 
 Recovered reports, live observations and recordings may describe the same brushing. The dashboard never adds these sources together. Live observations, unrecognized inputs and import warnings remain in History. Sync, pending work and backup status cannot be established from this snapshot. Viewing, filtering and refreshing are read-only and require no background connection.
+
+## Check reported duration
+
+Choose **Recovered reports**. The duration selector replaces the brush selector because these reports carry no confirmed handle link. **Saved milliseconds** uses `duration_ms` from `durationMs` and is the default when available. **Reported seconds** interprets the preserved `reported_duration` text from Colgate's `duration` as seconds. It becomes the default when the report only has that field. The [iPhone evidence](ios-local-history.md#what-a-real-backup-yielded) supports that interpretation for the tested recovery. The source has no explicit unit for this field.
+
+Choose one source for the summary, per-person table and weekly trends. Each mean gives the contributing count over the selection. There is no substitution from the other field when a value is missing. Plain nonnegative decimals with up to 19 integer digits and six fractional digits qualify. Zero counts. Unsupported text stays in the details. History displays saved milliseconds when present, otherwise a labeled reported duration. No export or database migration is needed.
+
+**Duration check** always compares reported seconds with the interval from `created_by_user_at` to `end_date`, even when you select **Saved milliseconds**. Comparisons use the original time offsets at microsecond precision before display rounding. The assigned calendar day only controls dates and filters.
+
+- **Exact match** includes two measured zeros. **Identical timestamps** isolates positive durations with a zero interval.
+- A longer interval is split at one second. A positive interval below the report is **Shorter interval**. The difference column shows the minimum and maximum of interval minus reported seconds.
+- **End before start** flags a reversed interval and excludes it from interval means. **Cannot compare** covers missing or unparseable values and disagreement between versions. Each input must agree independently. The reader never combines a start from one version with an end supplied only in another.
+
+Select a group and choose **View group** to inspect the original evidence. A timestamp difference alone does not establish a pause, a clock error or active motor time. Surface time is another independent measurement. The dashboard never uses either as a replacement for duration.
 
 ## Review one session in Family Coach
 
@@ -69,6 +84,7 @@ Both views retain the two sessions at every step. Only the 16-second session has
 
 ```powershell
 python -B -Werror -m unittest discover -s tests -p "test_dashboard*.py" -v
+python -B -Werror -m unittest discover -s tests -p "test_reported_duration.py" -v
 python -B -Werror -m unittest discover -s tests -p "test_consolidated*.py" -v
 python -B -Werror -m unittest discover -s tests -p "test_assignment_review.py" -v
 python -B -Werror -m unittest discover -s tests -p "test_consolidation.py" -v
@@ -87,3 +103,5 @@ On December 26, 2026, the local correction changes based on `42ca0dd` passed fiv
 After including [the scoped reader](scoped-dashboard.md) at `cb9e6a0`, the combined Windows suite with the local corrections ran 590 tests with warnings treated as errors. It passed 589 and skipped the sync test that replaces an open SQLite file on Windows. The scoped reader is a separate read-only window.
 
 The Surface [local review change](https://github.com/qayshp/hum-local/commit/f97bf91c79bd54e13b68833023beaba81d935805) passed all 590 tests without skips on the Mac. A subsequent synthetic Mac demo exercised a confirmed correction using a simulated confirmation response. The selected person went from five to six sessions and the total remained 12. On macOS the native button surface could hide the white selected label. A visual check on Tk 9.0 confirmed readable system text and a checkmark on the selected source in both dashboard views.
+
+On December 26, 2026, the reported-duration changes based on `3b95d00` passed all 29 focused duration, dashboard and consolidated viewer tests on Windows 11 ARM64 (CPython 3.12.10, Tk 8.6) and macOS ARM64 (CPython 3.14.11, Tk 9.0). The full Windows suite passed 610 tests and skipped one open-file replacement test. Synthetic checks included distinct sources, measured zeros, malformed inputs, conflicting versions, time offsets and exact interval categories. A separate private Mac check compared the displayed profile means against an independent calculation from the original report, verified the filtered group IDs and confirmed identical database bytes after viewing. The data, screenshots and household totals remain outside Git.

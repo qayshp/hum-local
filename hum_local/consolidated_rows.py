@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
+from .reported_duration import compare, seconds_text
 from .surfaces import SurfaceTime, surface_times
 
 
@@ -10,7 +11,7 @@ MISSING = "—"
 STATES = {"unknown": "Unknown", "unassigned": "Unassigned", "review": "Needs review"}
 HEADINGS = {
     "Sessions": ("Brush time (UTC)", "Person", "Motor time", "Model coverage", "Receipts"),
-    "Recovered": ("Saved date", "Saved person", "Saved time", "Surface data", "Reports"),
+    "Recovered": ("Saved date", "Saved person", "Duration", "Surface data", "Reports"),
     "Live observations": ("Observed (UTC)", "Person", "Motor time", "Brush", "Reports"),
     "Sources": ("Installation", "Input type", "Version", "Warnings", "Size"),
 }
@@ -116,15 +117,28 @@ def saved_day(row):
 
 def _recovered(row):
     day = saved_day(row)
-    duration = _ms(row.get("duration_ms"))
+    saved = row.get("duration_ms")
+    check = compare([row])
+    duration = _duration(saved)
     person = row.get("person") or MISSING
     status = row["coverage_status"]
-    lines = [f"Realm row {row['realm_row']}   ·   {person}   ·   Saved duration {duration}"]
+    lines = [f"Realm row {row['realm_row']}   ·   {person}"]
+    if saved is not None:
+        lines.append(f"Saved duration · {_ms(saved)}")
+    if check.reported_us is not None:
+        if saved is None:
+            duration = seconds_text(check.reported_us) + " reported"
+        lines.append(f"Reported duration · {row['reported_duration']} s (interpreted as seconds)")
+    elif row.get("reported_duration") is not None:
+        lines.append(f"Reported duration (unparsed) · {row['reported_duration']}")
+    if check.elapsed_us is not None:
+        lines.append(f"End minus creation · {seconds_text(check.elapsed_us)}   ·   {check.group}")
+        if check.difference_us is not None:
+            lines.append(f"Interval minus reported duration · {seconds_text(check.difference_us)}")
     if profile := row.get("profile"):
         lines.append(f"Saved profile ({profile['type']}) · {profile['value']}")
     for field, label in (("created_by_user_at", "Created"), ("assigned_date", "Assigned date"),
                          ("end_date", "End date"), ("reported_timestamp", "Reported timestamp"),
-                         ("reported_duration", "Reported duration (unit unknown)"),
                          ("reported_checkup_average", "Reported average (scale unknown)")):
         if row.get(field) is not None:
             lines.append(f"{label} · {row[field]}")
@@ -132,7 +146,7 @@ def _recovered(row):
     for s in row["surfaces"]:
         lines.append(_surface(SurfaceTime(s["zone"], s.get("effective_ms"),
                                           s.get("expected_ms"), s.get("pass_count"))))
-    return (day.isoformat() if day else MISSING, person, _duration(row.get("duration_ms")), status), lines
+    return (day.isoformat() if day else MISSING, person, duration, status), lines
 
 
 def _observed(entry, people):
