@@ -1,6 +1,26 @@
 # Shared family history and private preservation
 
-**Proposal, December 25, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. The shared database, catalog, synchronization and dashboard described here are future work.
+**Proposal with offline prototypes, December 25, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. The database, automatic synchronization and dashboard remain future work.
+
+## Try the prototypes
+
+Phases 1, 3 and 6 share a [versioned manifest](../hum_local/shared_manifest.py). The family and research examples run independently from the repository root with Python 3.11 or later. They use only the standard library and synthetic inputs.
+
+```sh
+python -B -S -m hum_local.shared_history
+python -B -S -m hum_local.artifact_catalog
+python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history.py tests/test_artifact_catalog.py
+```
+
+| Prototype | What to expect | Next check |
+| --- | --- | --- |
+| [Family model](shared-history-model.md) | Five receipts grouped into three recordings using two original files. One live observation awaits review. | Import [two real-format synthetic exports](#first-offline-experiment) in both orders under [#13](https://github.com/qayshp/hum-local/issues/13). |
+| [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | Rebuild on a second computer and compare the copy history with the original host offline. |
+| [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore both collections separately from an earlier generation. | Repeat on an independent host. The current drill is temporary and runs on one computer. |
+
+All three work on in-memory exports. The recovery drill also writes disposable files. Nothing here enrolls a device, reads personal history or starts a server. No existing client has switched formats.
+
+Each collection consists of UTF-8 JSON and the exact set of included originals. The envelope requires `format` equal to `hum-local-collection`, integer `version` 1, an expected `kind` of `family` or `research`, and a `payload` object. Each original has a lowercase `sha256` and byte length `size`. Repeated references can share bytes within the collection. Readers reject duplicate JSON fields, unsupported versions, mismatched collection kinds and missing, changed or extra objects. These checks establish internal consistency. Proof of origin and access control require separate evidence.
 
 ## Roadmap
 
@@ -15,7 +35,7 @@ Track progress and acceptance criteria in the linked issues. Some phases can pro
 | [5 · Family dashboard · #16](https://github.com/qayshp/hum-local/issues/16) | Show consistent counts, measurements, trends and assignments to authorized viewers. | Prototype on phase 2 data. Check access and convergence with phase 4. |
 | [6 · Backup and disaster recovery · #17](https://github.com/qayshp/hum-local/issues/17) | Restore onto a clean host without the original Mac or service. | **Begin alongside phase 1.** Extend the recovery drill as each store becomes available. |
 
-## What works today
+## Existing clients
 
 | Starting point at [`2bb04b1`](https://github.com/qayshp/hum-local/commit/2bb04b1b91e36fa1575a502f4cc06e5944ebdc82) | Gap to address |
 | --- | --- |

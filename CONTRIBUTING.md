@@ -34,6 +34,7 @@ At the [documented checkpoint](docs/project-handoff.md#reproduce-the-software-ch
 | Original recordings and scores | [Decoder](hum_local/stored_file.py), [archive](hum_local/history_archive.py), [surfaces](hum_local/surfaces.py) | [Stored formats](docs/stored-files.md), [legacy](docs/legacy-history.md), [coverage](docs/native-coverage.md) |
 | Recover saved history | [Backup selection](hum_local/ios_backup.py) → [recovery](hum_local/ios_recover.py) → [Realm reader](tools/ios-realm/read.mjs) → [report](hum_local/ios_history_report.py), or [Android Room](hum_local/android_room.py) | [iPhone recovery](docs/ios-local-history.md), [Android and email](docs/export-fields.md), [other sources](docs/retirement.md#recover-history-from-what-you-have) |
 | Desktop and family attribution | [Coach](hum_local/coach.py), [timeline](hum_local/timeline.py), [collection](hum_local/history_collection.py), [viewer](hum_local/history_viewer.py) | [Family timeline](README.md#keep-a-family-timeline), [Windows](docs/windows-quickstart.md) |
+| Shared history prototypes | [Manifest](hum_local/shared_manifest.py), [family](hum_local/shared_history.py), [research](hum_local/artifact_catalog.py), [rehearsal](hum_local/recovery_drill.py) | [Synthetic checks](docs/shared-history.md#try-the-prototypes), [recovery drill](docs/recovery-drill.md) |
 | iOS app | [CoachModel](ios/HumCoach/CoachModel.swift), [portable backup](ios/HumCoach/PortableHistory.swift), [recovered reports](ios/HumCoach/RecoveredHistoryView.swift) | [Hum Coach](docs/iphone-coach.md). The two history formats have separate import and export paths. |
 | Android app and research | [Builder](tools/android-model-lab/build.py), [coach](tools/android-model-lab/CoachActivity.java), [import checks](tools/android-model-lab/CoachArchive.java) | [Standalone preview](docs/android-standalone-coach.md), [diagnostic scorer](docs/android-offline-scorer.md), [independent estimates](docs/independent-zones.md) |
 
@@ -41,10 +42,10 @@ At the [documented checkpoint](docs/project-handoff.md#reproduce-the-software-ch
 
 Run `python -m venv .venv` with your chosen interpreter. Choose a new path if that environment already exists. On macOS and Linux, activate it with `. .venv/bin/activate`. On Windows, use PowerShell to run `.\.venv\Scripts\Activate.ps1`. Dependency installation needs network access or a prepared cache.
 
-- **Python** — `python -m pip install .` installs the [base package](pyproject.toml) and Bleak. Run `python -m hum_local demo` for a simulated two-minute motor goal. For targeted tests see the [state inspector example](docs/project-handoff.md#start-issue-3-without-hardware). The [full suite](docs/project-handoff.md#reproduce-the-software-checks) also needs Tk, a display, the encrypted-backup extra and research packages. It passed on Python 3.14 on macOS and 3.12 on Windows ARM64. These pins describe the test environment. The CLI alone has fewer dependencies.
+- **Python** — `python -m pip install .` installs the [base package](pyproject.toml) and Bleak. Run `python -m hum_local demo` for a simulated two-minute motor goal. For targeted tests see the [state inspector example](docs/project-handoff.md#start-issue-3-without-hardware). To run the [full suite](docs/project-handoff.md#reproduce-the-software-checks) without optional skips, use Tk, a display, both extras and the research packages below. The pins describe the test environment. The CLI alone has fewer dependencies.
 
 ```sh
-python -m pip install '.[ios-backup]' numpy==2.5.5 scikit-learn==1.8.0
+python -m pip install '.[ios-backup,recovery-drill]' numpy==2.5.5 scikit-learn==1.8.0 ecdsa
 python -m unittest discover -s tests -v
 ```
 
