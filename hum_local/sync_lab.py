@@ -381,12 +381,16 @@ class Client(_Journal):
     def _append(self, action, body):
         with self._write():
             events, confirmed, _ = self._read()
-            key = str(uuid4())
-            seq = sum(e["phone"] == self.phone for e in events) + 1
-            events.append(dict(id=key, phone=self.phone, base=confirmed,
-                               sequence=seq, action=action, body=body))
-            self._commit(events, confirmed)
-            return key
+            return self._queue(events, confirmed, action, body)
+
+    def _queue(self, events, confirmed, action, body):
+        """Append under the caller's write lock. The confirmed cursor stays put."""
+        key = str(uuid4())
+        seq = sum(e["phone"] == self.phone for e in events) + 1
+        events.append(dict(id=key, phone=self.phone, base=confirmed,
+                           sequence=seq, action=action, body=body))
+        self._commit(events, confirmed)
+        return key
 
     def capture(self):
         return self._append("capture", _capture(self.phone))
@@ -397,6 +401,31 @@ class Client(_Journal):
     def assign(self, receipt, person, review, *, replaces=()):
         return self._append("assign", dict(receipt=receipt, person=person,
                                            review=review, replaces=list(replaces)))
+
+    def review_assignment(self, receipt, person, *, review, replaces, expected_revision):
+        """Queue one confirmed correction against the full view the reviewer saw."""
+        with self._write():
+            events, confirmed, _ = self._read()
+            view = _replay(events)[2]
+            _check(type(expected_revision) is str and expected_revision == HistoryStore.revision(view),
+                   "History changed. Refresh and review the session again.")
+            session = next((s for s in view["sessions"].values() if receipt in s["receipts"]), None)
+            _check(session is not None, "Assignment needs a recognized recording")
+            _check(person is None or (type(person) is str and person in view["people"]), "Unknown person")
+            _check(session["attribution"] in ("unknown", "review") or person != session["person"],
+                   "Choose a different assignment")
+
+            # The same recording can carry decisions from several matched receipts.
+            # Only the decisions visible locally can be superseded. A concurrent
+            # offline choice remains independent when the relay merges the logs.
+            edits = {key: d for key, d in view["decisions"].items()
+                     if d["kind"] == "assign" and d["receipt"] in session["receipts"]}
+            active = edits.keys() - {key for d in edits.values() for key in d["replaces"]}
+            _check(type(replaces) in (list, tuple) and len(replaces) == len(active)
+                   and all(type(key) is str for key in replaces) and set(replaces) == active,
+                   "Review all active decisions for this session")
+            body = dict(receipt=receipt, person=person, review=review, replaces=list(replaces))
+            return self._queue(events, confirmed, "assign", body)
 
     def snapshot(self):
         return _replay(self._read()[0])[2]
