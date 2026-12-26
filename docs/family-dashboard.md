@@ -66,7 +66,11 @@ Use this option only if you can view and change the **full local family database
 
 Only a confirmed save opens the database for writing. Inside one SQLite write transaction the store rebuilds the view, checks it against the snapshot you reviewed (including decision order), then appends one timestamped decision. Changes since opening the view, even a new source elsewhere in the database, require fresh review. The dialog will not automatically retry. The decision cites all active assignment decisions across the recording's confirmed receipts. Originals, earlier decisions, measurement sources and the session total survive. The demo's **Needs review** example gives Robin six sessions instead of five if you choose Robin. The overall count stays at 12.
 
-This changes the local assignment of one recording only. It cannot edit a recovered report, a live observation, a roster default, a brush or a sync service. Corrections on a restricted client and synchronization of these local decisions remain separate work in [#16](https://github.com/qayshp/hum-local/issues/16).
+This changes the local assignment of one recording only. It cannot edit a recovered report, a live observation, a roster default, a brush or a sync service. A file has no enrollment or sync queue. The [restricted dashboard](scoped-dashboard.md) remains read-only.
+
+## Review a pending assignment
+
+In the [two-client demo](sync-conflict.md#try-a-correction-in-family-coach), the same dialog reads from a full client's journal. A confirmed save queues one decision there. Choose **Sync both** to exchange changes. **Pending 0** can coexist with **Needs review 1** when both uploads arrived and the reviewers disagreed. Check the [status footer](sync-status.md#what-the-footer-means) for the selected client's last successful exchange and whether a backup covers the current journal. This [Phase 5](https://github.com/qayshp/hum-local/issues/16) prototype accepts only its own synthetic household.
 
 ## Compare two synchronized clients
 
@@ -78,7 +82,7 @@ The [comparison test](../tests/test_sync_dashboard.py) requires the [recovery-dr
 | 6 · One client confirmed the assignment offline and the other cleared it, then both reconnected | 1 | 0 | 1 |
 | 7 · A reviewer restored the original assignment and cited both decisions | 1 | 1 | 0 |
 
-Both views retain the two sessions at every step. Only the 16-second session has a model estimate (8% coverage and 16 surface times). Its score stays in the household totals throughout the dispute. The original competing decisions remain in each database after review. The experiment exercises the in-process relay and the dashboard's data model. The local review dialog has no connection to that relay.
+Both views retain the two sessions at every step. Only the 16-second session has a model estimate (8% coverage and 16 surface times). Its score stays in the household totals throughout the dispute. The original competing decisions remain in each database after review. The experiment exercises the in-process relay and the dashboard's data model. This comparison builds decisions directly. The separate [Mac and Windows trial](sync-conflict.md#mac-to-windows-confirmation) drives the review dialog on both computers.
 
 ## Verification
 

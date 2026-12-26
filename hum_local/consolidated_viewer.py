@@ -31,10 +31,13 @@ def choose_database(parent, *, allow_review=False):
         return ConsolidatedViewer(tk.Toplevel(parent), Path(path), allow_review=allow_review)
 
 
-def _read(path, result, allow_review):
+def _read(path, result, allow_review, *, journal=None):
     try:
-        with HistoryStore(path, read_only=True) as store:
-            snapshot = store.snapshot()
+        if journal is None:
+            with HistoryStore(path, read_only=True) as store:
+                snapshot = store.snapshot()
+        else:
+            snapshot = journal.snapshot()
         datasets = {"Sessions": sessions(snapshot), "Recovered": recovered(snapshot)}
         reviews = review_data(snapshot) if allow_review else None
         result.put(((history_rows(snapshot), datasets, reviews), None))
@@ -43,9 +46,14 @@ def _read(path, result, allow_review):
 
 
 class ConsolidatedViewer:
-    def __init__(self, root, path, *, dashboard=False, allow_review=False):
+    def __init__(self, root, path=None, *, dashboard=False, allow_review=False,
+                 journal=None, status_provider=None):
+        if (path is None) == (journal is None) or (journal is None and status_provider is not None):
+            raise ValueError("Choose a file or an explicit journal client")
         self.root = root
         self.path = path
+        self.journal = journal
+        self.status_provider = status_provider
         self.tables = {}
         self.shown = []
         self.section = "Sessions"
@@ -57,7 +65,8 @@ class ConsolidatedViewer:
         self.page = 0
         self.search = tk.StringVar(root)
         self.status = tk.StringVar(root)
-        root.title(f"Hum Local · Family history · {path.name}")
+        label = path.name if journal is None else f"Synthetic client {journal.phone}"
+        root.title(f"Hum Local · Family history · {label}")
         root.configure(bg=PAPER)
         root.geometry("1040x720")
         root.minsize(760, 520)
@@ -75,6 +84,11 @@ class ConsolidatedViewer:
         self.toggle.pack(side="right")
 
         self.history = tk.Frame(root, bg=PAPER)
+        if self.journal is not None:
+            self.journal_note = tk.Label(self.history, bg=PAPER, fg=MUTED, anchor="w", justify="left")
+            self.journal_note.pack(side="bottom", fill="x", padx=20, pady=(0, 10))
+            self.journal_note.bind("<Configure>", lambda e: self.journal_note.configure(
+                wraplength=max(1, e.width - 4)))
         tabs = tk.Frame(self.history, bg=PAPER)
         tabs.pack(fill="x", padx=20)
         self.buttons = {}
@@ -167,6 +181,13 @@ class ConsolidatedViewer:
         self.status.set("Checking history…")
         self.note.configure(text="Validating sources and saved decisions…")
         result = SimpleQueue()
+        if self.journal is not None:
+            # This small synthetic client owns its SQLite connection on the UI
+            # thread. Read the same journal that will receive the correction.
+            self.journal_note.configure(text="")
+            _read(None, result, self.allow_review, journal=self.journal)
+            self._finish(result)
+            return
         self.reader = Thread(target=_read, args=(self.path, result, self.allow_review), daemon=True)
         self.reader.start()
         self.pending = self.root.after(40, self._finish, result)
@@ -180,11 +201,14 @@ class ConsolidatedViewer:
         self.pending = None
         self.refresh_button.configure(state="normal")
         if error is not None:
-            self.status.set("Could not open database")
-            self.note.configure(text="Choose a consolidated SQLite database, or refresh after fixing the file.")
+            self.status.set("Could not open database" if self.journal is None else "Could not read client")
+            self.note.configure(text="Choose a consolidated SQLite database, or refresh after fixing the file."
+                                if self.journal is None else "Check the journal before trying again.")
             self._message(error)
             return
         self.tables, self.datasets, self.reviews = data
+        if self.journal is not None:
+            self.journal_note.configure(text=self._journal_status())
         if self.reviews:
             self.badge.configure(text="Review available")
         self.toggle.configure(state="normal")
@@ -203,20 +227,28 @@ class ConsolidatedViewer:
                     self.table.selection_set(str(offset))
                     self.table.focus(str(offset))
                     self.table.see(str(offset))
-                    self.note.configure(text="Decision saved. Originals and earlier decisions are preserved.")
+                    self.note.configure(text="Decision saved. Originals and earlier decisions are preserved."
+                                        if self.journal is None else "Decision saved locally. Pending sync.")
                     break
         if self.show_dashboard:
             self._present()
+
+    def _journal_status(self):
+        if self.status_provider is not None:
+            return self.status_provider.describe(self.journal)
+        return f"Pending changes {self.journal.pending}   ·   Last sync unknown   ·   Last backup unknown"
 
     def _review(self):
         selected = self.table.selection()
         if self.reviews and self.section == "Sessions" and selected and not self.show_dashboard:
             AssignmentDialog(self.root, self.path, self.shown[int(selected[0])], self.reviews,
-                             self._after_review)
+                             self._after_review, journal=self.journal)
 
     def _after_review(self, saved):
         self.search.set("")
         self.reload(saved)
+        if self.journal is not None:
+            self.root.event_generate("<<JournalReviewed>>" if saved else "<<JournalReviewFailed>>")
 
     def _switch(self):
         self.show_dashboard = not self.show_dashboard
@@ -228,6 +260,8 @@ class ConsolidatedViewer:
         if self.show_dashboard:
             if self.dashboard is None:
                 self.dashboard = DashboardPane(self.root, self.datasets, self._open_rows)
+            if self.journal is not None:
+                self.dashboard.set_status(self._journal_status())
             self.history.pack_forget()
             self.dashboard.pack(fill="both", expand=True, padx=20, pady=(0, 12))
             self.title.configure(text="Family dashboard")

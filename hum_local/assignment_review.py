@@ -1,4 +1,4 @@
-"""One reviewed, local correction to a recognized session in a full family database."""
+"""One confirmed correction to a recognized session in a full local view."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -71,9 +71,12 @@ def review_data(view):
 class AssignmentDialog(tk.Toplevel):
     """Require a fresh opt-in and confirmation for this session alone."""
 
-    def __init__(self, parent, path, row, data, refresh):
+    def __init__(self, parent, path, row, data, refresh, *, journal=None):
+        if (path is None) == (journal is None):
+            raise ValueError("Choose one assignment destination")
         super().__init__(parent, bg=PAPER)
         self.path, self.refresh = path, refresh
+        self.journal = journal
         self.key = row.record_id
         self.revision, labels, sessions = data
         self.session = sessions[self.key]
@@ -86,7 +89,8 @@ class AssignmentDialog(tk.Toplevel):
         self.columnconfigure(1, weight=1)
         self.rowconfigure(2, weight=1)
         stamp = f"{row.values[0]} (UTC)" if row.values[0] != MISSING else "Brush time unknown"
-        self.summary = f"{stamp}   ·   Motor time {row.values[2]}   ·   {path.name}"
+        target = path.name if journal is None else f"Synthetic client {journal.phone}"
+        self.summary = f"{stamp}   ·   Motor time {row.values[2]}   ·   {target}"
         tk.Label(self, text="Review assignment", bg=PAPER, fg=INK, font=("Segoe UI", 16, "bold")).grid(
             row=0, column=0, columnspan=2, sticky="w", padx=16, pady=(12, 0))
         tk.Label(self, text="One session only. Originals and prior decisions stay in the database.",
@@ -117,8 +121,9 @@ class AssignmentDialog(tk.Toplevel):
                 ("Reason", ttk.Entry(self, textvariable=self.reason))), start=3):
             tk.Label(self, text=title, bg=PAPER, fg=INK).grid(row=i, column=0, sticky="w", padx=16)
             field.grid(row=i, column=1, sticky="ew", padx=(0, 16), pady=4)
-        self.permission = ttk.Checkbutton(self, variable=self.authorized,
-                                          text="I have permission to change this full family database")
+        permission = ("I have permission to change this full family database" if journal is None else
+                      "Queue this correction for sharing with the synthetic household on the next sync")
+        self.permission = ttk.Checkbutton(self, variable=self.authorized, text=permission)
         self.permission.grid(row=6, column=0, columnspan=2, sticky="w", padx=16, pady=8)
         actions = tk.Frame(self, bg=PAPER)
         actions.grid(row=7, column=0, columnspan=2, sticky="ew", padx=16, pady=(0, 14))
@@ -153,20 +158,26 @@ class AssignmentDialog(tk.Toplevel):
         who = self.options[self.person.current()]
         reviewer, reason = self.reviewer.get().strip(), self.reason.get().strip()
         at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        destination = (f"Append one decision to this local database?\n{self.path.absolute()}"
+                       if self.journal is None else
+                       f"Save to client {self.journal.phone} now and share on the next sync?")
         if not messagebox.askyesno(
                 "Save this assignment?",
                 f"{self.summary}\nSession · {self.key}\n\n"
                 f"From · {self.current}\nTo · {self.person.get()}\n"
                 f"Active decisions to supersede · {len(self.session.active)}\n\n"
                 f"Reviewer · {reviewer}\nReview time · {at}\nReason · {reason}\n\n"
-                f"Append one decision to this local database?\n{self.path.absolute()}",
+                f"{destination}",
                 default=messagebox.NO, parent=self):
             return
         review = dict(by=reviewer, reason=reason, at=at)
         try:
-            with HistoryStore(self.path) as store:
-                store.assign(self.session.receipt, who, review=review, replaces=self.session.active,
-                             expected_revision=self.revision)
+            fields = dict(review=review, replaces=self.session.active, expected_revision=self.revision)
+            if self.journal is None:
+                with HistoryStore(self.path) as store:
+                    store.assign(self.session.receipt, who, **fields)
+            else:
+                self.journal.review_assignment(self.session.receipt, who, **fields)
         except (OSError, ValueError, sqlite3.Error, RecursionError, OverflowError, TypeError, KeyError) as exc:
             messagebox.showerror("Assignment not saved", f"{exc}\n\nReloading history.", parent=self)
             saved = None

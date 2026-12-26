@@ -22,7 +22,7 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. Exercise outage handling with independently retained grants. |
 | [Profile access](sync-permissions.md) | Narrow a grant without changing the key. Restore pre-change history under current restrictions. | Verify current permissions independently of the operator. |
 | [Lost client](sync-recovery.md) | Resume an encrypted queue on a fresh installation after revoking the lost enrollment. | [Windows recovered the queue](sync-transfer.md#first-mac-to-windows-transfer). Test separate custody of archives and keys. |
-| [Family Coach dashboard](family-dashboard.md#try-it-without-family-data) | Trace totals to evidence and append a reviewed local correction. | [Scoped reads passed on Windows](scoped-dashboard.md#first-mac-to-windows-trial). Check how to display stale and pending state. |
+| [Family Coach dashboard](family-dashboard.md#try-it-without-family-data) | Trace totals to evidence and append a reviewed local correction. | [Scoped reads](scoped-dashboard.md#first-mac-to-windows-trial) and [two offline reviewers](sync-conflict.md#mac-to-windows-confirmation) passed on Mac and Windows. Status history across restarts remains open. |
 
 The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
 
@@ -130,7 +130,9 @@ These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) imple
 
 The [desktop dashboard](family-dashboard.md) filters a complete local collection by person, handle and period. It shows dates, counts, trends and per-surface denominators. Undated, unassigned and disputed records stay visible. Saved report measurements and model estimates have separate views. The [two-client comparison](family-dashboard.md#compare-two-synchronized-clients) checks full-access snapshots at the same revisions before, during and after an assignment conflict.
 
-Do not give this file to a reader who may see only one profile. Filters only affect the display. The [restricted prototype](scoped-dashboard.md) receives only permitted sessions and builds its filters and details from them. It has no export or correction controls. The [full local review flow](family-dashboard.md#review-one-session-in-family-coach) preserves earlier decisions. Those corrections do not enter the sync journal. Pending edits, last successful sync and backup status also need integration. See [#16](https://github.com/qayshp/hum-local/issues/16).
+Do not give this file to a reader who may see only one profile. Filters only affect the display. The [restricted prototype](scoped-dashboard.md) receives only permitted sessions and builds its filters and details from them. It has no export or correction controls. The [full local review flow](family-dashboard.md#review-one-session-in-family-coach) preserves earlier decisions in the selected database. There is no automatic upload of that file.
+
+The [journal demo](sync-conflict.md) binds the review dialog to a synthetic full client instead. A single transaction appends a decision and queues it for explicit sync. Competing decisions remain visible until a reviewer supersedes both. The pending queue survives a journal reopen. The [last successful sync and verified backup](sync-status.md) are known only for the open client session. See [#16](https://github.com/qayshp/hum-local/issues/16).
 
 ### Independent recovery
 
