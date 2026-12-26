@@ -1,0 +1,37 @@
+# Restore a lost client on a second computer
+
+This [Phase 4](https://github.com/qayshp/hum-local/issues/15) and [Phase 6](https://github.com/qayshp/hum-local/issues/17) drill moves a [sealed client journal](sync-recovery.md) to a fresh worker with full household permission. It uses the [four-event synthetic household](sync-permissions.md#reproduce-the-test). The [restricted dashboard trial](scoped-dashboard.md) runs separately with a different worker and different keys. A restricted viewer must never receive this journal or its key.
+
+## Run with invented data
+
+From the source checkout, install Python 3.11+ and the [recovery-drill extra](../CONTRIBUTING.md#component-checks). First exercise the handoff in two processes on one computer.
+
+```sh
+python -B -Werror -m unittest tests/test_sync_transfer.py
+python -B -m hum_local.sync_trial --recovery-only
+```
+
+For an actual Windows replacement, use the [private Windows test workspace](sync-process.md#repeat-with-a-windows-peer) with matching source and dependencies. From the operator's checkout, substitute the trusted SSH alias and dedicated workspace basename below. Verify the worker's temporary directory is empty at completion.
+
+```sh
+python -B -m hum_local.sync_trial --recovery-only --windows-ssh test-host hum-trial-01
+```
+
+The [driver](../hum_local/sync_trial.py) checks the peer's module and fixture hashes before sending anything sensitive. These checks depend on a trusted peer and operator. No listener, sign-in, physical handle, display or existing database is required. Keep the private stream out of logs.
+
+## What the result establishes
+
+1. B knows four confirmed events. The relay commits B's next edit but B misses the reply. B records another edit offline. The relay has five events and B has two pending.
+2. B backs up the entire journal. The worker stages only the ciphertext and returns its SHA-256. The driver compares this against the original file before simulating the loss of B's directory. It revokes the original enrollment, issues a new one and checks that the old request fails.
+3. The operator [checks full permission and journal compatibility](sync-permissions.md#when-a-client-is-lost) locally. The test discards its local validation copy and local archive, rechecks access, then sends the recovery key separately. The worker restores from its staged file to an empty location with sharing disabled. A failed comparison stops here, before the worker receives the new enrollment.
+4. After another permission check, the worker receives its fresh enrollment, opts in and synchronizes twice. B must reach revision six with zero pending edits on the first exchange and stay there on the second. A synchronizes and must agree.
+
+Compare `restored` and `confirmed` in the JSON report **within one run**. The cursor and pending count change. SHA-256 values for the journal, projected history, portable ZIP and dashboard must stay identical. The [comparison](../hum_local/sync_transfer.py) builds a new Phase 2 database at each checkpoint, reopens it read-only and compares the dashboard rows and labels. Both views retain two sessions, three receipts and four decisions. The disputed 16-second session remains under review with its 8% model estimate and 16 surface times, including 14 zeros. The dashboard check covers data supplied to the viewer. It does not drive the window.
+
+## Verification and limits
+
+December 26, 2026, source based on `42ca0dd`, macOS 27.3 arm64. The local two-process drill and [six tests](../tests/test_sync_transfer.py) passed on CPython 3.11.18 and 3.14.11 with cryptography 51.0.1. Tests cover a mismatched archive acknowledgement, a grant narrowed just before key delivery, inconsistent dashboard evidence, conflicting permission writers and unexpected message order or paths.
+
+Review found that key preparation could outlive a permission check. The driver now prepares each message first, reserves the attached grant database against other writers and checks current access under that reservation through dispatch and acknowledgement. The bounded wait can delay a competing permission update. The lab assumes one trusted operator. Review also found that killing a worker at a rejected checkpoint could strand a plaintext file. The driver now signals end of input and allows cleanup before terminating a stuck worker. A test uses an independently located temporary directory to check cleanup. After a timeout or crash, inspect the isolated test directory before retiring it.
+
+The worker's copy survives the simulated client loss for this test only. Normal completion removes the temporary files. The same operator controls the relay, permissions and both keys. Keys travel in later messages over the same private connection. Permission checks cannot recall material already sent. Real offsite retention, independent key custody, recovery after losing the relay and operator, and use with personal records remain untested. For a stronger drill, retain the encrypted generation and key under [separate custody](recovery-drill.md#plan-for-an-independent-restore), restart from those copies and reconcile current permissions before releasing any restored history.

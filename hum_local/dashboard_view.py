@@ -83,6 +83,8 @@ class DashboardPane(tk.Frame):
         sources = tk.Frame(self, bg=PAPER)
         sources.pack(fill="x")
         for section, title in SOURCES.items():
+            if section not in datasets:
+                continue
             button = tk.Button(sources, text=title, relief="flat", bd=0, padx=10, pady=6,
                                command=lambda key=section: self.select(key))
             button.pack(side="left", padx=(0, 4))
@@ -156,7 +158,7 @@ class DashboardPane(tk.Frame):
         self.legend.pack(anchor="w", pady=(0, 6))
         self.surfaces = _table(surfaces, (205, 110, 192, 120, 90))
         self.surfaces.column(2, anchor="w")
-        self.select("Sessions" if datasets["Sessions"].records or not datasets["Recovered"].records else "Recovered")
+        self.select(next((key for key in self.buttons if datasets[key].records), next(iter(self.buttons))))
 
     def _resize(self, event):
         # Set wrapping from the available outer width, never the label's own

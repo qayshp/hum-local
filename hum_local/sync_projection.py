@@ -3,6 +3,7 @@
 from base64 import b64encode
 import json
 
+from . import scoped_dashboard
 from .consolidation_bundle import bundle_bytes
 from .surfaces import surface_times
 from .sync_lab import PROFILES, _replay
@@ -42,12 +43,14 @@ def select(events, profiles, *, resource, profile=None, session=None, revision=N
         return dict(zip_base64=b64encode(bundle_bytes(state, objects)).decode("ascii"))
 
     _require(revision is None)
-    if resource in ("sessions", "totals"):
+    if resource in ("sessions", "totals", "dashboard"):
         _require(session is None)
     else:
         _require(resource in ("session", "surfaces", "frame") and type(session) is str)
     _, objects, view = _replay(events)
     rows = _visible(view, profiles, profile)
+    if resource == "dashboard":
+        return scoped_dashboard.encode(rows, view["candidates"])
     if resource == "sessions":
         return dict(sessions=[_summary(key, row) for key, row in sorted(rows.items())])
     if resource == "totals":

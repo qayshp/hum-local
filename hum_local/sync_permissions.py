@@ -157,9 +157,14 @@ def read(client, relay, key, resource, **fields):
     """Exercise the scoped read route without touching a client's previous full copy."""
     if not client._read()[2]:
         raise PermissionError("Sharing disabled")
+    return query(relay.query, client.phone, key, resource, **fields)
+
+
+def query(exchange, phone, key, resource, **fields):
+    """A read-only peer needs an active grant and a channel, never a journal."""
     nonce = str(uuid4())
-    token = _encrypt(key, "query", client.phone, nonce=nonce, selection=dict(resource=resource, **fields))
-    reply = _decrypt(key, "result", client.phone, relay.query(client.phone, token))
+    token = _encrypt(key, "query", phone, nonce=nonce, selection=dict(resource=resource, **fields))
+    reply = _decrypt(key, "result", phone, exchange(phone, token))
     _fields(reply, "nonce result")
     _check(reply["nonce"] == nonce, "Unrelated response")
     return reply["result"]

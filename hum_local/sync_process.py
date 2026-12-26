@@ -25,11 +25,12 @@ except ModuleNotFoundError as exc:
     raise
 
 
-def windows_command(host, workspace):
+def windows_command(host, workspace, *, trial=False):
     """Use a known SSH alias and an existing, dedicated Windows PowerShell workspace."""
     for name in (host, workspace):
         if not name or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
             raise ValueError("Expected a simple host alias and workspace basename")
+    worker = "hum_local.sync_trial --worker" if trial else "hum_local.sync_peer"
     script = (
         "$ErrorActionPreference='Stop'; "
         f"$w=Join-Path $env:TEMP '{workspace}'; "
@@ -39,7 +40,7 @@ def windows_command(host, workspace):
         "$env:TEMP=Join-Path $w 'tmp'; $env:TMP=$env:TEMP; "
         "$env:TMPDIR=$env:TEMP; $env:HUM_SYNC_TMP=$env:TEMP; "
         "if (!(Test-Path -LiteralPath $env:TEMP -PathType Container)) {exit 2}; "
-        "& $py -B -s -u -X utf8 -m hum_local.sync_peer; exit $LASTEXITCODE"
+        f"& $py -B -s -u -X utf8 -m {worker}; exit $LASTEXITCODE"
     )
     return ["ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
             "-o", "ConnectTimeout=12", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
@@ -47,17 +48,17 @@ def windows_command(host, workspace):
 
 
 @contextmanager
-def _peer(command, root, run_id, key, *, resume):
+def _transport(command, root, *, trial=False):
+    """Validate the peer before the caller sends any disposable secrets."""
     env = os.environ.copy()
     if not command:
-        command = [sys.executable, "-B", "-u", "-m", "hum_local.sync_peer"]
+        worker = ["hum_local.sync_trial", "--worker"] if trial else ["hum_local.sync_peer"]
+        command = [sys.executable, "-B", "-u", "-m", *worker]
         env.update(TMPDIR=str(root), TEMP=str(root), TMP=str(root), HUM_SYNC_TMP=str(root))
     # Keep stdin and stdout private. No key, token or untrusted diagnostic goes
     # into command arguments, public evidence or error messages.
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env=env) as proc, ThreadPoolExecutor(1) as io:
-        interrupted = False
-
         def cut_stream(token):
             # Close stdin during the encrypted token, before the JSON line terminator.
             line = _encode(dict(action="accept", token=token))
@@ -72,22 +73,7 @@ def _peer(command, root, run_id, key, *, resume):
         def send(**data):
             return io.submit(transact, data).result(timeout=45)
 
-        def step(action, *, expect="ok", **fields):
-            nonlocal interrupted
-            if action == "cut":
-                _check(not resume, "Only cut the initial reply")
-                io.submit(cut_stream, fields["token"]).result(timeout=45)
-                interrupted = True
-                return
-            result = send(action=action, **fields)
-            if expect is None:
-                if action == "upload":
-                    _check(result.keys() == {"token"} and type(result["token"]) is str,
-                           "Expected an upload from B")
-                    return result["token"].encode("ascii")
-                return result
-            _check(result == {"status": expect}, f"Unexpected peer result for {action}")
-
+        timed_out = False
         try:
             info = io.submit(read_line, proc.stdout).result(timeout=45)
             local = environment()
@@ -97,17 +83,57 @@ def _peer(command, root, run_id, key, *, resume):
                    and all(re.fullmatch(r"[0-9][a-zA-Z0-9.+-]{0,30}", info[name])
                            for name in ("python", "sqlite", "cryptography", "bleak")),
                    "Unexpected peer platform")
-            ready = send(run=run_id, resume=resume, key=key.decode("ascii"))
-            _check(ready == {"status": "ready"}, "Peer failed to open journal")
-            yield step, info
-            if not interrupted:
-                step("finish" if resume else "pause", expect="closed")
+
+            def cut(token):
+                io.submit(cut_stream, token).result(timeout=45)
+
+            yield send, info, cut
+            if not proc.stdin.closed:
                 proc.stdin.close()
                 _check(proc.wait(timeout=15) == 0, "Peer exit failed")
+        except (TimeoutError, subprocess.TimeoutExpired):
+            timed_out = True
+            raise
         finally:
+            if proc.poll() is None and not timed_out:
+                # On a refused checkpoint allow the remote worker to leave its
+                # temporary directory via EOF. Killing SSH can strand plaintext.
+                try:
+                    proc.stdin.close()
+                    proc.wait(timeout=10)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
             if proc.poll() is None:
                 proc.kill()
                 proc.wait()
+
+
+@contextmanager
+def _peer(command, root, run_id, key, *, resume):
+    interrupted = False
+
+    def step(action, *, expect="ok", **fields):
+        nonlocal interrupted
+        if action == "cut":
+            _check(not resume, "Only cut the initial reply")
+            cut(fields["token"])
+            interrupted = True
+            return
+        result = send(action=action, **fields)
+        if expect is None:
+            if action == "upload":
+                _check(result.keys() == {"token"} and type(result["token"]) is str,
+                       "Expected an upload from B")
+                return result["token"].encode("ascii")
+            return result
+        _check(result == {"status": expect}, f"Unexpected peer result for {action}")
+
+    with _transport(command, root) as (send, info, cut):
+        ready = send(run=run_id, resume=resume, key=key.decode("ascii"))
+        _check(ready == {"status": "ready"}, "Peer failed to open journal")
+        yield step, info
+        if not interrupted:
+            step("finish" if resume else "pause", expect="closed")
 
 
 def _refused(operation):

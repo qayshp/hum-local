@@ -157,11 +157,18 @@ def default_checkup(record: dict) -> dict:
             raise ValueError("Default check-up scoring requires a version 1 session with all 16 zones.")
     else:
         rows = _processed_rows(_processed_payload(record, require_complete=True))
+    return checkup_from_times({row.zone: row.effective_ms for row in rows})
+
+
+def checkup_from_times(times):
+    """Apply the same default model to a complete set of effective milliseconds."""
+    if not isinstance(times, dict) or times.keys() != set(ZONES):
+        raise ValueError("Expected effective times for all 16 zones.")
     goal_ms = 5000
     per_zone = {}
-    for row in rows:
-        percent = (row.effective_ms * 100 + goal_ms // 2) // goal_ms
-        per_zone[row.zone] = min(100, percent)
+    for zone in ZONES:
+        percent = (_duration(times[zone], zone) * 100 + goal_ms // 2) // goal_ms
+        per_zone[zone] = min(100, percent)
     total = (sum(per_zone.values()) + len(ZONES) // 2) // len(ZONES)
     return {"zone_goal_ms": goal_ms, "coverage_percent": total, "zone_percent": per_zone}
 
