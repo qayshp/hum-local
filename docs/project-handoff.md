@@ -72,6 +72,8 @@ These reviews did not retest Android runtime behavior, authenticated services, p
 
 The linked issues hold acceptance criteria. Follow the latest status above any historical plans. Preserve the existing queue. A spare for [#11](https://github.com/qayshp/hum-local/issues/11) can already be configured. Reserve a genuinely untouched handle for the first-use baseline in [#5](https://github.com/qayshp/hum-local/issues/5) before any other experiment.
 
+**Proposed shared history and private archive.** [Six phases and dependencies](shared-history.md#roadmap) cover offline consolidation, optional sync, a family dashboard and independent recovery. Start [#12](https://github.com/qayshp/hum-local/issues/12) with the [two-export experiment](shared-history.md#first-offline-experiment) and plan the [#17 restore drill](https://github.com/qayshp/hum-local/issues/17) alongside it. Both can use synthetic files. Live identity checks under #4 and queue access under #11 remain separate.
+
 | Tracked work | Useful next step and evidence needed |
 | --- | --- |
 | [#1 History recovery](https://github.com/qayshp/hum-local/issues/1) | One encrypted Finder backup succeeded. For another format, reproduce a gap with an invented fixture and verify counts, units, attribution and preservation of the input. [Mac](ios-mac-handoff.md) · [Windows](ios-local-history.md#run-recovery-in-windows) |

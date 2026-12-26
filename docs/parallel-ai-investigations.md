@@ -41,7 +41,7 @@ We never retrieved the original Linux file. Its manifest included credentials, s
 
 **How to divide the work next time.** Ask one session to record the source, versions, packaging rules and expected hashes in Git after reviewing them for sensitive data. Give an authorized second operator responsibility for preserving the files outside the workspace and restoring them from separate storage. Have that operator compare the result with the first record and report which inputs the two checks shared. Keep credentials and private storage locations out of the public handoff.
 
-For a team working across devices, one option is a private catalog keyed by file hash. Each computer can record which copies it holds, the date it last verified them and the result of its last restore. A new operator could then distinguish “we know the hash” from “we can restore this file even if the Mac is offline.”
+For a team working across devices, one option is a [private catalog keyed by file hash](shared-history.md#private-archive). Each computer can record which copies it holds, the date it last verified them and the result of its last restore. A new operator could then distinguish “we know the hash” from “we can restore this file even if the Mac is offline.”
 
 ## A practical way to split the work
 
