@@ -35,6 +35,8 @@ A still has both profiles and can synchronize. A refused upload stays pending an
 - A request and its response use distinct authenticated message types and an exchange nonce. [Selection on the relay](../hum_local/sync_projection.py) follows the current assignment and installation-scoped profile ID. A restricted reader sees no unresolved, unassigned or possible duplicate records. An unavailable session and an inaccessible one produce the same denial. Totals count the visible set only. A scored session has an attached model report. It does not establish clinical accuracy.
 - The full journal and ZIP can include both people. Partial grants support scoped reads only. The relay extracts just the authorized frame from its source and excludes the enclosing file. It does not send the household database for the UI to filter. Never give that database to a restricted reader.
 
+If the current policy store is also lost, [recover the coordinator](sync-coordinator.md) from an independently identified current decision. A historical policy can still match the collection and history head after revocation.
+
 ## When a client is lost
 
 A [journal backup](sync-recovery.md) may contain data from before a restriction. The custodian must keep the full archive and its key private. For a managed replacement use `ScopedRelay.provision` in the trusted lab. It checks the current full grant and device key, verifies the shared confirmed history and dry-runs pending edits before publishing a new client with sharing disabled. It rejects an unrelated collection, a fork using the same phone sequence or a client with no confirmed prefix. Leave such cases isolated for review.

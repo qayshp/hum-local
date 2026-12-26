@@ -54,3 +54,22 @@ The peer keeps the archive, permission files, test keys and digest record in one
 December 26, 2026. The Surface implemented its [local Windows control](coordinator-windows.md) independently in [`2e00273`](https://github.com/qayshp/hum-local/commit/2e00273c6b74b98f3ed78e28e66334210b3cbd02). It used unencrypted, disposable SQLite copies and a separately retained permission digest. The Mac implementation adds an encrypted generation, a peer-held decision, independent coordinator lifetimes and a cross-computer exchange. Its first local run failed because the B enrollment file and the client journal differed only by case on Mac. The journal now uses a distinct filename.
 
 On Mac CPython 3.11.18 and 3.14.11 the 15 combined checks above passed with warnings treated as errors. The local Tk run also passed on both. Review led to an explicit positive control for the older grant. Altering the retained historical key, request or permission file must now stop the trial before B can upload.
+
+### Mac and Surface result
+
+December 26, 2026, [`9260170`](https://github.com/qayshp/hum-local/commit/92601700ae2787b2fe0cca4a134023efd8d63740). The Mac ran macOS 27.3 arm64 with Python 3.14.11, Tk 9.0 and SQLite 3.55.0. The Surface ran Windows 11 ARM64 with Python 3.12.10, Tk 8.6 and SQLite 3.49.1. Both ran cryptography 51.0.1 and Bleak 3.1.0. The Surface checked the source archive digest before extraction. The normalized Python module SHA-256 on both hosts was `1093e554e541a4ef3c23e86ffac4c4429cfedc992cb486e82533b2cac9864cdd`.
+
+The Surface staged the encrypted generation and verified the retained files before the Mac coordinator exited. The new Mac process rejected the obsolete permissions. Its isolated historical control accepted the same synthetic A key and request that the current policy denied. The Surface retried B's offline correction after a dropped reply. Both sides compared all four hashes at six before the Tk review cited the two competing decisions. At seven A was still blocked, B had no pending edits, and each person had one session. The Surface worker temporary directory was empty after exit.
+
+The encrypted generation SHA-256 was `5d33bb98fc803504e614ed35c3d9d6f0e06d9cb123c5b4df64ccf010ed5e2a20`. These hashes are comparisons within one run. Each new trial uses fresh keys and IDs.
+
+| SHA-256 | Before loss and after restore at five | Survivor and relay after review at seven |
+| --- | --- | --- |
+| Ordered journal | `c06b403da6bafa8a16d34e9b03630bb0ce845355d9fdb58af3821b363549227f` | `c96c5e68afdcf27dfc3b8c4ea038eb7db81aa26ea7a60d12ac9341059adc60bc` |
+| Projected history | `80f6d8e061000ba29bf93d189e1fbda09175b9d39c8cac0ccf4bc7763ebe6ca6` | `7f927028fd3ec7b9709e6ffa5e95b3a6d6d317307af834869b844baf15b3362d` |
+| Portable ZIP | `90c70b681fde16e7a88c6ffc19d35f5d1f91dbf84802462de579bb99f9f48a7d` | `c0b13cede5befdd235ed652cf8ae6d6b194a431915f844cfa77efba36c3fb564` |
+| Dashboard rows and labels | `8c82c0895f53618c5c82d3673d648aacd29b5c66e7aa07a57e3f4832e5f71dcf` | `c4a0f24061be3be26389bd661ccf1c59f17dfb1b8f813bc4b978c1d877490409` |
+
+A clean Mac source archive passed all 643 tests. With warnings treated as errors, Mac Python 3.11.18 and 3.14.11 each passed 104 sync tests, ten scoped tests and the two Windows regression files. Both ran the headless coordinator trial and the existing Tk client-loss, conflict, restricted and replacement trials.
+
+Windows passed 163 checks with one existing skip because Windows locks an open SQLite file. Its focused run used `python -B -s -X utf8 -Werror -m unittest discover -s tests -p PATTERN` with each of `test_coordinator_windows.py`, `test_recovered_review.py`, `test_sync*.py`, `test_scoped*.py`, `test_assignment_review.py`, `test_dashboard*.py`, `test_consolidated*.py`, `test_consolidation.py` and `test_reported_duration.py`. Quote the pattern.

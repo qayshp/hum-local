@@ -46,6 +46,8 @@ The [negative tests](../tests/test_sync_loss.py) change the storage acknowledgem
 
 The directory loss is real within a disposable fixture. The coordinating process, relay, permission store, archive digest and separately held recovery key survive. B already has full synthetic access and never receives A's recovery key. A single operator controls both computers. Application sharing is disabled during the edits while the control channel stays open. The test does not cover loss of the entire Mac, independent key custody, permanent offsite storage, simultaneous server writes, an actual network failure or production enrollment.
 
+For a separate test that removes the original relay, permission database and process, see [coordinator recovery](sync-coordinator.md).
+
 ## Independent Windows check
 
 The Surface's [same-process regression](recovered-review-windows.md) landed independently at [`5c63585`](https://github.com/qayshp/hum-local/commit/5c63585b57c1b23df92848319896b9d34ce7acc7). There, B saves its review after the loss, using another receipt for the same recording. In the two-process trial B saves before the loss. Both start from revision four and B uploads first. The Windows regression also checks that a partial resolution fails, the replacement's backup becomes stale after confirmation and a new generation verifies after resolution.
