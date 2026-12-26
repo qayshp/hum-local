@@ -48,6 +48,8 @@ December 26, 2026, changes based on `d609b68`, macOS 27.3 arm64, CPython 3.11.18
 
 In a separate same-Mac check, the commands above ran from source in fresh processes on the fictional phone pair before any reviews. Python 3.14.11 created the key, database backup and sealed ZIP. Python 3.11.18 verified, restored and unsealed them. The restored database reproduced all three provisional sessions and one pending match. The original ZIP, unsealed ZIP and database re-export were byte-identical.
 
+**Integrated Mac verification, December 26, 2026 at [`8cbc19c`](https://github.com/qayshp/hum-local/commit/8cbc19c6bc386e7ab316300e2ad0e59f8edcb7fd).** The ten backup tests and 16 sync tests passed with warnings treated as errors on all three Python versions above. The [saved conflict](sync-lab.md#save-the-unresolved-example-for-family-coach) was encrypted from a read-only connection, restored and displayed in the Tk viewer on 3.14.11. Filtering for 8% showed both decisions and 15,500 ms of processed time. Viewing left the database bytes unchanged. A separate installed package on 3.14.8 restored and re-exported the same generation. A 3.11.18 source reader unsealed the installed writer's database backup and sealed ZIP. Both reproduced the original ZIP byte for byte.
+
 ## Mac to Windows recovery
 
 To repeat the test, [save a synthetic conflict](sync-lab.md#save-the-unresolved-example-for-family-coach) from the checkout. A fresh example will have different IDs and hashes.
