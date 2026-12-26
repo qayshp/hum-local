@@ -59,6 +59,8 @@ def unseal(kind: str, token: bytes, key: bytes) -> Restored:
     """Authenticate and check the whole selected collection before returning data."""
     from cryptography.fernet import Fernet, InvalidToken
 
+    if kind not in COLLECTIONS:
+        raise ValueError("Unknown collection")
     try:
         envelope = decode_manifest(Fernet(key).decrypt(token), kind)
     except InvalidToken as exc:
@@ -106,7 +108,9 @@ def rehearse(kind: str) -> str:
         del raw, objects
         current = {kind: {retained}}
         after = unseal(kind, latest.read_bytes(), key)
-        if after.objects or after.previous_readers != {retained}:
+        cleared = module.validate(after.manifest, after.objects)
+        if (after.objects or after.previous_readers != {retained}
+                or any(rows for table, rows in cleared.items() if table != "stores")):
             raise ValueError("Second generation lost a deletion or permission change")
         old = unseal(kind, first.read_bytes(), key)
         if (old.previous_readers != {retained, revoked} or old.eligible(None)

@@ -98,6 +98,19 @@ class RecoveryTests(TestCase):
         with patch.object(artifact_catalog, "example", side_effect=AssertionError):
             self.assertIn("sessions", rehearse("family"))
 
+    def test_zero_objects_cannot_hide_undeleted_metadata(self):
+        for kind, module in recovery_drill.COLLECTIONS.items():
+            raw, _ = module.example()
+            original = decode_manifest(raw, kind)
+            empty = decode_manifest(recovery_drill._empty_example(kind, raw), kind)
+            table = "people" if kind == "family" else "artifacts"
+            empty[table] = original[table]
+            incomplete = encode_manifest(kind, empty)
+            module.validate(incomplete, {})
+            with patch.object(recovery_drill, "_empty_example", return_value=incomplete):
+                with self.assertRaisesRegex(ValueError, "Second generation"):
+                    rehearse(kind)
+
     def test_validation_failure_cannot_report_success(self):
         with patch.object(recovery_drill, "unseal", side_effect=ValueError("invalid")):
             with self.assertRaises(ValueError):

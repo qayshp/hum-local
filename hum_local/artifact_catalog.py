@@ -207,7 +207,9 @@ def report(catalog: dict, today: date, *, max_age_days: int) -> dict:
 def _zip(comment):
     output = BytesIO()
     with ZipFile(output, "w") as archive:
-        archive.writestr(ZipInfo("scene.txt"), b"invented scene")
+        entry = ZipInfo("scene.txt")
+        entry.create_system = 3  # Fixed Unix metadata, including on Windows.
+        archive.writestr(entry, b"invented scene")
         archive.comment = comment
     return output.getvalue()
 

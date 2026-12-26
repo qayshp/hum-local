@@ -36,6 +36,8 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(self.items["original"]["filename"], self.items["repack"]["filename"])
         self.assertEqual(self.items["repack"]["parents"], ["original"])
         original, repack = self.view.retrieve("original"), self.view.retrieve("repack")
+        with ZipFile(BytesIO(original)) as archive:
+            self.assertEqual(archive.getinfo("scene.txt").create_system, 3)
         self.assertNotEqual(original, repack)
         with ZipFile(BytesIO(original)) as a, ZipFile(BytesIO(repack)) as b:
             self.assertEqual(a.namelist(), b.namelist())
