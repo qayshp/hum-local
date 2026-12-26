@@ -156,3 +156,15 @@ To test an extracted package, run this from the matching source checkout with `$
 ```
 
 On Windows 11 ARM64, all ten combined-history tests passed for each [preview 2](https://github.com/qayshp/hum-local/releases/tag/v0.1.0-preview.2) ZIP at `4c41764`. The x64 package ran under emulation. Synthetic tests covered reopening source lists, changing rosters and exporting the correct original when two archives shared a receipt number.
+
+### Family Coach build checks
+
+On December 25, 2026, local ARM64 and x64 builds of [9d59353](https://github.com/qayshp/hum-local/commit/9d593539d658fcfe6dddca8b29dc201fd5e91c77) used the basic builder with `-SourceCommit`, cached runtime archives and pinned wheels. Both ZIP checksums, build metadata and all packaged Python source files matched. These builds omit the optional iPhone recovery app. With `$bundle` pointing to each fresh extraction, the following 25 synthetic tests passed on Windows 11 ARM64 with bundled Python 3.14.10, natively for ARM64 and under emulation for x64.
+
+```powershell
+foreach ($pattern in 'test_family*.py', 'test_initialization.py', 'test_coach_window.py') {
+    & "$bundle\runtime\python.exe" -I -B -X utf8 -m unittest discover -s tests -p $pattern
+}
+```
+
+A separate Tk check opened the packaged **Add brush** dialog six times with invented inspections. It created five people and selected the first again for a replacement. After each addition the test reopened the roster, checked the serial and wrote a synthetic 35-second observation to the corresponding folder. Both history viewers showed the expected person on all six rows. Bluetooth hardware and offline recording on a new handle remain untested.
