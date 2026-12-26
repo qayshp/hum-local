@@ -84,3 +84,22 @@ At `14d4ae1`, a clean Mac archive passed 697 tests without skips on CPython 3.14
 Review reproduced a takeover that could retire the working host after the successor lost its writer file or staging database. The replacement must now verify both before publication. A separate test advanced the clock after assembly. An expired upload could publish while its grant was still valid. The final decision now requires the same unexpired token. The [service tests](../tests/test_sync_service.py) also cover a permission change during staging, a competing writer, revocation after commit, a reassignment during dashboard rendering and incomplete conflict review.
 
 Mac 3.11.18 and 3.14.11 each passed 146 sync, ten scoped and five earlier Windows regression checks with warnings treated as errors. The headless trial passed on both. These checks overlap the full suite. Windows passed 215 of 216 focused checks, including the service crash tests. Windows locks the open SQLite file, so the existing [live file replacement test](../tests/test_sync_permissions.py) skipped there. The Windows run used `python -B -s -X utf8 -Werror -m unittest discover -s tests -p PATTERN` with each of `test_custody_windows.py`, `test_coordinator_windows.py`, `test_recovered_review.py`, `test_sync*.py`, `test_scoped*.py`, `test_assignment_review.py`, `test_dashboard*.py`, `test_consolidated*.py`, `test_consolidation.py`, `test_reported_duration.py`, `test_activities.py`.
+
+## Integrated restart and restricted delivery
+
+December 26, 2026 · [`f900027`](https://github.com/qayshp/hum-local/commit/f90002707a2d32b9177c45b4401b39a361c9f753) incorporates the Surface's [`ecd5160`](https://github.com/qayshp/hum-local/commit/ecd51606c7b20177859cddc3491a784292291235). We repeated the trial on the same Mac and Surface environments above. The verified source had normalized module SHA-256 `3b4f3eff288db105cb602825304f653c49e6a5d4745ab3faa6bcd957fd992c52` on both machines. After two full reviewers converged at seven, the Windows worker exited. A new Windows process opened the restricted Tk dashboard.
+
+| What changed on the Mac during rendering | Windows result |
+| --- | --- |
+| The active writer advanced from epoch two to three. History and grants stayed identical. | The stale refresh failed and the window cleared. A new request showed the one authorized measured session again. |
+| A's pending unassignment committed at eight. Permissions stayed identical. | The window cleared again. A new request returned zero sessions. |
+
+Before the second refresh, A reopened with the same local sync time, one pending correction and a verified backup. Confirming the edit reduced pending work to zero and changed that backup to stale. This is the expected result even when the ordered events are unchanged. The saved confirmation position is now behind.
+
+The two interruptions occur inside the Mac service before it releases the reply. SSH connects the test driver to the Windows reader. There was no test of withholding a message already released into a network queue. The earlier Windows [interrupted publication control](publication-windows.md) used its own writer check and removed a temporary host directory. Here both takeovers used the service's actual decision file on a running Mac.
+
+A clean archive passed all 714 Mac tests without skips on CPython 3.14.11. The same 62 focused tests passed with warnings treated as errors on Mac 3.11.18, Mac 3.14.11 and Windows 3.12.10. On Windows we ran discovery separately for each filename. The worker temporary directory was empty after verification.
+
+```sh
+python -B -Werror -m unittest tests/test_sync_status.py tests/test_sync_delivery.py tests/test_publication_windows.py tests/test_sync_service.py tests/test_sync_service_crash.py tests/test_sync_upload.py tests/test_sync_conflict.py
+```

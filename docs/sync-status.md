@@ -72,6 +72,8 @@ Each attempt is marked before the operation. An interrupted or superseded attemp
 
 ## Discard a stale restricted reply
 
+The [integrated Mac and Surface trial](sync-service.md#integrated-restart-and-restricted-delivery) combines restart evidence with a Windows Tk viewer. It checks both an obsolete writer and a changed assignment before the service releases a response.
+
 The [delivery tests](../tests/test_sync_delivery.py) use the [synthetic service](sync-service.md) and a [restricted reader](scoped-dashboard.md) in a separate local process. At revision four it sees the scored 16-second session. A full client moves that session to the other person after the service renders the next reply. The grant stays unchanged. The service refuses to return the stale reply. The reader receives an unavailable signal, then requests a fresh view at five and gets zero sessions, people and brushes.
 
 Moving the session away and back brings the dashboard to its original contents at six. The earlier render still fails because the service checks the exact decision. Revocation without a history change and expiration during rendering also block release. These tests exercise the service's final check before returning from `query` and a headless reader using private process pipes. They leave delayed transport after that return untested. Before adding a network transport, change an assignment while delivery is queued and require the transport to discard the queued projection and request a fresh one. A previous delivery cannot be recalled.
