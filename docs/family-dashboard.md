@@ -1,6 +1,6 @@
 # Family dashboard
 
-The first [Phase 5 dashboard](https://github.com/qayshp/hum-local/issues/16) reads the same validated [Phase 2 database](consolidation.md) as Family Coach history. Use it on a trusted computer with permission to see **the entire collection**. Anyone who can open the file can see all its profiles, sources and details. Filters provide no access control.
+The first [Phase 5 dashboard](https://github.com/qayshp/hum-local/issues/16) reads the same validated [Phase 2 database](consolidation.md) as Family Coach history. Use it on a trusted computer with permission to see **the entire collection**. Anyone who can open the file can see all its profiles, sources and details. Filters provide no access control. For an isolated one-profile experiment use the [restricted reader](scoped-dashboard.md).
 
 ## Try it without family data
 
@@ -85,3 +85,5 @@ Adding the two-client comparison at [`22cd86d`](https://github.com/qayshp/hum-lo
 On December 26, 2026, the local correction changes based on `42ca0dd` passed five review, 14 consolidation, 13 dashboard and eight viewer and row tests on Windows 11 ARM64, CPython 3.12.10 and Tk 8.6. Tests used disposable data, real SQLite and Tk controls, and simulated confirmation responses. They covered a cleared assignment, conflicts across receipts, identical names, decision order, a competing write, an unrelated import, canceling, and restoring the corrected archive. A keyboard check at 760 × 520 followed the same session through review and refresh. No restricted client or live synchronization participated in these checks.
 
 After including [the scoped reader](scoped-dashboard.md) at `cb9e6a0`, the combined Windows suite with the local corrections ran 590 tests with warnings treated as errors. It passed 589 and skipped the sync test that replaces an open SQLite file on Windows. The scoped reader is a separate read-only window.
+
+The Surface [local review change](https://github.com/qayshp/hum-local/commit/f97bf91c79bd54e13b68833023beaba81d935805) passed all 590 tests without skips on the Mac. A subsequent synthetic Mac demo exercised a confirmed correction using a simulated confirmation response. The selected person went from five to six sessions and the total remained 12. On macOS the native button surface could hide the white selected label. A visual check on Tk 9.0 confirmed readable system text and a checkmark on the selected source in both dashboard views.

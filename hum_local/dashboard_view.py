@@ -20,6 +20,17 @@ PERIODS = ("All dates", "Latest 7 days", "Latest 30 days", "Latest 90 days", "Un
 SOURCES = {"Sessions": "Brush sessions", "Recovered": "Recovered reports"}
 
 
+def mark_source(button, label, selected):
+    # Aqua draws a native button surface even when Tk requests a dark fill.
+    # Keep system text legible and identify the current view without color.
+    if button.tk.call("tk", "windowingsystem") == "aqua":
+        button.configure(text=("✓ " if selected else "") + label,
+                         fg="systemControlTextColor", bg="systemWindowBackgroundColor")
+    else:
+        button.configure(text=label, bg=ACCENT if selected else "#e0efe8",
+                         fg="white" if selected else INK)
+
+
 def _time(ms):
     if ms is None:
         return "—"
@@ -174,8 +185,7 @@ class DashboardPane(tk.Frame):
         self.model = section == "Sessions"
         self.dataset = self.datasets[section]
         for key, button in self.buttons.items():
-            button.configure(bg=ACCENT if key == section else "#e0efe8",
-                             fg="white" if key == section else INK)
+            mark_source(button, SOURCES[key], key == section)
         self.provenance.configure(text=(
             f"Model estimates · {CHECKUP_ENGINE} · Brush clock in UTC" if self.model else
             "Colgate report measurements · Saved calendar dates · May overlap brush sessions"))

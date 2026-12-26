@@ -77,7 +77,7 @@ def _release(relay, fresh, send, **message):
         return send(**message)
 
 
-def transfer(connect):
+def transfer(connect, *, gui=False):
     """The channel authenticates and verifies a fresh, dedicated operator peer."""
     with TemporaryDirectory(prefix="hum-transfer-") as folder, connect() as send:
         root = Path(folder)
@@ -95,6 +95,8 @@ def transfer(connect):
             restored = _release(relay, fresh, send, action="release", recovery=recovery_bytes)
             lab._check(lab._encode(restored) == lab._encode(dict(sharing=False, proof=before)),
                        "Offline restore changed B")
+            if gui:
+                lab._check(send(action="inspect") == {"status": "verified"}, "Dashboard inspection failed")
 
             expected = dict(before, revision=6, pending=0)
             for action in ("enable", "retry"):
@@ -110,7 +112,47 @@ def transfer(connect):
             lab._check(_proof(a) == expected, "Recovered clients disagree")
     # Only local expected values whose peer comparisons passed can reach stdout.
     return dict(archive_sha256=digest, restored=before, confirmed=expected,
-                restored_sharing=False, old_request_denied=True, exchanges=2)
+                restored_sharing=False, old_request_denied=True, exchanges=2, gui=gui)
+
+
+def _inspect(client, path):
+    """Check a disposable offline export in the actual read-only window before enrollment."""
+    import tkinter as tk
+    from .consolidated_viewer import ConsolidatedViewer
+
+    client.materialize(path)
+    before = sha256(path.read_bytes()).digest()
+    root = tk.Tk()
+    errors = []
+    root.report_callback_exception = lambda *_: errors.append(True)
+    window = None
+    try:
+        window = ConsolidatedViewer(root, path, dashboard=True)
+        deadline = time.monotonic() + 10
+        while window.pending and time.monotonic() < deadline:
+            root.update()
+            time.sleep(0.01)
+        root.update()
+        pane = window.dashboard
+        lab._check(pane and window.review_button is None and
+                   [v["text"] for v, _ in pane.metrics] == ["2", "1 / 2", "8.25 s", "8.0%"],
+                   "Unexpected recovered totals")
+        pane.person.current(pane.people.index("review"))
+        pane.person.event_generate("<<ComboboxSelected>>")
+        pane.tabs.select(2)
+        root.update()
+        times = [pane.surfaces.item(i, "values")[1] for i in pane.surfaces.get_children()]
+        lab._check(sorted(times) == ["0.00 s"] * 14 + ["2.50 s", "3.50 s"], "Missing surface details")
+        pane.open.invoke()
+        root.update()
+        lab._check(not errors and len(window.shown) == 1 and window.shown[0].values[1] == "Needs review"
+                   and window.detail.get("1.0", "end").count("Decision ·") == 2, "Lost disputed edits")
+    finally:
+        root.destroy()
+        if window:
+            window.reader.join()
+    lab._check(sha256(path.read_bytes()).digest() == before and not client._read()[2],
+               "Inspection changed offline state")
 
 
 def _next(reader, action, fields=""):
@@ -137,7 +179,14 @@ def receive(message, root, reader, writer):
     with lab.Client(path, "B") as b:
         lab._check(b._read()[2] == 0 and b.pending == 2, "Unexpected initial client state")
         write_line(writer, dict(sharing=False, proof=_proof(b)))
-        fresh = _next(reader, "enable", "enrollment")["enrollment"].encode("ascii")
+        request = read_line(reader)
+        if request == {"action": "inspect"}:
+            _inspect(b, root / "review.sqlite")
+            write_line(writer, {"status": "verified"})
+            request = read_line(reader)
+        lab._fields(request, "action enrollment")
+        lab._check(request["action"] == "enable", "Expected fresh enrollment")
+        fresh = request["enrollment"].encode("ascii")
         b.opt_in(True)
         for attempt in range(2):
             if attempt:

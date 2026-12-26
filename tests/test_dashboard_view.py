@@ -121,6 +121,10 @@ class DashboardWindowTests(TestCase):
         self.assertFalse(values(pane.weekly))
         self.assertEqual(pane.metrics[3][0]["text"], "—")
         pane.buttons["Recovered"].invoke()
+        if self.root.tk.call("tk", "windowingsystem") == "aqua":
+            self.assertEqual(pane.buttons["Recovered"]["text"], "✓ Recovered reports")
+            self.assertEqual(pane.buttons["Sessions"]["text"], "Brush sessions")
+            self.assertEqual(str(pane.buttons["Recovered"]["fg"]), "systemControlTextColor")
         self.assertTrue(pane.brush.instate(["disabled"]))
         self.assertEqual(pane.period.get(), "All dates")
         self.assertEqual([v["text"] for v, _ in pane.metrics], ["3", "2 / 3", "96.00 s", "1"])
@@ -145,6 +149,9 @@ class DashboardWindowTests(TestCase):
         self.assertEqual(len(window.shown), 3)
         self.assertIn("Source SHA-256", window.detail.get("1.0", "end"))
         window.buttons["Sessions"].invoke()
+        if self.root.tk.call("tk", "windowingsystem") == "aqua":
+            self.assertEqual(window.buttons["Sessions"]["text"], "✓ Sessions  12")
+            self.assertEqual(window.buttons["Recovered"]["text"], "Recovered  3")
         self.assertEqual(len(window.shown), 12)
         self.assertFalse(self.errors)
         self.assertEqual(self.path.read_bytes(), before)

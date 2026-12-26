@@ -11,7 +11,7 @@ from .assignment_review import AssignmentDialog, review_data
 from .consolidated_rows import HEADINGS, history_rows
 from .consolidation import HistoryStore
 from .dashboard import recovered, sessions
-from .dashboard_view import ACCENT, INK, MUTED, PAPER, DashboardPane
+from .dashboard_view import ACCENT, INK, MUTED, PAPER, DashboardPane, mark_source
 
 
 PAGE_SIZE = 200
@@ -258,8 +258,7 @@ class ConsolidatedViewer:
             if self.search.get():
                 self.search.set("")
         for name, button in self.buttons.items():
-            button.configure(bg=ACCENT if section == name else "#e0efe8",
-                             fg="white" if section == name else INK)
+            mark_source(button, f"{name}  {len(self.tables.get(name, []))}", section == name)
         self.note.configure(text=NOTES[section])
         self.show_page(0)
 

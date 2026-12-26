@@ -17,7 +17,9 @@ For an actual Windows replacement, use the [private Windows test workspace](sync
 python -B -m hum_local.sync_trial --recovery-only --windows-ssh test-host hum-trial-01
 ```
 
-The [driver](../hum_local/sync_trial.py) checks the peer's module and fixture hashes before sending anything sensitive. These checks depend on a trusted peer and operator. No listener, sign-in, physical handle, display or existing database is required. Keep the private stream out of logs.
+Add `--gui` to exercise the actual read-only dashboard on the replacement computer. This requires Tk and a display. The worker materializes an isolated copy while sharing is still disabled, checks the displayed session count, measurement denominator, mean motor time, coverage and all 16 surface values, then opens **Needs review** and requires both decisions. It verifies unchanged database bytes. If this check fails, the operator withholds enrollment.
+
+The [driver](../hum_local/sync_trial.py) checks the peer's module and fixture hashes before sending anything sensitive. These checks depend on a trusted peer and operator. No listener, sign-in, physical handle, display or existing database is required for the default data check. Keep the private stream out of logs.
 
 ## What the result establishes
 
@@ -26,7 +28,7 @@ The [driver](../hum_local/sync_trial.py) checks the peer's module and fixture ha
 3. The operator [checks full permission and journal compatibility](sync-permissions.md#when-a-client-is-lost) locally. The test discards its local validation copy and local archive, rechecks access, then sends the recovery key separately. The worker restores from its staged file to an empty location with sharing disabled. A failed comparison stops here, before the worker receives the new enrollment.
 4. After another permission check, the worker receives its fresh enrollment, opts in and synchronizes twice. B must reach revision six with zero pending edits on the first exchange and stay there on the second. A synchronizes and must agree.
 
-Compare `restored` and `confirmed` in the JSON report **within one run**. The cursor and pending count change. SHA-256 values for the journal, projected history, portable ZIP and dashboard must stay identical. The [comparison](../hum_local/sync_transfer.py) builds a new Phase 2 database at each checkpoint, reopens it read-only and compares the dashboard rows and labels. Both views retain two sessions, three receipts and four decisions. The disputed 16-second session remains under review with its 8% model estimate and 16 surface times, including 14 zeros. The dashboard check covers data supplied to the viewer. It does not drive the window.
+Compare `restored` and `confirmed` in the JSON report **within one run**. The cursor and pending count change. SHA-256 values for the journal, projected history, portable ZIP and dashboard must stay identical. The [comparison](../hum_local/sync_transfer.py) builds a new Phase 2 database at each checkpoint, reopens it read-only and compares the dashboard rows and labels. Both views retain two sessions, three receipts and four decisions. The disputed 16-second session remains under review with its 8% model estimate and 16 surface times, including 14 zeros. The default comparison covers the data supplied to the viewer. The optional window check runs once before the first exchange.
 
 ## Verification and limits
 
@@ -35,3 +37,17 @@ December 26, 2026, source based on `42ca0dd`, macOS 27.3 arm64. The local two-pr
 Review found that key preparation could outlive a permission check. The driver now prepares each message first, reserves the attached grant database against other writers and checks current access under that reservation through dispatch and acknowledgement. The bounded wait can delay a competing permission update. The lab assumes one trusted operator. Review also found that killing a worker at a rejected checkpoint could strand a plaintext file. The driver now signals end of input and allows cleanup before terminating a stuck worker. A test uses an independently located temporary directory to check cleanup. After a timeout or crash, inspect the isolated test directory before retiring it.
 
 The worker's copy survives the simulated client loss for this test only. Normal completion removes the temporary files. The same operator controls the relay, permissions and both keys. Keys travel in later messages over the same private connection. Permission checks cannot recall material already sent. Real offsite retention, independent key custody, recovery after losing the relay and operator, and use with personal records remain untested. For a stronger drill, retain the encrypted generation and key under [separate custody](recovery-drill.md#plan-for-an-independent-restore), restart from those copies and reconcile current permissions before releasing any restored history.
+
+### First Mac to Windows transfer
+
+December 26, 2026, [`cb9e6a0`](https://github.com/qayshp/hum-local/commit/cb9e6a07ec7e813c5a6c1659218ceb328b4cd223), [environment and companion trial](scoped-dashboard.md#first-mac-to-windows-trial). A separate Surface process staged the Mac ciphertext. After removal of B's original directory the Mac rejected the old request. After authorization the Surface restored B with sharing off, four confirmed events and two pending edits. The first exchange reached six confirmed and zero pending. The second exchange left those counts intact. A synchronized to the same state. One disputed assignment remained for human review.
+
+| Evidence | SHA-256 in this run |
+| --- | --- |
+| Encrypted archive at staging | `be5000529ac218d45d3e409f5130475c985f70288c76fabb60dd42bbdf53c47c` |
+| Journal | `d0f4deade3c4d51a7bd153bc98880c47f1481ce82b0171fe63964fc64724f937` |
+| Projected history | `bbff411b4dc19d354700e0145f6217187073207691af8b2639058746bc00b7bc` |
+| Portable ZIP | `b8fb1a0eac8e7f92e9aa7f0802ef32a68fe6f95115fe2cb30cfac4d013a2ae63` |
+| Dashboard rows and labels | `e528807654ebf87dc6dc3b012e8e117af7c8a560d70053b52a8d2d6d2fa44c5b` |
+
+The last four hashes matched on the Mac before the loss, on Windows after restore and both exchanges, and on the Mac after synchronization. New trials generate new IDs and keys. The archive and recovery key were temporary. This trial establishes recovery on another computer under the same operator.

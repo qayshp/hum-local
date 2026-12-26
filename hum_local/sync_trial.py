@@ -63,7 +63,7 @@ def run(command=None, *, recovery=True, restricted=True, gui=False):
         report["restricted"] = trial(connect, gui=gui)
     if recovery:
         from .sync_transfer import transfer
-        report["recovery"] = transfer(connect)
+        report["recovery"] = transfer(connect, gui=gui)
     return report
 
 
@@ -73,7 +73,7 @@ def main():
     modes.add_argument("--recovery-only", action="store_true")
     modes.add_argument("--restricted-only", action="store_true")
     modes.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--gui", action="store_true", help="Exercise Tk controls on the restricted peer")
+    parser.add_argument("--gui", action="store_true", help="Exercise Tk controls on each selected peer")
     parser.add_argument("--windows-ssh", nargs=2, metavar=("HOST_ALIAS", "TEMP_FOLDER"),
                         help="Use an existing trusted SSH alias and dedicated PowerShell workspace")
     args = parser.parse_args()
@@ -83,8 +83,6 @@ def main():
         except Exception:
             raise SystemExit("Trial worker stopped.") from None
         return
-    if args.gui and args.recovery_only:
-        parser.error("--gui requires the restricted reader")
     try:
         command = windows_command(*args.windows_ssh, trial=True) if args.windows_ssh else None
         report = run(command, recovery=not args.restricted_only, restricted=not args.recovery_only,

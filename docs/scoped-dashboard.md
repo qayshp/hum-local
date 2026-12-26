@@ -34,7 +34,7 @@ python -B -m hum_local.sync_trial --restricted-only --gui --windows-ssh test-hos
 
 Omit `--gui` for data checks without a display. With the flag, the reader exercises Tk controls, filters, metrics, detail text and clearing the old view. A remote SSH session may have its own desktop. Successful controls do not establish that someone saw a window on the interactive desktop. Confirm that the dedicated Windows temporary directory is empty after a successful run.
 
-Omit `--restricted-only` to **also** run the [full-access recovery trial](sync-transfer.md) in a second process, with a fresh household and keys. Only do that on a trusted operator host. In the combined run the same computer plays both roles. Process separation tests the messages delivered to each role. It provides no isolation from an administrator of that computer.
+Omit `--restricted-only` to **also** run the [full-access recovery trial](sync-transfer.md) in a second process, with a fresh household and keys. Only do that on a trusted operator host. With current source, `--gui` also checks the restored full dashboard before enrollment. In the combined run the same computer plays both roles. Process separation tests the messages delivered to each role. It provides no isolation from an administrator of that computer.
 
 ## Expected results
 
@@ -58,3 +58,11 @@ The [relay](sync-permissions.md) selects authorized sessions, suppressing disput
 On December 26, 2026, macOS 27.3 arm64, changes based on `42ca0dd`, the combined local trial with Tk passed on CPython 3.11.18 and 3.14.11. All 61 sync and ten scoped tests passed on each interpreter with warnings treated as errors. The checks include two people with identical names, stale replies, disputed records, another household, expired grants, missing scores and inconsistent surface estimates. The reader checks completeness and recomputes the default coverage from all 16 estimated times without receiving the sensor data.
 
 At 760 × 520, the operator panel could hide the first table row. A separate Tk 9.0 check at the new minimum of 760 × 600 verified that the first row was visible on each tab, opened details after each narrowing choice in separate runs and confirmed that revocation removed the tables and details.
+
+### First Mac to Windows trial
+
+December 26, 2026, [`cb9e6a0`](https://github.com/qayshp/hum-local/commit/cb9e6a07ec7e813c5a6c1659218ceb328b4cd223). A Mac arm64 operator (Python 3.14.11, SQLite 3.55.0) ran the combined trial with `--gui` over the existing private SSH connection to a Windows 11 ARM64 Surface (Python 3.12.10, SQLite 3.49.1, Tk 8.6). Both used Bleak 3.1.0 and cryptography 51.0.1. The normalized module and two fixture digests matched.
+
+The Surface worker ran the Tk controls in its SSH session. The full Mac view retained two sessions at each assignment checkpoint. The Surface saw **one, zero, then one**, with matching permitted payload digests at all three checkpoints. The 16-second session showed 8% estimated coverage. Revocation failed the next query and cleared the window. A different process handled [recovery](sync-transfer.md#first-mac-to-windows-transfer) with fresh keys. The dedicated Windows temporary directory was empty after both trials.
+
+The Mac ran all 583 tests without a skip from a clean archive. On Windows the operator separately ran `test_sync*.py` and `test_scoped*.py` with warnings treated as errors. Sixty sync tests and all ten scoped tests passed. Windows skipped the open-file replacement case because it locks that SQLite file.

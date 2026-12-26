@@ -21,6 +21,23 @@ from hum_local.sync_trial import channel
 
 
 class ReplacementTests(TestCase):
+    def test_requested_dashboard_inspection_precedes_enrollment(self):
+        steps = []
+
+        @contextmanager
+        def missing_window():
+            with channel() as send:
+                def track(**message):
+                    steps.append(message["action"])
+                    if message["action"] == "inspect":
+                        return {"status": "unavailable"}
+                    return send(**message)
+                yield track
+
+        with self.assertRaisesRegex(ValueError, "inspection failed"):
+            drill.transfer(missing_window, gui=True)
+        self.assertEqual(steps, ["recover", "release", "inspect"])
+
     def test_peer_restores_before_enrollment_then_synchronizes_twice(self):
         steps = []
 
