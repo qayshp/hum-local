@@ -2,6 +2,8 @@
 
 This is the first [Phase 4 experiment](https://github.com/qayshp/hum-local/issues/15). It uses two isolated SQLite journals, an in-process relay and the [Phase 2 synthetic exports](shared-history.md#first-offline-experiment). The program opens no listener, enrolls no real devices and accepts no input paths. Existing clients still work offline and exchange files manually.
 
+For separate Python processes and a Windows peer, continue with [the process and SSH drill](sync-process.md). The original command below still runs in one process.
+
 ## Reproduce the experiment
 
 From the repository root with Python 3.11+ and the [recovery-drill extra](../CONTRIBUTING.md#component-checks) installed, run
@@ -56,4 +58,4 @@ The lab trusts the local test operator, relay and test processes. Encryption her
 
 December 26, 2026, macOS 27.3 arm64, work begun at `b40c965` and integrated with the Surface viewer at `d994eb1` in [`8cbc19c`](https://github.com/qayshp/hum-local/commit/8cbc19c6bc386e7ab316300e2ad0e59f8edcb7fd). The demo and [16 lab tests](../tests/test_sync_lab.py) passed with CPython 3.11.18, 3.14.8 and 3.14.11 and `cryptography` 51.0.1. Tests include missed acknowledgements, restart, duplicate and out-of-order operations, interrupted messages, opt-out, changed scope, expired access, service loss and an encrypted restore with pending edits. An independent review reproduced mismatched keys after restart, a correction using a match the author had not seen, and unexportable or oversized edits. The lab now rejects each. A second review found two additional failure cases. The lab now rejects existing empty or incomplete journals and preserves orphan SQLite sidecars when asked to create a database. A missing path still starts a new lab. Keep the original journal if pending work matters.
 
-Next, keep using synthetic data. Test two separate processes with interrupted transfers, independent current grants, a restored relay and matching totals at the same permitted revision. Define how to retain unsent operations and reconcile deletion requests before supporting either in a service restore. Real transport, key distribution, client enrollment, filtered sharing and local coaching during a service outage remain unverified. A deployment or private-data pilot requires separate authorization.
+The [process drill](sync-process.md) extends this baseline with a restart and an isolated relay restore. Keep tests synthetic. Queue recovery, deletion handling, independently managed grants, real client enrollment, filtered sharing and local coaching during a service outage remain open. A deployment or private-data pilot requires separate authorization.

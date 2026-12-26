@@ -1,6 +1,6 @@
 # Shared family history and private preservation
 
-**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source can open a local database read-only. Two fictional clients can exchange changes inside a test process. Automatic synchronization between real devices and a permissioned dashboard remain future work.
+**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source can open a local database read-only. Two fictional clients can exchange changes across separate test processes. Automatic synchronization between real devices and a permissioned dashboard remain future work.
 
 ## Try the prototypes
 
@@ -19,7 +19,7 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | [Mac to Windows restore](recovery-drill.md#mac-to-windows-restore) passed for this synthetic inventory. Test separately retained storage next. |
 | [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and separate storage. |
 | [Consolidated backup](encrypted-history.md) | Restore an older generation with the original bytes and a pending assignment conflict. [Mac to Windows recovery](encrypted-history.md#mac-to-windows-recovery) passed. | Repeat with independently retained storage and keys. |
-| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | Simulate interruption across separate processes. |
+| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Repeat across processes](sync-process.md) and verify Windows interoperability. |
 | [Family Coach viewer](windows-quickstart.md#view-a-consolidated-family-database) | Open a restored database read-only. Inspect sources and conflicting decisions. | Check scoped totals before any shared dashboard. |
 
 The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
