@@ -43,7 +43,7 @@ On December 4, a fresh left-hand run on Windows ARM64 with WSL repeated the full
 
 Bumble 0.0.236's local relay used the most recent random scan address as the source of data even after BlueZ used a public address to connect. The lab bridge takes the sender address from that virtual connection so the synthetic peripheral can receive the data. The change is confined to the virtual controller.
 
-In a separate MacBook test with the 604-byte fixture, Core Bluetooth reported that Bluetooth permission had yet to be decided. The app was stopped before it confirmed an advertisement. Physical radio timing, the firmware's effect on the queue after a read, live surface coverage and iPhone Bluetooth still need verification. [Bluetooth stack lab source](../tools/bluetooth-lab)
+In a separate MacBook test with the 604-byte fixture, Core Bluetooth reported that Bluetooth permission had yet to be decided. The app was stopped before it confirmed an advertisement. Physical radio timing, [access to successive physical files](android-ble.md#physical-he1-transfer-on-windows), live surface coverage and iPhone Bluetooth still need verification. [Bluetooth stack lab source](../tools/bluetooth-lab)
 
 ## Stock Android replay fixture
 

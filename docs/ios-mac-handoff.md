@@ -60,14 +60,14 @@ The command above leaves people unassigned. To label them, first [check the prof
 | [Weekly results emails](export-fields.md#recover-weekly-summaries-from-email) | Period-level averages and frequency. The separate personal-data PDFs tested contained account and profile details only. |
 | [A preserved Android guest](export-fields.md#offline-restore-on-the-mac) | A copy of the named 2.17.0 checkpoint restored the cached Journal offline. Stock Android blocked direct access to the private databases. |
 | [A saved Watch store](ios-local-history.md#apple-watch-brushing-history-in-core-data) | Another local schema if a compatible SQLite store was preserved. Inclusion in a computer backup and coverage interpretation remain unverified. |
-| [Pending Hum recordings](../README.md#read-stored-brushings) | Sessions that are still on a connected handle. Physical queue retention and successive selection await a disposable-brushing trial. |
+| [Pending Hum recordings](../README.md#read-stored-brushings) | [Windows recovered one distinct file](android-ble.md#physical-he1-transfer-on-windows) from a queue of four. Leave valuable queues alone. Successive access and the iPhone client still need controlled tests. |
 
 Keep backups, credentials, Realm files, exports, screenshots, simulator data and identifiers outside Git. Share only sanitized technical findings, such as whether a database could be read and which fields were present. Distinguish real results from synthetic tests and access failures. [Share results through GitHub](project-handoff.md#coordinate-work-across-computers)
 
 ## After the backup work
 
 - Verify the [exact signed Android preview](android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator) on an Apple Silicon ARM64 Android emulator. Earlier builds verified offline scoring and synthetic Bluetooth. The published APK passed signature and package checks. Its behavior in that emulator remains untested.
-- Start with the [brush setup guide](brush-setup.md). Keep [iPhone motion capture](iphone-coach.md#record-a-motion-trial), [physical queue reads](hardware-trial.md), and field accuracy checks distinct. The physical trial remains pending.
+- Start with the [brush setup guide](brush-setup.md). Check [serial and profile evidence](bluetooth.md#compare-a-handle-with-saved-iphone-history) before matching saved history. [iPhone motion capture](iphone-coach.md#record-a-motion-trial), the [combined live and stored trial](hardware-trial.md), [successive file access](https://github.com/qayshp/hum-local/issues/11) and field accuracy need separate verification.
 
 ## Completed iPhone archive study
 

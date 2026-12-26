@@ -56,11 +56,11 @@ python -m hum_local.stored_file private/test-brushing/first.brush
 
 The first connection checks for exactly one pending file and saves the selected bytes after CRC verification. The next connection checks the count and repeats the read into a second file. A third connection checks the final count. The selector also rechecks the count within each transfer session. The probe omits command `04`. It stops after an unexpected count or transfer warning and keeps any verified bytes it has saved.
 
-A `repeatable` report means the count was one at all three checkpoints, and both saved files had matching SHA-256 digests. This validates the combined read, close and reconnect sequence for the tested record and firmware. It gives no evidence about the effect of `04` or whether the firmware can expose the next queued record. The three-connection probe passed with a simulated GATT peripheral. The [physical Windows checks](bluetooth.md#what-a-zero-count-tells-us) only counted files. Confirm a spare's queue is empty immediately before the [disposable brushing trial](hardware-trial.md), which remains pending.
+A `repeatable` report means the count was one at all three checkpoints, and both saved files had matching SHA-256 digests. This validates the combined read, close and reconnect sequence for the tested record and firmware. It gives no evidence about the effect of `04` or whether the firmware can expose the next queued record. The three-connection probe passed with a simulated GATT peripheral. The [physical Windows transfer](#physical-he1-transfer-on-windows) used a different sequence on a nonempty queue. Confirm a spare's queue is empty immediately before the [disposable brushing trial](hardware-trial.md), which remains pending.
 
 ### Checking whether selection can reach a second record
 
-The `classes3.dex` in each of seven signed Android versions contains six direct calls to its Classic file-command writer. Those calls open and close the session, count by file type, select by type, stream, and erase. The SDK calls the two-byte selector `selectNextFile` in 1.16.x, 2.17.0 and 2.18.0. The 2.17.0, 2.18.0 and 2.27.0 selection replies contribute only byte 1 as status. The app passes no cursor or file identifier to the next call. The 2.27.0 loop at `yt0.t.t` (`0x479d44`) selects and then uses the get-and-erase path at `yt0.t.m` (`0x479bf8`). This traces the app workflow. Firmware behavior when the client selects twice without erasure remains open.
+The `classes3.dex` in each of seven signed Android versions contains six direct calls to its Classic file-command writer. Those calls open and close the session, count by file type, select by type, stream, and erase. The SDK calls the two-byte selector `selectNextFile` in 1.16.x, 2.17.0 and 2.18.0. The 2.17.0, 2.18.0 and 2.27.0 selection replies contribute only byte 1 as status. The app passes no cursor or file identifier to the next call. The 2.27.0 loop at `yt0.t.t` (`0x479d44`) selects and then uses the get-and-erase path at `yt0.t.m` (`0x479bf8`). Despite the method name, [two selections without erasure](#physical-he1-transfer-on-windows) returned the same bytes on one HE1.
 
 The [firmware review](firmware.md) found no identifiable brush image across the 407 verified base and split APK entries. The 2.27.0 OTA client `uy0.g.b` requests update metadata by model and hardware revision, normally adding serial and installed firmware version. The response format includes a separate download link and checksums. The downloader uses `cache/kolibree_cached_files/`. The firmware-side selection handler remains unknown. [Android archive manifest](android-archive-inventory.md)
 
@@ -89,7 +89,7 @@ python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3
 python -m hum_local.history_archive inspect private/brush.sqlite3 --export-to private/archived-files
 ```
 
-The normal capture saves the queue head with its full transport CRC in a private SQLite file bound to the selected handle. The database commits the complete bytes before closing the file session. Each read gets a numbered receipt with a SHA-256 and the count observed before selection. Repeated reads can have matching hashes. The downstream family timeline may collapse byte-identical files.
+The normal capture saves the selected file with its full transport CRC in a private SQLite file bound to the case-folded local Bluetooth identifier. Check physical identity separately. The database commits the complete bytes before closing the file session. Each read gets a numbered receipt with a SHA-256 and the count observed before selection. Repeated reads can have matching hashes. The downstream family timeline may collapse byte-identical files.
 
 Batch export verifies each receipt's SHA-256. It writes decoded records as `.brush` and writes original bytes that the decoder rejects as `.bin`, with `decode_error` in the inspection report. If you only need one receipt, choose a new destination file.
 
@@ -110,7 +110,24 @@ python -m hum_local.timeline --archive private/brush.sqlite3
 
 The command checks the queue once before selection, commits each CRC-verified file before the next selection, and checks the count again at the end of the session and on a fresh connection. It sends no erase request. A repeated file is saved as a second receipt and ends the selection loop. An unexpected file layout, a CRC error or a connection error ends the attempt, with earlier committed receipts still available. A captured file that passes the CRC but fails the Classic decoder is saved for inspection.
 
-`distinct_files_match_count` means the number of distinct, successfully decoded files matched the initial count and all three count readings agreed. `repeated_file`, `count_changed`, `read_limit` and `interrupted` describe partial or inconclusive results. These checks passed against a simulated peripheral. Which files a family handle will select and whether it retains them still require the physical trial. If you already have a Bluetooth capture from the stock app, the trace reader can recover and match files even if the app requested erasure. [Two-record hardware trial](#checking-whether-selection-can-reach-a-second-record) · [Recover files from a saved trace](att-trace.md#recover-complete-brushings-from-an-existing-capture)
+`distinct_files_match_count` means the number of distinct, successfully decoded files matched the initial count and all three count readings agreed. `repeated_file`, `count_changed`, `read_limit` and `interrupted` describe partial or inconclusive results. The simulated peripheral can advance. The physical run below stopped on a repeat. An [existing Bluetooth trace](att-trace.md#recover-complete-brushings-from-an-existing-capture) can also preserve files even if the stock app requested erasure.
+
+### Physical HE1 transfer on Windows
+
+**December 25, 2026, Pacific time.** The fourth [inspected HE1](bluetooth.md#four-he1-handles-on-windows) reported four pending Classic files. On Windows 11 ARM64, CPython 3.12.10 and Bleak 3.1.0, we used [`capture_queue` at 100f316](https://github.com/qayshp/hum-local/blob/100f3169986476918f3486f41f136bbf52adb6a3/hum_local/history_archive.py) with a temporary connection wrapper. It restricted commands and checked the selected identifier, model 6, normal firmware 2.0.18, hardware 3.2, serial and expected profile on each connection. Those extra checks were specific to the experiment. Neither run sent `04` or any setup or clock setting.
+
+| Run | Selections in one open session | Counts before, after, on reconnect | Result |
+| --- | --- | --- | --- |
+| Initial | Two consecutive `02 01` → `03` pairs without an intervening count | 4, 4, 4 | `repeated_file` after two committed receipts |
+| Fresh connection, limit 1 | One more select and stream | 4, 4, 4 | `read_limit` with a third receipt |
+
+The client opened with `00 00`, counted with `01 01`, received data on 06/02, committed each CRC-verified frame before continuing, recounted and closed with `00 01`. Each reconnect check used a fresh count session. Duplicate detection starts over per invocation. Comparing all receipts across both runs showed **three byte-identical frames and one unique recording**. The private SQLite snapshot and exported original matched the archive.
+
+The [decoder](stored-files.md) returned Classic v2, success status, 500 ms samples and one uninterrupted active bout. The encoded time fell after the US retirement deadline and the latest recovered iPhone row for that serial. There was no independent clock or live timing reference. No surface score was computed. With an [explicit archive and handle mapping](brush-setup.md#keep-two-users-history-separate), the local Windows ARM64 viewer built from `9d59353` and the timeline CSV showed one assigned recording.
+
+**Stop here on the original handle.** The same file remained readable across reconnects. The order, contents and integrity of the other three remain unknown. A stable count cannot prove their preservation. Leave all four pending and defer further family downloads. We found no verified skip or index command, and have no proof that erase is necessary or selective.
+
+The [next experiment, #11](https://github.com/qayshp/hum-local/issues/11), starts with an authorized empty spare. An already configured spare is suitable. If the only spare is untouched, reserve it for the [first-use control](https://github.com/qayshp/hum-local/issues/5) first. Try the [one-file probe](#checking-whether-a-read-keeps-the-record), then add a second distinguishable disposable recording for [`--check-next`](#checking-whether-selection-can-reach-a-second-record). These probes omit erase. Stop if identity, counts or results are uncertain.
 
 ### Disposable erase trial
 
@@ -122,7 +139,9 @@ python -m hum_local.history_archive capture BRUSH_ID private/brush.sqlite3 --era
 
 The trial requires a pending count of exactly one and an exact match to the previously saved bytes on the same archive. It rereads and commits the frame, checks the copy, and commits the erase intent before sending `04` once. An acknowledged request is followed by a count on a fresh connection. The receipt records an unresolved state if the acknowledgment or subsequent count is missing, or if the queue still reports pending records. The archive retains the bytes and prevents another erase through that archive while a receipt is unresolved. Ordinary reads remain available.
 
-The host workflow passed simulated trials for normal completion, a lost erase reply, an unchanged queue, an unexpected record and a simulated local write failure. Firmware behavior after `04` has yet to be checked on a physical handle. The CLI limits the erase trial to one disposable file. Full backlog recovery still depends on the firmware's selection and removal behavior across multiple entries.
+The host workflow passed simulated trials for normal completion, a lost erase reply, an unchanged queue, an unexpected record and a simulated local write failure. Firmware behavior after `04` has yet to be checked on a physical handle. Obtain separate permission for any erase trial. Use a separate one-file setup with a prior one-pending receipt in that archive. Probe exports alone cannot satisfy this guard. Never clear a queue to reach the precondition or switch archives to retry an unresolved request.
+
+Even a verified drop from one to zero would leave selective removal unproven. There is **no multi-file erase trial**. Any future two-file experiment needs [separate safeguards and approval](https://github.com/qayshp/hum-local/issues/11), a verified durable copy before removal and proof after reconnect that the expected other disposable recording survived. Keep the existing one-file guard.
 
 ## Legacy record service
 

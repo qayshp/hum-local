@@ -179,6 +179,8 @@ The JSON includes the source hash and available profile keys, remote IDs, and na
 
 In the real Finder backup, `KLProfile.allBrushings` linked each session to a single profile. In every case, that profile's integer `remoteObjectId` also matched the brushing's `profileObjectId`. This was the basis for assigning people in that export. Synthetic Mac tests covered both directions of stored links, duplicate candidate IDs and conflicting links. Repeat the check for each backup, especially if people shared or exchanged handles. A brush's current owner alone cannot establish who used it in the past.
 
+A [December 25 comparison with physical HE1 handles](bluetooth.md#compare-a-handle-with-saved-iphone-history) matched three serials in this export. On the one handle checked for a profile match, getter `32` agreed with the saved remote profile ID for that serial. Use this as corroboration when reviewing a roster. Keep the original database links even if the current assignment changes.
+
 ## Combine iPhone rows with local brush history
 
 Use the same timeline command for local brush captures and one or more Realm exports. Omit `captures` when you only have app exports. Keep the resulting CSV private since it contains household brushing times and app profile IDs.

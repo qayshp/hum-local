@@ -101,11 +101,11 @@ The app verifies the whole backup before writing. It prepares the combined histo
 
 ## Save a stored brushing
 
-Use a disposable trial recording first. The reader sends no erase command, but the effect of reading on a real handle's queue remains unverified. If the brush may hold another person's recordings, obtain their permission before reading. [Brush setup and history precautions](brush-setup.md)
+Use a spare with disposable recordings only. The reader sends no erase command. The iPhone sequence still needs a physical trial. Skip reading valuable or unassigned queues. [Brush setup and history precautions](brush-setup.md)
 
 With a connected brush and its motor stopped, open **History → Save a stored brushing** for one file or **Save queued brushings** to try successive recordings. The app checks the file length and CRC32 and saves each verified original before continuing. It closes the file session and disconnects when finished. The command sequence is limited to open, count, select, download, and close. [Classic file transfer](android-ble.md#file-transfer-for-he1-and-hb1)
 
-**Save queued brushings** checks the pending count after each transfer. It stops at the initial reported count or sooner if the brush repeats a file, reports a different count, or stops responding. **Stop after current recording** lets the current transfer and its count check finish. Saved files stay in history if a later transfer fails. Starting the brush or putting the app in the background ends the connection. Whether successive selection advances on a specific physical handle still requires a trial.
+**Save queued brushings** checks the pending count after each transfer. It stops at the initial reported count or sooner if the brush repeats a file, reports a different count, or stops responding. **Stop after current recording** lets the current transfer and its count check finish. Saved files stay in history if a later transfer fails. Starting the brush or putting the app in the background ends the connection. The [Windows HE1 transfer](android-ble.md#physical-he1-transfer-on-windows) repeated a file without a count between selections. Whether the iPhone's intervening count affects selection remains open.
 
 Under **Saved from a brush**, a decoded Classic v2 row shows the brush's own timestamp and the motor-on time recorded in its activity flags. The app keeps other verified files with their original bytes available for analysis. Repeated bytes from the same brush count as one saved receipt. A locally timed observation and a downloaded recording can both describe the same brushing and remain visible in their named sections.
 

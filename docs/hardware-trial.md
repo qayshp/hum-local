@@ -1,6 +1,6 @@
 # Verify a disposable brushing on a real handle
 
-This is an experiment for a spare Classic handle. It passed [simulated Bluetooth tests](bluetooth-lab.md). A real handle has yet to demonstrate the entire sequence. For first use, a change of user or a count-only check, see [brush setup](brush-setup.md).
+This is an experiment for a spare Classic handle. It passed [simulated Bluetooth tests](bluetooth-lab.md). The [physical Windows transfer](android-ble.md#physical-he1-transfer-on-windows) read an existing file repeatedly. It did not observe a new brushing, time the motor or verify the full trial below. If using a never-configured handle for [first-use testing](https://github.com/qayshp/hum-local/issues/5), preserve its initial state and disconnected control first. For first use, a change of user or a count-only check, see [brush setup](brush-setup.md).
 
 The trial checks whether one session drives the live timer and leaves a stored file that can be read twice. **It automatically selects and downloads the file** if it sees the expected queue change. Use a handle with an empty pending queue and make a disposable recording. Keep Colgate Connect closed, prevent other phones from connecting and wake the handle near the computer. Choose a new private output directory.
 

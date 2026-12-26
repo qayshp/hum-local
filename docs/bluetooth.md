@@ -2,7 +2,7 @@
 
 For a new or previously used brush, start with [brush setup](brush-setup.md). Colgate's US account deadline passed on December 11, 2026. The local tools connect directly over Bluetooth without a Colgate login. The handle's pending queue is separate from history already saved on a phone or server. [Retirement and preservation options](retirement.md)
 
-The archived Android app chooses a driver from the advertised model and services, then uses GATT for device state, streams and pending brushings. The physical checks below established access to device information and queue counts on three Hum Electric handles. Live motor and motion capture and file transfers have passed [simulated tests](bluetooth-lab.md) and still need a [physical trial](hardware-trial.md).
+The archived Android app chooses a driver from the advertised model and services, then uses GATT for device state, streams and pending brushings. Windows read device information and queue counts on [four Hum Electric handles](#four-he1-handles-on-windows) and [downloaded one distinct recording](android-ble.md#physical-he1-transfer-on-windows) from one of them. The [combined motor, motion and file trial](hardware-trial.md) has passed [simulated tests](bluetooth-lab.md) and still needs a spare.
 
 ## Discovery
 
@@ -39,7 +39,26 @@ The Android code interprets two one-byte device parameter queries on supported H
 
 Plain `info` skips these markers. The [HE1 inspector](brush-setup.md#inspect-one-he1-without-changing-settings) sends only one-byte getters on 04/02 and opens, counts and closes a Classic file session on 06/01. It keeps [advertised and queried values separate](device-communication.md#from-advertisement-to-gatt-services). Missing data, errors and zero are distinct. The [desktop family coach](brush-setup.md#add-a-brush-to-family-coach) uses the same inspection when adding a brush. On later coaching connections it checks the local alias, model, normal firmware and serial before saving observations. No marker is used to infer a person.
 
-The December 2 follow-up attempts to check owner and profile timed out on all three handles. A separate scan captured no usable owner field. The logs cannot tell whether either query reached the handle. Both identifiers remain **unknown**, even on the handle with the factory-style name. The observed zero was a file count. [Read-only inspection work](https://github.com/qayshp/hum-local/issues/3)
+The December 2 follow-up attempts to check owner and profile timed out on all three handles. A separate scan captured no usable owner field. The logs cannot tell whether either query reached the handle. Both identifiers are unknown **for that date**. The observed zero was a file count. [Read-only inspection work](https://github.com/qayshp/hum-local/issues/3)
+
+### Four HE1 handles on Windows
+
+**December 25, 2026, Pacific time.** On Windows 11 ARM64 with CPython 3.12.10 and Bleak 3.1.0, the [inspector at 100f316](https://github.com/qayshp/hum-local/blob/100f3169986476918f3486f41f136bbf52adb6a3/hum_local/device_info.py) identified four distinct serials. All four advertised model 6 and reported normal firmware **2.0.18**, hardware **3.2**. Three serials and configured names matched the December 2 inventory. The fourth was confirmed separately. A faint earlier advertisement without a usable name or serial cannot be attributed retrospectively.
+
+For each selected handle we read versions on 04/01, sent one-byte getters on 04/02 for serial (`30`), name (`38`), battery (`22`), owner (`3F`) and profile (`32`), then opened, counted and closed the Classic file session. Inspection alone selected no recording and changed no settings. The [subsequent transfer](android-ble.md#physical-he1-transfer-on-windows) was a separate operation on just the fourth handle.
+
+- **Owner and profile.** All four returned nonzero owner markers and profile values other than zero or shared ID 1. The original three shared one owner marker and had three different profiles. We did not establish whether the fourth shared that marker. A shared installation marker cannot distinguish users.
+- **Byte order.** On each handle the advertised and queried owner integers differed. Converting the advertised value back to four big-endian bytes and the queried value to four little-endian bytes gave identical bytes for each pair. Keep the [two readings separate](device-communication.md#from-advertisement-to-gatt-services). Other firmware and mismatched payloads remain possible.
+- **Replacement.** The brush reported never paired on December 2 kept its factory-style name. It now had a nonzero marker, a distinct profile and a repeatedly positive pending count. Treat it as already configured for preservation. We lack a trace of the intervening steps, a verified first brushing or an independent time reference. This is no longer a clean control for [first use](https://github.com/qayshp/hum-local/issues/5).
+- **Partial readings.** Longer scans helped join service and manufacturer data for the same current identifier. The seamless flag varied across scans of the same handle. One attempt returned 0% battery and disconnected before a count. After bringing the brushes closer and waiting, a retry gave a nonzero battery reading and a count. Keep the first count unknown. Neither signal strength nor the flag establishes setup state.
+
+### Compare a handle with saved iPhone history
+
+In a private comparison on December 25, three of the four hardware serials matched `toothbrushSerial` in [recovered iPhone brushing rows](ios-local-history.md#review-profile-links-before-assigning-history). The replacement serial had no matching brushing row in that export. A missing match says nothing about records elsewhere or phone pairing.
+
+We compared profile IDs on the fourth handle only. Its live `32` value matched the saved `profileObjectId` on every row for its serial and the linked profile's `remoteObjectId`. Those rows used model **CE2** even though the handle advertised **HE1**. Compare the [separate mixed-label example](firmware.md#what-the-client-authenticates). Preserve the model from each source. Neither observation establishes firmware interchangeability.
+
+These matches support manual verification. They do not identify the person who made a new recording, prove serial stability under migration or justify automatic reassignment. Check the handle and person separately, keep historical links and use [explicit archive assignments](brush-setup.md#keep-two-users-history-separate). [Cross-platform identity work](https://github.com/qayshp/hum-local/issues/4)
 
 ## Check a family roster
 
@@ -100,5 +119,5 @@ In the inspected 2.27.0 Android code, the only direct field references to `SENSO
 1. Choose a handle you're authorized to test. Keep Colgate Connect closed and preserve any [existing history](retirement.md) separately. A stock sync can request erasure of the selected file.
 2. Record the advertised model, firmware, service inventory and a private alias. For a queue trial, use a spare with a confirmed empty Classic queue. Stop if the count is unavailable or positive.
 3. To check recording alone, disconnect the local client, run the brush by hand for about 35 seconds, stop it and recheck the count with `python -m hum_local count BRUSH_ID`. A rise from zero to one shows a pending file appeared. Its contents and timestamp still need verification.
-4. For that one disposable file, the [repeatability probe](android-ble.md#checking-whether-a-read-keeps-the-record) compares counts and downloaded bytes. To test motor timing and file retention together, start the [combined trial](hardware-trial.md) on an **empty** queue. Compare observed motor time against a stopwatch. Neither trial sends an erase request. Physical retention after selection and streaming remains open.
+4. For that one disposable file, the [repeatability probe](android-ble.md#checking-whether-a-read-keeps-the-record) compares counts and downloaded bytes. To test motor timing and file retention together, start the [combined trial](hardware-trial.md) on an **empty** queue. Compare observed motor time against a stopwatch. Neither trial sends an erase request. The [observed repeat](android-ble.md#physical-he1-transfer-on-windows) involved an existing queue with no independent timing reference.
 5. Evaluate timed prompts separately from [observer-labeled motion](labeled-trials.md). Keep all personal records, identifiers and captures private.

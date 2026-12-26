@@ -86,7 +86,7 @@ With preview 2, use PowerShell 7.7 or Command Prompt and append `> family-histor
 
 On December 13, 2026, both preview 2 packages on Windows 11 ARM64 wrote only the header before failing on a synthetic non-ASCII alias without `-X utf8`. With that flag, PowerShell 7.7 preserved the alias in both packages. Windows PowerShell 5.1 still wrote UTF-16 with `>`, which the viewer rejected. Command Prompt passed the same UTF-8 check with the ARM64 package.
 
-Stop after the information check if the queue contains valuable history or belongs to another user. **Only try the following capture on a spare with a disposable recording.** The archive saves a local copy in SQLite. A normal capture omits the erase command, but physical retention after a read remains unverified. [Queue test and limitations](https://github.com/qayshp/hum-local/blob/main/docs/android-ble.md#checking-whether-a-read-keeps-the-record)
+Stop after the information check if the queue contains valuable history or belongs to another user. **Only try the following capture on a spare with a disposable recording.** The archive saves a local copy in SQLite. A normal capture omits the erase command. In a [separate Windows source test](https://github.com/qayshp/hum-local/blob/main/docs/android-ble.md#physical-he1-transfer-on-windows), a brush reported four pending files but returned the same recording three times. The other files remain unverified.
 
 ```powershell
 New-Item -ItemType Directory -Path "$env:LOCALAPPDATA\HumLocal" -Force

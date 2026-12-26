@@ -17,6 +17,8 @@ This guide covers Bluetooth hum handles. The separate hum kids app used the phon
 
 Hum Local has no verified factory setup sequence. We have yet to establish whether a correctly dated first offline brushing requires a clock setting, an on-brush profile or another setup step. The [virtual brush](bluetooth-lab.md) simulates setup and cannot answer this question. The original Android app's observed add-device steps are summarized in the [command catalogue](device-communication.md#what-the-stock-app-did-when-adding-a-brush). [Clock experiment](https://github.com/qayshp/hum-local/issues/5) · [Offline setup work](https://github.com/qayshp/hum-local/issues/6)
 
+**Already using a replacement?** Check its [current state](#inspect-one-he1-without-changing-settings) before assuming it needs activation. A [replacement reported never paired](bluetooth.md#four-he1-handles-on-windows) kept its original name but later returned a profile, a nonzero owner marker and pending files. Leave settings alone and protect the queue. Adding it locally does not download those files.
+
 ### Add a brush to Family Coach
 
 **For a rechargeable Hum Electric HE1, model 6.** Use a new Windows build containing **Family coach.cmd**, or run the first command below from a [Python checkout](../README.md#python-quick-start) with Tk. Windows previews 1 and 2 predate this feature. The existing **Coach.cmd** and its capture folders remain separate.
@@ -35,7 +37,7 @@ python -m hum_local.history_viewer --captures private/family/captures --roster p
 
 The Windows launchers use `%LOCALAPPDATA%\HumLocal\family`. Back up the whole folder privately. Its `roster.json` works with the [family status reader](bluetooth.md#check-a-family-roster) and [timeline](../README.md#keep-a-family-timeline). The roster stores local labels, a Bluetooth-derived alias, model code and a fingerprint of the serial. The app checks the model, normal firmware and serial again before opening a new capture. It never matches by display name or assigns a queued file. A positive or unavailable count, owner or profile does not prevent live coaching.
 
-**If the coach stops you**, check the physical brush and rescan. A missing serial, a different serial at the same address or a known serial under another identifier needs investigation. The app will not merge the two. Use the [ordinary unsaved coach](#choose-a-local-coach) if identification fails. A changed phone or computer can give the same handle a different identifier. A serial's stability across devices is unverified. For a change of person, preserve the original folder and [start separately](#previously-used-by-someone-else). Editing a saved assignment can relabel earlier observations.
+**If the coach stops you**, check the physical brush and rescan. A missing serial, a different serial at the same address or a known serial under another identifier needs investigation. The app will not merge the two. Use the [ordinary unsaved coach](#choose-a-local-coach) if identification fails. A changed phone or computer can give the same handle a different identifier. [Serial matches to recovered history](bluetooth.md#compare-a-handle-with-saved-iphone-history) support a manual check. Automatic transfer between computers remains unverified. For a change of person, preserve the original folder and [start separately](#previously-used-by-someone-else). Editing a saved assignment can relabel earlier observations.
 
 ### Same person, different app or phone
 
@@ -74,9 +76,9 @@ The scan lists handles advertising the normal device service. The information ch
 | Observation | What it tells you |
 | --- | --- |
 | No result, an unknown model or a connection timeout | Check power, Bluetooth permission and competing devices. Scan again nearby. Parts of an advertisement may arrive separately. If still unclear, stop at standalone use. This does not diagnose an ownership lock. |
-| Model 6, normal firmware and readable details | This matches the Hum Electric HE1 family. Windows read three HE1 handles on firmware 2.0.18 and hardware 3.2, including two previously configured handles and one reported never paired to a phone. Factory state was not independently verified. |
+| Model 6, normal firmware and readable details | This matches the Hum Electric HE1 family. [Four handles](bluetooth.md#four-he1-handles-on-windows) reported firmware 2.0.18 and hardware 3.2 on Windows. None was verified in factory state. |
 | Model 7 or missing model data | Code 7 can mean Hum Battery or another product. Check the label. The Android preview specifically looks for HE1. Avoid HE1-specific operations on unidentified hardware. |
-| Pending count is zero, positive or unavailable | Zero means no pending files of the queried type at that moment. A positive number says nothing about who brushed. An error or missing result leaves the count unknown. None of these reports lifetime use. |
+| Pending count is zero, positive or unavailable | Zero means no pending files of the queried type at that moment. A positive count establishes neither who brushed nor [how many distinct files can be retrieved](android-ble.md#physical-he1-transfer-on-windows). An error or missing result leaves the count unknown. None of these reports lifetime use. |
 
 [Physical observations and roster checks](bluetooth.md) · [Hardware and pairing history](clock-calibration.md#read-a-handles-motion-calibration) · [Information queries](../hum_local/device_info.py)
 
@@ -88,7 +90,7 @@ This optional check is also available independently of the coach in current sour
 python -m hum_local info BRUSH_ID --initialization
 ```
 
-The JSON hides identifiers by default. It separates the advertised owner marker from the one the brush reports after connecting. A zero owner is a wildcard to Connect. Profile 1 means shared. Neither establishes factory state. A missing answer stays `null`. Check `errors` for partial readings, which return exit code 1. The command stops before parameter queries if it cannot establish model 6 and normal firmware. It does not check or set the clock. [Query formats and evidence](bluetooth.md#what-a-zero-count-tells-us)
+The JSON hides identifiers by default. It separates the advertised owner marker from the one the brush reports after connecting. Different numbers can encode [the same four bytes](device-communication.md#from-advertisement-to-gatt-services). A zero owner is a wildcard to Connect. Profile 1 means shared. Neither establishes factory state. A missing answer stays `null`. Check `errors` for partial readings, which return exit code 1. The command stops before parameter queries if it cannot establish model 6 and normal firmware. It does not check or set the clock. [Query formats and evidence](bluetooth.md#what-a-zero-count-tells-us)
 
 For a private before/after comparison append `--private-report private/before.json` and choose a different filename for each run. Create the private parent folder first. The file includes identifiers, names, serial and raw marker values when available. Existing files are refused. Do not share these files or scan output. Use plain `info` separately for `--serial` or `--modes`.
 

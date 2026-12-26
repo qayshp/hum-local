@@ -79,4 +79,4 @@ To rerun this cross-check, install `unicorn==2.1.4` and `pyelftools==0.33` in a 
 python tools/verify_native_stored.py /path/to/libkml_jni.so
 ```
 
-The ordinary unit tests also exercise angle bounds, a nonzero status, malformed input, corruption and truncation. No physical brush capture was available during this analysis. For a [disposable hardware trial](hardware-trial.md), compare the timestamp and active time against an independently recorded start and stopwatch. Record firmware and file family before attributing a format to that handle.
+The ordinary unit tests also exercise angle bounds, a nonzero status, malformed input, corruption and truncation. The original parser comparison used synthetic records. A [later physical HE1 transfer](android-ble.md#physical-he1-transfer-on-windows) decoded as Classic v2 with a 500 ms sample period. There was no independent timing reference for that recording. For a [disposable hardware trial](hardware-trial.md), compare the timestamp and active time against an independently recorded start and stopwatch. Record firmware and file family before attributing a format to that handle.

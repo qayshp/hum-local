@@ -55,9 +55,9 @@ Saving and exporting originals work before importing the model. **Read stored br
 
 ## Try successive queued recordings
 
-After selecting one awake Hum Electric with its motor off, tap **Read queued brushings**. Hum Local tries successive selections in one Bluetooth connection, up to the starting queue count. It verifies and saves each distinct original before requesting another. It checks the queue count after each transfer and stops if the count changes, if the brush returns the same file again in that attempt, or if the transfer is interrupted. The commands omit erasure. Use **Stop after current recording** to end the batch without interrupting a transfer that has already begun.
+Use only a spare with disposable recordings. After selecting one awake Hum Electric with its motor off, tap **Read queued brushings**. Hum Local tries successive selections in one Bluetooth connection, up to the starting queue count. It verifies and saves each distinct original before requesting another. It checks the queue count after each transfer and stops if the count changes, if the brush returns the same file again in that attempt, or if the transfer is interrupted. The commands omit erasure. Use **Stop after current recording** to end the batch without interrupting a transfer that has already begun.
 
-Open **Stored recordings** for the files available on the phone. A verified file can reuse an existing local receipt from an earlier attempt. The count shown on the result screen comes from the brush during that connection. Which queued files can be reached on physical brushes and whether they remain queued after disconnect still require verification.
+Open **Stored recordings** for the files available on the phone. A verified file can reuse an existing local receipt from an earlier attempt. The count shown on the result screen comes from the brush during that connection. The [Windows HE1 transfer](android-ble.md#physical-he1-transfer-on-windows) repeatedly reached one file without a count between selections. Access to successive files and retention after disconnect using this Android client remain unverified.
 
 ## Score a saved recording
 
