@@ -78,6 +78,10 @@ final class LiveScorer implements AutoCloseable {
     }
 
     JSONObject add(long time, String target, boolean inPause, byte[] packet) throws Exception {
+        return add(time, target, inPause, packet, null);
+    }
+
+    JSONObject add(long time, String target, boolean inPause, byte[] packet, SurfaceProbe probe) throws Exception {
         Object zone = targets.get(target);
         if (time <= lastTime || time > 300_000 || zone == null || packet.length != 20) {
             throw new IOException("Invalid live sample time, target or packet size");
@@ -92,6 +96,9 @@ final class LiveScorer implements AutoCloseable {
         float gz = bytes.getShort() * gyroScale;
         // The archived Android driver supplies gyro XYZ followed by accel XYZ.
         Object motion = raw.newInstance(time, gx, gy, gz, ax, ay, az);
+        if (probe != null) {
+            probe.add(sampleCount, motion, inPause ? paused : running);
+        }
         feedback.prepare(sampleCount, time, tick, target, inPause);
         int before = feedback.updates.length();
         addRaw.invoke(processor, motion, inPause ? paused : running, zone);
@@ -102,6 +109,10 @@ final class LiveScorer implements AutoCloseable {
             pausedCount++;
         }
         return feedback.updates.length() > before ? feedback.updates.getJSONObject(before) : null;
+    }
+
+    Object supervisedProcessor() {
+        return processor;
     }
 
     JSONObject report() throws Exception {

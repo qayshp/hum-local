@@ -19,6 +19,7 @@ from .clock import sync_clock
 from .device_info import initialization_for, inventory_for, redacted_initialization
 from .history import first_file, records_count
 from .legacy_history import peek_legacy
+from .live_orientation import LiveOrientation
 from .motor import MotorCoach, decode_motor_status
 from .protocol import CHARACTERISTICS, SERVICES, characteristic
 from .sensors import decode_raw, read_calibration, read_scale_factors, stream_raw
@@ -148,6 +149,8 @@ def parser():
             command.add_argument("--hand", choices=["left", "right"], required=True)
             command.add_argument("--out", type=Path, required=True, help="new JSON lines file")
             command.add_argument("--profile", required=True, help="local alias for this brush")
+            command.add_argument("--orientation", action="store_true",
+                                 help="read scales and show estimated handle angles every 25 consecutive packets")
             corrections = command.add_mutually_exclusive_group()
             corrections.add_argument("--with-scales", action="store_true",
                                      help="also read sensor sensitivity and save scaled axes")
@@ -161,8 +164,10 @@ async def imu(client, args):
         raise FileExistsError(f"Choose a new capture path. {args.out} already exists.")
     calibration = await read_calibration(client) if args.with_calibration else None
     scales = calibration.scales if calibration else None
-    if args.with_scales:
+    orientation = getattr(args, "orientation", False)
+    if args.with_scales or (orientation and scales is None):
         scales = await read_scale_factors(client)
+    estimator = LiveOrientation(scales.accel, scales.gyro) if orientation else None
     with args.out.open("x", encoding="utf-8") as output:
         counts = Counter()
         if calibration is not None:
@@ -183,8 +188,13 @@ async def imu(client, args):
                     row["scaled_axes"] = scales.scale(sample)
                 if calibration is not None:
                     row["calibrated_axes"] = calibration.apply(sample)
+                if estimator is not None and (window := estimator.add(sample)) is not None:
+                    row["handle_orientation_degrees"] = asdict(window)
+                    print(json.dumps({"handle_orientation_degrees": asdict(window)}), flush=True)
                 counts["samples"] += 1
             except ValueError:
+                if estimator is not None:
+                    estimator.reset()
                 counts["unknown_packets"] += 1
             print(json.dumps(row), file=output, flush=True)
 

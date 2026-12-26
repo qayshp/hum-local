@@ -87,6 +87,20 @@ final class ArchivedEngine {
                              emptyCalibration, call(validator, "b"), call(validator, "a"), call(model, "i"));
     }
 
+    Object freeProcessor() throws Exception {
+        return sdk.loadClass(KML + "FreeBrushingAppContext")
+                .getConstructor(sdk.loadClass(KML + "ShortVector"), String.class, String.class,
+                                String.class, boolean.class)
+                .newInstance(call(weights, "a"), call(angle, "a"), call(speed, "a"),
+                             call(validator, "b"), call(model, "i"));
+    }
+
+    Object angleProcessor() throws Exception {
+        return sdk.loadClass(KML + "AnglesAndSpeedAppContext")
+                .getConstructor(String.class, String.class, String.class)
+                .newInstance(call(validator, "b"), call(angle, "a"), call(speed, "a"));
+    }
+
     static Object call(Object object, String method) throws Exception {
         return object.getClass().getMethod(method).invoke(object);
     }

@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-26",
+  "source": "Hum Local tools/android-model-lab/live.py --compare-surfaces, synthetic HE1, Android 16 ARM64",
+  "app": "Colgate Connect 2.27.0",
+  "base_sha256": "f7e4677083c90eaa36d0aefb34da4cb2c566e81a991f117dbbddabb2434f026a",
+  "library_sha256": "869e4da994adf90996a766dd61c98581228d002fafe0004e526e162d2b1f4da2",
+  "fixtures": {
+    "moving": {
+      "input_sha256": "3af8348d26385fcae237ab4915566de8bffe6c45cfcb093cae3419c3ea972f48",
+      "motion_without_prompt_sha256": "5b279727e741312467c945e048f3246ac0feeb6fb2e89a2c58ea26c3831fedb9",
+      "callbacks": 48,
+      "modal_prompt": 48,
+      "different_from_final_prompt": 0,
+      "zone_correct": 26,
+      "prompt_credit": 26,
+      "all_running": 45,
+      "matching_prompt_histogram": {
+        "4": 9,
+        "5": 15,
+        "6": 16,
+        "7": 5
+      },
+      "nearest_changed_on_reversal": 43,
+      "angle_max_abs_error_deg": 1.9246e-05,
+      "guided_default_percent": 15,
+      "free_default_percent": 18
+    },
+    "retargeted": {
+      "input_sha256": "6bbedd317a86c2a28603a263584086ab0d2c340cbc4846ac800a7838e3afadb2",
+      "motion_without_prompt_sha256": "5b279727e741312467c945e048f3246ac0feeb6fb2e89a2c58ea26c3831fedb9",
+      "callbacks": 48,
+      "modal_prompt": 48,
+      "different_from_final_prompt": 0,
+      "zone_correct": 0,
+      "prompt_credit": 0,
+      "all_running": 45,
+      "matching_prompt_histogram": {
+        "4": 9,
+        "5": 15,
+        "6": 16,
+        "7": 5
+      },
+      "nearest_changed_on_reversal": 43,
+      "angle_max_abs_error_deg": 1.9246e-05,
+      "guided_default_percent": 0,
+      "free_default_percent": 18
+    },
+    "stationary": {
+      "input_sha256": "8bfe69a22d1b3d232de7f4e98ac0cc3ccac82b3c345dab33965b3d75a79a7883",
+      "motion_without_prompt_sha256": "d61ace640ba602a6d162e9a992ce8e7a2f2214a151e81243eb28ac4f4ea1fe0b",
+      "callbacks": 48,
+      "modal_prompt": 48,
+      "different_from_final_prompt": 0,
+      "zone_correct": 22,
+      "prompt_credit": 22,
+      "all_running": 45,
+      "matching_prompt_histogram": {
+        "5": 45
+      },
+      "nearest_changed_on_reversal": 45,
+      "angle_max_abs_error_deg": 0.0,
+      "guided_default_percent": 13,
+      "free_default_percent": 0
+    },
+    "paused": {
+      "input_sha256": "84a8f10050d4a718266094a7e96c3a403efa88690e87fa72926cc4f242e0761f",
+      "motion_without_prompt_sha256": "8005bddd77f624d5e380de11a0301b5c277bc6beffdd605c3564560c1db159b1",
+      "callbacks": 48,
+      "modal_prompt": 48,
+      "different_from_final_prompt": 0,
+      "zone_correct": 0,
+      "prompt_credit": 0,
+      "all_running": 0,
+      "matching_prompt_histogram": {},
+      "nearest_changed_on_reversal": 0,
+      "angle_max_abs_error_deg": 1.9246e-05,
+      "guided_default_percent": null,
+      "free_default_percent": null
+    },
+    "boundary": {
+      "input_sha256": "871c78064ff396a21a8484a52d4481b8272be1a2f8c54269c4f769d0e450fedf",
+      "motion_without_prompt_sha256": "5b279727e741312467c945e048f3246ac0feeb6fb2e89a2c58ea26c3831fedb9",
+      "callbacks": 48,
+      "modal_prompt": 48,
+      "different_from_final_prompt": 24,
+      "zone_correct": 23,
+      "prompt_credit": 0,
+      "all_running": 45,
+      "matching_prompt_histogram": {
+        "4": 9,
+        "5": 15,
+        "6": 16,
+        "7": 5
+      },
+      "nearest_changed_on_reversal": 43,
+      "angle_max_abs_error_deg": 1.9246e-05,
+      "guided_default_percent": 6,
+      "free_default_percent": 18
+    },
+    "still-guided": {
+      "input_sha256": "478d9257f513e8cbbf8453575627322eb87787776ffcfbcc8ef6c54e82a163e0",
+      "motion_without_prompt_sha256": "964dbd6c3ce286392b14e9c2daf8fe39dacffd5850c9da6d451d97ed60d3ba9c",
+      "callbacks": 240,
+      "modal_prompt": 240,
+      "different_from_final_prompt": 0,
+      "zone_correct": 75,
+      "prompt_credit": 75,
+      "all_running": 240,
+      "matching_prompt_histogram": {
+        "5": 240
+      },
+      "nearest_changed_on_reversal": 240,
+      "angle_max_abs_error_deg": 0.0,
+      "guided_default_percent": 31,
+      "free_default_percent": 0
+    },
+    "tilt-sweep": {
+      "input_sha256": "008a3092b871b033b33c3bc1234853d02265a96a80cdd1bf501baa66799af93d",
+      "motion_without_prompt_sha256": "f301f1a2bec21c869b1e346b7c76315caf4b59f31f405965ef6abb36d1d59490",
+      "callbacks": 240,
+      "modal_prompt": 240,
+      "different_from_final_prompt": 0,
+      "zone_correct": 63,
+      "prompt_credit": 63,
+      "all_running": 240,
+      "matching_prompt_histogram": {
+        "3": 1,
+        "4": 62,
+        "5": 65,
+        "6": 63,
+        "7": 48,
+        "8": 1
+      },
+      "nearest_changed_on_reversal": 18,
+      "angle_max_abs_error_deg": 9.6787e-05,
+      "guided_default_percent": 34,
+      "free_default_percent": 14
+    }
+  }
+}

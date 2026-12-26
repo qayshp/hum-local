@@ -141,7 +141,9 @@ class AndroidReplay:
         self.shell(f"am force-stop {PACKAGE}")
         self.shell(f"am start -W -n {PACKAGE}/.ReplayActivity --es run {self.run_id}{mode}")
 
-    def replay(self, lab_apk, inputs, *, live=False, bluetooth=False, guided=False):
+    def replay(self, lab_apk, inputs, *, live=False, bluetooth=False, guided=False, compare_surfaces=False):
+        if compare_surfaces and (not live or bluetooth or guided):
+            raise ValueError("Surface comparison requires an offline live replay.")
         with self.session(lab_apk, bluetooth=bluetooth):
             names = ("archive.apk", "libkml_jni.so")
             if not bluetooth:
@@ -151,8 +153,10 @@ class AndroidReplay:
             mode = " --ez bluetooth true" if bluetooth else " --ez live true" if live else ""
             if guided:
                 mode += " --ez guided true"
+            if compare_surfaces:
+                mode += " --ez compare_surfaces true"
             self.start(mode)
-            return self.wait_result(155 if guided else 30)
+            return self.wait_result(155 if guided or compare_surfaces else 30)
 
     def replay_phone_backup(self, lab_apk, model, source, staged_output, *, include_unlabeled):
         with self.session(lab_apk):

@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import struct
@@ -6,7 +8,7 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
-from hum_local.cli import imu
+from hum_local.cli import imu, parser
 from hum_local.sensors import ImuSample, read_calibration
 
 
@@ -55,6 +57,33 @@ class CalibrationTest(IsolatedAsyncioTestCase):
         self.assertFalse(calibration.has_magnetometer_matrix)
         self.assertIsNone(calibration.apply(sample)["magnetometer"])
         self.assertEqual(calibration.apply(sample)["gyro"], (1, 2, 3))
+
+    async def test_orientation_preserves_packets_and_breaks_on_unknown_data(self):
+        async def stream(_, seconds, right_handed, receive):
+            for i in range(49):
+                if i == 24:
+                    receive(None, b"?")
+                receive(None, struct.pack("<H9h", i, 0, 0, 1000, 0, 0, 0, 0, 0, 0))
+
+        for extra in ([], ["--with-calibration"], ["--with-scales"]):
+            with self.subTest(extra=extra), TemporaryDirectory() as temp:
+                path = Path(temp) / "capture.jsonl"
+                args = parser().parse_args(["imu", "synthetic", "--hand", "right", "--profile", "fake",
+                                            "--out", str(path), "--orientation", *extra])
+                client = self.fake_brush()
+                stdout = StringIO()
+                with patch("hum_local.cli.stream_raw", side_effect=stream), redirect_stdout(stdout):
+                    await imu(client, args)
+                requests = [c.args[1] for c in client.write_gatt_char.await_args_list]
+                self.assertEqual(requests.count(b"C"), 1)
+                packets = [row for row in map(json.loads, path.read_text().splitlines()) if "hex" in row]
+                self.assertEqual(len(packets), 50)
+                self.assertEqual(packets[24]["hex"], "3f")
+                key = "handle_orientation_degrees"
+                windows = [row[key] for row in packets if key in row]
+                self.assertEqual(windows, [dict(first_tick=24, last_tick=48, roll=0, pitch=0, yaw=0)])
+                self.assertEqual(list(map(json.loads, stdout.getvalue().splitlines())),
+                                 [{key: windows[0]}, dict(samples=49, unknown_packets=1)])
 
     async def test_capture_preserves_raw_and_both_corrected_views(self):
         sample = struct.pack("<H9h", 50, 2, -4, 1, 6, 8, -2, 1, 2, 3)

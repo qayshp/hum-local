@@ -83,7 +83,8 @@ public final class ReplayActivity extends Activity {
                                                guided);
                     } else if (live) {
                         checkpoint("process live motion");
-                        result = LiveReplay.run(engine, getAssets(), input);
+                        result = LiveReplay.run(engine, getAssets(), input,
+                                                getIntent().getBooleanExtra("compare_surfaces", false));
                     } else {
                         checkpoint("process brushing");
                         result = score(input, engine);

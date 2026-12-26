@@ -17,7 +17,7 @@ final class LiveReplay {
 
     private LiveReplay() {}
 
-    static JSONObject run(ArchivedEngine engine, AssetManager assets, File input) throws Exception {
+    static JSONObject run(ArchivedEngine engine, AssetManager assets, File input, boolean compare) throws Exception {
         byte[] source;
         try (InputStream stream = Files.newInputStream(new File(input, "motion.json").toPath())) {
             source = stream.readNBytes(MAX_INPUT_BYTES + 1);
@@ -35,14 +35,24 @@ final class LiveReplay {
         if (samples.length() == 0 || samples.length() > MAX_SAMPLES) {
             throw new IOException("Motion input must contain between 1 and 15000 samples");
         }
-        try (LiveScorer scorer = new LiveScorer(engine, assets, accelScale, gyroScale)) {
-            for (int index = 0; index < samples.length(); index++) {
-                JSONObject sample = samples.getJSONObject(index);
-                scorer.add(sample.getLong("elapsed_ms"), sample.getString("target_zone"),
-                           sample.getBoolean("paused"), HexFormat.of().parseHex(sample.getString("raw_hex")));
-            }
-            return scorer.report().put("motion_sha256",
+        try (LiveScorer scorer = new LiveScorer(engine, assets, accelScale, gyroScale);
+             SurfaceProbe probe = compare ? new SurfaceProbe(engine) : null) {
+            feed(scorer, samples, null, probe);
+            JSONObject result = scorer.report().put("motion_sha256",
                     ReplayActivity.hexDigest(MessageDigest.getInstance("SHA-256").digest(source)));
+            if (compare) {
+                result.put("comparison", probe.compare(engine, assets, samples, accelScale, gyroScale, scorer));
+            }
+            return result;
+        }
+    }
+
+    static void feed(LiveScorer scorer, JSONArray samples, String fixedTarget, SurfaceProbe probe) throws Exception {
+        for (int index = 0; index < samples.length(); index++) {
+            JSONObject sample = samples.getJSONObject(index);
+            String target = fixedTarget == null ? sample.getString("target_zone") : fixedTarget;
+            scorer.add(sample.getLong("elapsed_ms"), target, sample.getBoolean("paused"),
+                       HexFormat.of().parseHex(sample.getString("raw_hex")), probe);
         }
     }
 }

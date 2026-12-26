@@ -1,6 +1,6 @@
 # Android Bluetooth coaching lab
 
-The Android lab can feed motion notifications from a synthetic Hum Electric into the trained model from the archived Colgate Connect 2.27.0 APK. The app runs in a disposable offline ARM64 Android emulator. The short test prompts the outside of the upper front teeth. The full test guides all 16 areas. The app shows its current prompt, movement cue or pause state as packets arrive. [Live model and replay controls](live-zones.md#replay-the-archived-live-model)
+The Android lab feeds synthetic Hum Electric motion notifications to the guided processor from the archived Colgate Connect 2.27.0 APK. The app runs in a disposable offline ARM64 Android emulator. The short test prompts the outside of the upper front teeth. The full test guides all 16 areas. The app shows its current prompt, movement cue or pause state as packets arrive. The processor checks the supplied prompt against handle angles. [Identical motion can pass several prompts](live-zones.md#compare-identical-motion-across-prompts).
 
 ## Connect the synthetic brush
 
