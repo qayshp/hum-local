@@ -29,6 +29,20 @@ Recovery into an operator's isolated directory and releasing the result to a rep
 
 ## Verification
 
-December 26, 2026, changes based on `cce07aa`, macOS 27.3 arm64, CPython 3.11.18 and 3.14.11 with cryptography 51.0.1. Both ran the drill and passed [ten focused tests](../tests/test_sync_recovery.py). They cover an in-flight edit, uncommitted work, damaged evidence, incorrect keys and scope, reordered or truncated events, stale sidecars and failed writes or reopen checks. In a separate same-Mac run, Python 3.14.11 wrote one confirmed capture and one pending decision. With both original client and relay directories gone, a fresh Python 3.11.18 process restored them offline with matching journal, view and ZIP hashes and sharing disabled.
+December 26, 2026, [`06af80d`](https://github.com/qayshp/hum-local/commit/06af80d5159170bb0f6f9b1c304e3672ccdedc17), macOS 27.3 arm64, CPython 3.11.18 and 3.14.11 with cryptography 51.0.1. Both ran the drill and passed [ten focused tests](../tests/test_sync_recovery.py). They cover an in-flight edit, uncommitted work, damaged evidence, incorrect keys and scope, reordered or truncated events, stale sidecars and failed writes or reopen checks. In a separate same-Mac run, Python 3.14.11 wrote one confirmed capture and one pending decision. With both original client and relay directories gone, a fresh Python 3.11.18 process restored them offline with matching journal, view and ZIP hashes and sharing disabled.
+
+### Replacement in a fresh process
+
+A further same-Mac check used the [four-event household](sync-permissions.md#when-a-client-is-lost) in a clean Git archive. Python 3.14.11 backed up B at confirmed revision four with two pending edits. The first had reached the relay and lost its reply. The second had never been sent. The operator removed the original client directory, revoked B, issued a new key and closed the relay. A fresh Python 3.11.18 process reopened the relay with current permissions and provisioned a replacement into a new directory. The replacement started with sharing disabled. After opt-in it retried twice. A then synchronized on 3.14.11.
+
+The journal, view and ZIP hashes matched before loss, after recovery and after both clients reached revision six. The two pending edits became confirmed. One attribution conflict remained for human review. These run-specific SHA-256 values record that comparison.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Ordered journal | `8a5ae9de97445ce6b6c31f9d924ff0d4d2fde4e9a63d2e1423925ff510c7b652` |
+| Projected view | `eea1556b97d00155ffeb8bf4fbd1c1fcb69fc63bf0e11aa515a4ea714b1f04bf` |
+| Portable ZIP | `ce35c2dce3bc2f4404f5d3f1350eef93825ab07363a9c3bd3e81105355f2bbe3` |
+
+To repeat the logical sequence in one interpreter use `python -B -m unittest tests.test_sync_permissions.ScopedTests.test_replacement_resumes_lost_ack_and_unsent_edit_after_explicit_authorization`. To repeat the process boundary, start a second interpreter for provisioning and B's two exchanges, using its fresh enrollment key through a private pipe. Keep A, the history, the current permissions file, recovery archive and recovery key available separately. Do not transfer an old client directory or pass key bytes as arguments.
 
 This tests synthetic recovery on one host. Next, repeat on a clean second host with independently retained archive and key, and verify the same checkpoints before allowing any exchange. Actual offsite retention, independent key custody and a real device replacement remain untested.
