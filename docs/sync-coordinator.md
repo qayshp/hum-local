@@ -45,6 +45,8 @@ The [driver](../hum_local/sync_coordinator.py) validates the reported counts, 50
 
 ## Trust boundary
 
+The [separate custody follow-up](sync-custody.md) moves the three inputs into different processes, checks disagreements and restores the Mac coordinator on Windows. The [Windows rollback test](custody-windows.md) shows how stale permissions can still look valid.
+
 The trusted peer is the source of the current decision. The protocol assumes a single operator, no later authority changes during handoff, and a surviving current digest record. A digest supplied by an arbitrary archive cannot prove which snapshot is newest. Rolling back the trusted record together with the files is outside this guarantee. If no current authority survives, leave the relay isolated and establish access again before sharing any history.
 
 The peer keeps the archive, permission files, test keys and digest record in one private temporary workspace. Only the history archive is encrypted at rest in this drill. Separate files under one operator do not establish independent key custody. The original Mac test driver and operating system stay up. No physical computer is erased, no server is deployed, and no permanent offsite storage or physical network outage is tested.

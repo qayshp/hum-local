@@ -139,6 +139,8 @@ Already have a [consolidated database](docs/consolidation.md)? In current deskto
 
 To try [two offline corrections](docs/sync-conflict.md#try-a-correction-in-family-coach), run `python -B -m hum_local.sync_coach` from source with Tk and the [recovery-drill extra](CONTRIBUTING.md#component-checks). The demo lets you back up pending work and resolve a disagreement between two fictional clients. It discards its data when closed. Corrections to an ordinary local file stay in that file. The [lost-client trial](docs/sync-loss.md) recovers an unsent edit. The [coordinator recovery trial](docs/sync-coordinator.md) rebuilds the relay from a surviving peer and checks that a revoked device stays blocked.
 
+The [separate custody trial](docs/sync-custody.md) checks what happens when a backup, key or permission record is missing or outdated. The [household sync design](docs/household-service.md) explains how an optional service could keep offline edits and honor revocations. No permanent service is required or installed.
+
 Open `History.cmd` from Windows preview 2 to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
 
 - **Open source** shows one source. Use **Add source** to view it alongside sources already open. You can combine Hum Local CSVs, capture folders, saved brushing or check-up archives, Hum Coach backups, recovered Colgate iPhone history, Apple Health exports, Apple Watch stores, and Android history.
