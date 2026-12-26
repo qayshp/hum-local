@@ -5,9 +5,10 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from .consolidation_bundle import MAX_OBJECT_BYTES, checked_manifest, read_bundle, write_bundle
+from .consolidation_bundle import MAX_OBJECT_BYTES, checked_manifest, publish_new, read_bundle, write_bundle
 from .history_projection import project, source_key
 from .shared_manifest import object_ref
 
@@ -49,6 +50,7 @@ class HistoryStore:
         self._read_only = read_only
         path = Path(path).absolute()
         if create:
+            require_new_database(path)
             os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         mode = "ro" if read_only else "rw"
         db = sqlite3.connect(path.as_uri() + f"?mode={mode}", uri=True, isolation_level=None)
@@ -184,6 +186,27 @@ class HistoryStore:
             if any(state.values()):
                 raise ValueError("Restore requires an empty store")
             self._save(incoming, files)
+
+
+def require_new_database(path: Path) -> None:
+    """Never attach another generation's recovery files to a new database."""
+    if any(os.path.lexists(str(path) + suffix) for suffix in ("", "-wal", "-shm", "-journal")):
+        raise FileExistsError("Choose a fresh database path including sidecars")
+
+
+def publish_collection(destination: Path, state: dict, objects: dict[str, bytes]) -> None:
+    """Stage, reopen and verify a new database before making it visible."""
+    destination = Path(destination)
+    require_new_database(destination)
+    with TemporaryDirectory(dir=destination.parent, prefix=".hum-restore-") as folder:
+        staged = Path(folder) / "restored.sqlite"
+        with HistoryStore(staged, create=True) as store:
+            store.restore_collection(state, objects)
+        with HistoryStore(staged, read_only=True) as check:
+            if check.collection() != (state, objects):
+                raise ValueError("Restored history differs from the original")
+        require_new_database(destination)
+        publish_new(staged, destination)
 
 
 def main():

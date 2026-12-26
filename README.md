@@ -23,7 +23,7 @@ Use a Colgate hum toothbrush without a Colgate account, recover history from sav
 1. Check [current status, releases and verification](docs/project-handoff.md) and the [issue roadmap](docs/project-handoff.md#roadmap).
 2. Use [Contributing](CONTRIBUTING.md) for the source map, a no-device baseline, platform checks and data boundaries. [AGENTS.md](AGENTS.md) gives coding agents the short version.
 3. For Colgate Connect archives, games, account history or firmware, use the [preservation handoff](docs/preservation-handoff.md). The detailed [references](#research-and-verification) are organized by topic.
-4. Try the [offline prototypes](docs/shared-history.md#try-the-prototypes), including the [local SQLite history importer](docs/consolidation.md) and [Mac to Windows recovery record](docs/recovery-drill.md#mac-to-windows-restore). Current clients still exchange files manually.
+4. Try the [offline prototypes](docs/shared-history.md#try-the-prototypes), [encrypted SQLite recovery](docs/encrypted-history.md#mac-to-windows-recovery) and [two-client sync lab](docs/sync-lab.md). Current apps still exchange files manually.
 
 Working with several AI sessions? [Two searches for game files](docs/parallel-ai-investigations.md) shows how to divide the work. [Three firmware investigations](docs/parallel-ai-firmware.md) compares the contributions of Claude, DeepSeek and Codex, including corrections and a repeatable exercise.
 
@@ -132,6 +132,8 @@ The `capture-queue` command can try successive selections in the same session, s
 If `inspect` shows service 05 and **no** file-command characteristic on service 06, use `python -m hum_local peek-legacy BRUSH_ID --out first.legacy.json`. The legacy reader checks the record header and count again after reading, and saves each sample's motor flag, raw zone word and primary zone. That provides per-zone motor-on time when this format is present. All four HE1 handles answered Classic counts on service 06. The three full service inventories lacked service 05.
 
 ## Keep a family timeline
+
+Already have a [consolidated database](docs/consolidation.md)? In current desktop source choose **History…** in Family Coach while disconnected. The [read-only viewer](docs/windows-quickstart.md#view-a-consolidated-family-database) separates sessions from recovered rows and live observations that may overlap. [Restore an encrypted backup](docs/encrypted-history.md#keep-a-backup-and-test-it) to a new private database before opening it. Windows preview 2 predates this option.
 
 Open `History.cmd` from Windows preview 2 to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
 

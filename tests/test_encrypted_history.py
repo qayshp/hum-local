@@ -53,8 +53,10 @@ class EncryptedHistoryTests(TestCase):
             state, objects = source.collection()
             source._db.execute("BEGIN IMMEDIATE")
             source._db.execute("DELETE FROM history")
-            with patch.object(bundle, "_write", wraps=bundle._write) as write:
+            with (patch.object(bundle, "_write", wraps=bundle._write) as write,
+                  patch.object(encrypted, "HistoryStore", wraps=HistoryStore) as database):
                 encrypted.backup(self.db, self.snapshot, self.key)
+                database.assert_called_once_with(self.db, read_only=True)
                 self.assertIsInstance(write.call_args.args[0], io.BytesIO)
             source._db.rollback()
         self.db.unlink()

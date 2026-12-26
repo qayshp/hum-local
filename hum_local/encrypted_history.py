@@ -8,7 +8,7 @@ import stat
 from tempfile import TemporaryDirectory
 
 from . import consolidation_bundle as bundle
-from .consolidation import HistoryStore
+from .consolidation import HistoryStore, publish_collection
 from .history_projection import project
 
 
@@ -81,7 +81,7 @@ def _open(source: Path, key_file: Path):
 
 def backup(database: Path, destination: Path, key_file: Path) -> None:
     """Capture one validated SQLite transaction without writing a plaintext ZIP."""
-    with HistoryStore(database) as store:
+    with HistoryStore(database, read_only=True) as store:
         raw = bundle.bundle_bytes(*store.collection())
     _encrypt(raw, destination, key_file)
 
@@ -108,18 +108,7 @@ def unseal(source: Path, destination: Path, key_file: Path) -> None:
 def restore(source: Path, destination: Path, key_file: Path) -> None:
     """Restore to a new private SQLite file after checking the entire collection."""
     _, collection = _open(source, key_file)
-    # Never attach an earlier generation's SQLite recovery files to a new database.
-    if any(os.path.lexists(str(destination) + suffix)
-           for suffix in ("", "-wal", "-shm", "-journal")):
-        raise FileExistsError("Choose a fresh database path including sidecars")
-    with TemporaryDirectory(dir=destination.parent, prefix=".hum-restore-") as folder:
-        staged = Path(folder) / "restored.sqlite"
-        with HistoryStore(staged, create=True) as store:
-            store.restore_collection(*collection)
-        with HistoryStore(staged) as check:
-            if check.collection() != collection:
-                raise ValueError("Restored history differs from backup")
-        bundle.publish_new(staged, destination)
+    publish_collection(destination, *collection)
 
 
 def rehearse() -> str:

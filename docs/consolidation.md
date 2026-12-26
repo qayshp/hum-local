@@ -39,7 +39,7 @@ python -m hum_local.consolidation init restored.sqlite
 python -m hum_local.consolidation restore restored.sqlite collection.zip
 ```
 
-The commands print aggregate counts. `init` and `export` require new destinations. Restore requires an already initialized empty database. Keep SQLite files private, including any sidecars. A reported error leaves previously committed data intact. Each add is a separate transaction.
+The commands print aggregate counts. `init` and `export` require new destinations. Database creation also refuses a name with a leftover SQLite journal, WAL or shared-memory file. Keep those files together with their original database and choose another name. Restore requires an already initialized empty database. Keep SQLite files private, including any sidecars. A reported error leaves previously committed data intact. Each add is a separate transaction.
 
 ### What each input means
 

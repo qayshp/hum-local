@@ -1,6 +1,6 @@
 # Shared family history and private preservation
 
-**Proposal with offline prototypes, December 25, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. A local SQLite importer is available for testing. Automatic synchronization and the dashboard remain future work.
+**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source can open a local database read-only. Two fictional clients can exchange changes inside a test process. Automatic synchronization between real devices and a permissioned dashboard remain future work.
 
 ## Try the prototypes
 
@@ -18,10 +18,11 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Local database](consolidation.md) | With the base package installed, run `python -B -m hum_local.consolidation_demo` from the checkout. Three receipts become two sessions after confirmation. | [Windows reproduced the Mac ZIP](consolidation.md#mac-to-windows-round-trip). Try a [direct encrypted backup](encrypted-history.md) and verify the recovered history. |
 | [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | [Mac to Windows restore](recovery-drill.md#mac-to-windows-restore) passed for this synthetic inventory. Test separately retained storage next. |
 | [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and separate storage. |
+| [Consolidated backup](encrypted-history.md) | Restore an older generation with the original bytes and a pending assignment conflict. [Mac to Windows recovery](encrypted-history.md#mac-to-windows-recovery) passed. | Repeat with independently retained storage and keys. |
+| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | Simulate interruption across separate processes. |
+| [Family Coach viewer](windows-quickstart.md#view-a-consolidated-family-database) | Open a restored database read-only. Inspect sources and conflicting decisions. | Check scoped totals before any shared dashboard. |
 
-For a Phase 2 collection, use the separate [encrypted database drill](encrypted-history.md#try-a-disposable-recovery). It restores a superseded generation with an unresolved assignment and verifies exact ZIP bytes.
-
-The examples use invented data. The importer also accepts explicit local files and can create a persistent database. No existing client has switched formats. No example starts a server or enrolls a device.
+The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
 
 Each collection consists of UTF-8 JSON and the exact set of included originals. The envelope requires `format` equal to `hum-local-collection`, integer `version` 1, an expected `kind` of `family`, `research` or `consolidated`, and a `payload` object. Each original has a lowercase `sha256` and byte length `size`. Repeated references can share bytes within the collection. Readers reject duplicate JSON fields, unsupported versions, mismatched collection kinds and missing, changed or extra objects. These checks establish internal consistency. Proof of origin and access control require separate evidence.
 
@@ -116,12 +117,16 @@ For example, the [Linux ZIP](game-asset-search.md#reproducing-the-linux-zip) was
 
 ### How changes travel
 
+These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) implements a bounded subset using a complete log. It rejects deletion requests and partial household access. It cannot resume a network transfer or restore a queue from a database export.
+
 1. Commit a local change and its pending operation together. Give it a stable operation ID and the revision the edit was based on. Retain pending work across app restarts and outages.
 2. On reconnect, check enrollment and household, profile and collection permissions. Exchange changes over an encrypted connection. Verify referenced bytes before acknowledging a complete revision. Retrying an acknowledged operation must be harmless.
 3. Combine independent additions, such as a score and a person assignment. Preserve competing edits and deletions for review. Record the resolution and distribute it to authorized clients. Keep prior versions recoverable.
 4. Support device revocation and local export. Revocation stops future access. Copies already exported require their own handling. A lost service must leave clients able to use their local data.
 
 ### Family dashboard
+
+The [current desktop viewer](windows-quickstart.md#view-a-consolidated-family-database) reads a complete local collection. A search filter only changes what appears on screen. Do not share that file with a viewer who may see only one profile. The proposed dashboard has additional requirements.
 
 Filter by person, handle and period. Show session count, date range, sessions with measured surfaces, per-surface detail and trends with their denominators. Identify estimates and sources. Show undated, unassigned and unresolved records explicitly, along with pending edits and the last successful sync. Compare totals only at the same revision and access scope. Apply the same permissions to counts, filters, downloads and exports as to individual rows.
 
