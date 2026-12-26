@@ -51,6 +51,29 @@ Select a supported Classic or Glimmer recording to see its recorded span, inacti
 
 Select a brushing with recorded area data and choose **View surface times**. The table shows the time saved for each surface. A dash means that the source omitted that measurement.
 
+## View a consolidated family database
+
+In current source or a new build, choose **History…** in **Family coach** while disconnected. Select a [consolidated SQLite database](https://github.com/qayshp/hum-local/blob/main/docs/consolidation.md). The button is disabled during setup and a live connection so the file picker cannot interrupt coaching. To browse without Bluetooth, open **Family history.cmd** or **History.cmd** and choose **Open source → Consolidated family database…**. Preview 2 predates this feature.
+
+From the repository root with the base dependencies installed, open the database directly with the following command.
+
+```powershell
+python -B -m hum_local.history_viewer --consolidated "C:\path\history.sqlite"
+```
+
+Choose an existing, trusted Phase 2 database. [Restore an encrypted backup first](https://github.com/qayshp/hum-local/blob/main/docs/encrypted-history.md#keep-a-backup-and-test-it) if needed. Restored databases contain plaintext family data. Keep them private. A portable ZIP, a brush transfer archive and a family roster have different formats.
+
+The window validates a read-only snapshot and closes the database. Choose **Refresh** to read again. **Filter rows** searches the displayed columns in the current section. Use **Previous** and **Next** to move through 200 rows at a time. Select a row and scroll the lower pane for its evidence.
+
+- **Sessions** counts each recognized recording once after confirmed handle matches. Multiple receipts can support one session. **Check link** flags possible duplicates on unconfirmed handles. The brush clock can be wrong. Motor time, model coverage, processed duration and estimated surface times have separate labels.
+- **Unknown** means nobody was identified, **Unassigned** means someone explicitly cleared the assignment, and **Needs review** means the evidence conflicts. The person label includes the installation and a short ID to distinguish namesakes. The full assigned ID appears below. The viewer ignores current roster defaults.
+- **Recovered** keeps saved Colgate rows separate from **Live observations** and **Sessions**. These sections can overlap, so avoid adding their counts. Multiple reports of the same source record share one row. **Varies** points to differing values in the details. A dash means unavailable. Zero is a measurement.
+- **Sources** lists the original inputs and warnings, including recordings omitted from the session count.
+
+The window stays separate from the timeline and saved source lists. It never imports new captures or edits assignments. To update a collection use the [import and review tools](https://github.com/qayshp/hum-local/blob/main/docs/consolidation.md#review-links-and-attribution).
+
+**December 26, 2026, Windows 11 ARM64, CPython 3.12.10, changes based on `b40c965`.** A synthetic Mac backup restored to SQLite and re-exported byte-for-byte identically to its unsealed ZIP. The Family Coach picker opened two sessions from three receipts. One retained both competing decisions and an 8% model score. The other remained unknown. The database bytes were unchanged after viewing. Separate synthetic checks covered measured zeros, multiple reports, pagination, refresh and source warnings. No personal records or devices were used for these tests.
+
 ## Recover a Colgate Connect iPhone history backup
 
 The `-iphone-recovery.zip` bundle adds **iPhone Recovery.cmd**. Preserve older backups before making a new one. Choose a completed local Apple Devices or iTunes backup and a new private destination folder. If the backup is encrypted, enter the existing password in the hidden prompt. The app exports the available brushing records and evidence for matching profiles to people. Select **View recovered brushings** to open the history on Windows, or **Save report for iPhone** to prepare a file for Hum Coach. [Recover an iPhone backup on Windows](https://github.com/qayshp/hum-local/blob/main/docs/ios-local-history.md#run-recovery-in-windows) · [Open the report in Hum Coach](https://github.com/qayshp/hum-local/blob/main/docs/iphone-coach.md#view-recovered-colgate-history)

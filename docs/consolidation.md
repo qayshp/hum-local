@@ -1,6 +1,6 @@
 # Consolidate local history offline
 
-The [phase 2 prototype](https://github.com/qayshp/hum-local/issues/13) copies validated exports into a separate SQLite database. It can rebuild a collection after the source files disappear. The existing desktop viewer and mobile apps still use their own stores.
+The [phase 2 prototype](https://github.com/qayshp/hum-local/issues/13) copies validated exports into a separate SQLite database. It can rebuild a collection after the source files disappear. [Family Coach can open the database read-only](windows-quickstart.md#view-a-consolidated-family-database). New desktop captures and mobile records still use their original stores.
 
 ## Try the synthetic experiment
 

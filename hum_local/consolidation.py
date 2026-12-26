@@ -43,12 +43,18 @@ def _rows(view):
 class HistoryStore:
     """A private store for small collections. Use as a context manager."""
 
-    def __init__(self, path: Path, *, create=False):
+    def __init__(self, path: Path, *, create=False, read_only=False):
+        if create and read_only:
+            raise ValueError("Cannot create a read-only history store")
+        self._read_only = read_only
         path = Path(path).absolute()
         if create:
             os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
-        db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, isolation_level=None)
+        mode = "ro" if read_only else "rw"
+        db = sqlite3.connect(path.as_uri() + f"?mode={mode}", uri=True, isolation_level=None)
         try:
+            if read_only:
+                db.execute("PRAGMA query_only=ON")
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA foreign_keys=ON")
             if create:
@@ -70,6 +76,8 @@ class HistoryStore:
 
     @contextmanager
     def _transaction(self, *, write=False):
+        if write and self._read_only:
+            raise PermissionError("This history store is read-only")
         with self._db:
             self._db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             objects = dict(self._db.execute("SELECT digest, data FROM objects"))

@@ -77,7 +77,11 @@ class CoachWindow:
                 self.assignment = tk.StringVar()
                 self.add_button = ttk.Button(row, text="Add brush…", state="disabled")
                 self.add_button.pack(side="right")
-                ttk.Label(row, textvariable=self.assignment, wraplength=360).pack(side="left")
+                self.history_button = ttk.Button(row, text="History…", command=self.open_history)
+                self.history_button.pack(side="right", padx=(0, 6))
+                label = ttk.Label(row, textvariable=self.assignment)
+                label.pack(side="left", fill="x", expand=True)
+                label.bind("<Configure>", lambda e: label.configure(wraplength=max(1, e.width - 4)))
         if calibrating:
             from .coach_calibration import CalibrationPanel
             root.title("Brush motion calibration")
@@ -116,6 +120,10 @@ class CoachWindow:
             self.cells[name] = cell
         caption = "Demo at 8× speed" if demo else "Timed prompts • Follow the highlighted area"
         tk.Label(root, text=caption, bg="#f3faf7", fg="#47695d", font=(family, 12)).pack(pady=10)
+
+    def open_history(self):
+        from .consolidated_viewer import choose_database
+        choose_database(self.root)
 
     def close(self):
         self.closed = True
@@ -328,6 +336,8 @@ async def display(args):
         window.selector.configure(state="disabled")
         if family_dir is not None:
             window.add_button.configure(state="disabled")
+            # The native file picker would block the coaching event loop.
+            window.history_button.configure(state="disabled")
         window.connect_button.configure(text="Cancel" if adding else "Disconnect", state="normal")
         task = asyncio.create_task(add_brush(device) if adding else watch(device.address, device))
 
@@ -353,6 +363,8 @@ async def display(args):
                     window.selector.configure(state="readonly")
                     window.scan_button.configure(state="normal")
                     window.connect_button.configure(text="Connect")
+                    if family_dir is not None:
+                        window.history_button.configure(state="normal")
                     selection_changed()
             window.refresh()
             await asyncio.sleep(0.05)

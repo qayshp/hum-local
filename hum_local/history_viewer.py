@@ -288,6 +288,11 @@ class HistoryWindow:
         for title, add in (("Open source", False), ("Add source", True)):
             button = ttk.Menubutton(actions, text=title, padding=(10, 7))
             menu = tk.Menu(button, tearoff=False)
+            if not add:
+                from .consolidated_viewer import choose_database
+                menu.add_command(label="Consolidated family database…",
+                                 command=lambda: choose_database(self.root))
+                menu.add_separator()
             for label, action in (
                 ("Hum Local CSV report…", self.open_report),
                 ("Brush captures folder…", self.open_captures),
@@ -1014,6 +1019,7 @@ def main(argv=None):
     start.add_argument("--report", type=Path, help="open a saved Hum Local CSV report")
     start.add_argument("--captures", type=Path, help="open a directory of local capture subfolders")
     start.add_argument("--archive", type=Path, help="open a Hum Local brushing archive database")
+    start.add_argument("--consolidated", type=Path, help="view a consolidated family database read-only")
     start.add_argument("--checkups", type=Path, help="open a Colgate check-up screenshot archive")
     start.add_argument("--apple-health", type=Path, help="open an Apple Health export and display its brushings")
     start.add_argument("--android-room", type=Path, help="open a saved Android database or brushing export")
@@ -1022,7 +1028,14 @@ def main(argv=None):
     start.add_argument("--collection", type=Path, help="open a saved list of brushing history sources")
     parser.add_argument("--roster", type=Path, help="optional family roster for local history files")
     options = parser.parse_args(argv)
+    if options.consolidated and options.roster:
+        parser.error("Consolidated history uses its saved assignments. Omit --roster.")
     root = tk.Tk()
+    if options.consolidated:
+        from .consolidated_viewer import ConsolidatedViewer
+        ConsolidatedViewer(root, options.consolidated)
+        root.mainloop()
+        return
     window = HistoryWindow(root, options.roster)
     if options.collection:
         root.after_idle(window._load_saved_sources, options.collection, options.roster)

@@ -133,11 +133,13 @@ class CoachWindowIntegration(IsolatedAsyncioTestCase):
                 brush.serial = b"Unit-1234"
                 window.connect_button.invoke()
                 await wait_for(lambda: window.heading.get().startswith("Ready"))
+                self.assertTrue(window.history_button.instate(["disabled"]))
                 self.assertEqual(brush.writes, ["30", "30"])
                 brush.status("210101")
                 brush.status("210000")
                 window.connect_button.invoke()
                 await wait_for(lambda: window.connect_button.cget("text") == "Connect")
+                self.assertTrue(window.history_button.instate(["!disabled"]))
                 self.assertEqual(connections, ["chosen"] * 4)
                 self.assertEqual([call.args[0] for call in find.await_args_list], connections)
             finally:

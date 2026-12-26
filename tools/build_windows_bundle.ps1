@@ -98,11 +98,10 @@ if errorlevel 1 pause
 setlocal
 set "family=%LOCALAPPDATA%\HumLocal\family"
 if not exist "%family%\captures\" (
-    echo Add a brush and record a session in Family coach first.
-    pause
-    exit /b 0
+    "%~dp0runtime\python.exe" -I -X utf8 -m hum_local.history_viewer
+) else (
+    "%~dp0runtime\python.exe" -I -X utf8 -m hum_local.history_viewer --captures "%family%\captures" --roster "%family%\roster.json"
 )
-"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.history_viewer --captures "%family%\captures" --roster "%family%\roster.json"
 if errorlevel 1 pause
 '@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Family history.cmd')
 
