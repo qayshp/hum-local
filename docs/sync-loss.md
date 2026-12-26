@@ -53,3 +53,22 @@ The Surface's [same-process regression](recovered-review-windows.md) landed inde
 ## Verification
 
 December 26, 2026, Mac changes based on `62d4867`. Python 3.11.18 and 3.14.11 each passed 15 tests covering the new driver, the earlier conflict trial and the replacement transfer. Both ran the two-process Tk trial with warnings treated as errors. After review, the trial checks the actual conflict text before confirming and accepts only the expected stale-reply error.
+
+### Mac and Surface result
+
+On December 26, 2026, [`8beb241`](https://github.com/qayshp/hum-local/commit/8beb241fca310c432f46c75b8db37fc1f4d58951) passed the two-computer trial with Tk and simulated confirmations. The Mac ran macOS 27.3 arm64, Python 3.14.11, Tk 9.0 and SQLite 3.55.0. The Surface ran Windows 11 ARM64, Python 3.12.10, Tk 8.6 and SQLite 3.49.1. Both used cryptography 51.0.1 and Bleak 3.1.0. The source transfer checked its digest before extraction. Both workers reported the same normalized Python module hash `532a87ca1d832d1e2fbf9a4991ff6945097fbd55a2b7647ccac093a3b1d95d79` and fixture hashes.
+
+The Surface returned ciphertext with SHA-256 `3922b4cb5c8c3e762e1d585d8ac73e6db88da327be61168b74926ef1696c929d`. Before sharing, replacement A recovered one pending edit and counts of two and zero. At revision six both clients showed one session for the first person, zero for the second and one dispute. At seven each had one session. The final dashboard matched the original dashboard, while the journal included all five decisions. The Windows worker temporary directory was empty afterward.
+
+| SHA-256 for this run | A before loss and after restore | Both clients after resolution |
+| --- | --- | --- |
+| Ordered journal | `5ea45c373e67a93dce5868ccccd7cb51fb4aa97c20be3131b5d5fe94b470808c` | `08e998291aa9b47348ed9deb2f093556e1be775f43cf5818498127e296621c1b` |
+| Projected history | `3387b1c418881fd9e46c4ef2bc992bbb24ccca63b6ba670287b73d8be2ec655a` | `405e9cda00a95c48d5a5512d9dbc329fdfe014eae7bba17e440faddd00820ac3` |
+| Portable ZIP | `7a9d75214cbceee3b72ded45a26fa70b6e1f5f365dcd7e2a09e2ec494db9cb1d` | `17663563b47f85ff04bdb486f7b01f9113e3ba8a7d949d81985503e77f888da3` |
+| Dashboard rows and labels | `c51cc258cb71e12d0ffe1f3211221c6a7b9ce71665fa2b618684fa7f415ee3ef` | `0a3c25edd2b0380abe34a8b54ef4b51ada32319061860951c1f0cf1de4fdca54` |
+
+New operations and keys are generated per run. Compare the hashes across corresponding checkpoints within the same run.
+
+A clean Mac source archive passed all 628 tests. On Mac Python 3.11.18 and 3.14.11 the 90 sync tests, 10 scoped tests and the Surface's regression passed with warnings treated as errors. Both versions also completed the headless loss trial, the earlier conflict trial with Tk and the default restricted and replacement Tk trials.
+
+The Surface passed 148 focused tests at the integrated revision. One existing test for replacing an open SQLite file skipped because Windows locks the file. The Windows run used `python -B -s -X utf8 -Werror -m unittest discover -s tests -p PATTERN` for each of `test_recovered_review.py`, `test_sync*.py`, `test_scoped*.py`, `test_assignment_review.py`, `test_dashboard*.py`, `test_consolidated*.py`, `test_consolidation.py` and `test_reported_duration.py`. Quote the pattern when invoking the command.

@@ -2,6 +2,8 @@
 
 This disposable [Phase 4](https://github.com/qayshp/hum-local/issues/15) drill tests the client queue for [Phase 6](https://github.com/qayshp/hum-local/issues/17). The [portable history backup](encrypted-history.md) preserves a local view with decisions. **Resuming a queue also requires its original operation IDs, order and confirmed position.** Use only [synthetic clients](sync-lab.md) here.
 
+If a second reviewer changed the same session, see [recovery with a conflicting correction](sync-loss.md). That trial keeps the encrypted generation on the peer while the recovery key stays with the operator.
+
 ## Run the drill
 
 From the source checkout with Python 3.11+ and the [recovery-drill extra](../CONTRIBUTING.md#component-checks), run offline.

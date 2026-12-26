@@ -22,6 +22,8 @@ This demo creates two temporary clients and one relay on the same computer. It a
 
 The [ordinary local database workflow](family-dashboard.md#review-one-session-in-family-coach) keeps its original destination. There is no automatic conversion of an imported database into a journal or upload of a previous decision. A standalone export lacks enrollment, operation order and the confirmed cursor. The [restricted viewer](scoped-dashboard.md) remains read-only. An incomplete sync can mean an upload committed but the reply never arrived. The UI warns about this possibility. Retry within the grant lifetime to confirm the outcome. The demo's temporary encryption key and archive share one operator and lifetime. They cannot protect a real collection.
 
+To test losing one reviewer’s computer before its edit reaches the relay, use the [combined recovery trial](sync-loss.md). The original trial below keeps both journals.
+
 ## Reproduce the automated trial
 
 Run the first two commands without a display. The third uses Tk on both ends and simulates confirmation for the fictional decisions.
