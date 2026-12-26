@@ -38,7 +38,19 @@ When recovered versions differ, the dashboard checks the name, day, duration and
 
 **With times** counts entries with at least one usable numeric effective surface time, including zero. Means weight each eligible entry once. Parentheses give contributors over all entries in the row or selection. A dash means no available value. Each of the 16 surfaces has its own contributor count. **Unavailable** includes missing values and excluded conflicts. Bars compare mean times within the current selection and rescale when the selection changes.
 
-Recovered reports, live observations and recordings may describe the same brushing. The dashboard never adds these sources together. Live observations, unrecognized inputs and import warnings remain in History. Sync, pending work and backup status cannot be established from this snapshot. There are no corrections, background connections or changes to the database. Restricted-profile access, corrections and comparison with synchronized clients remain open in [#16](https://github.com/qayshp/hum-local/issues/16).
+Recovered reports, live observations and recordings may describe the same brushing. The dashboard never adds these sources together. Live observations, unrecognized inputs and import warnings remain in History. Sync, pending work and backup status cannot be established from this snapshot. There are no corrections, background connections or changes to the database. Restricted-profile access, corrections and live client status remain open in [#16](https://github.com/qayshp/hum-local/issues/16).
+
+## Compare two synchronized clients
+
+The [comparison test](../tests/test_sync_dashboard.py) requires the [recovery-drill extra](../CONTRIBUTING.md#component-checks). It runs without a display. Both synthetic clients have full permission. At each revision it writes separate [Phase 2](consolidation.md) snapshots, opens each read-only, builds the dashboard data and checks it against fixed expectations and the [relay](sync-permissions.md). Run it from the checkout with `python -B -Werror -m unittest tests/test_sync_dashboard.py`.
+
+| Confirmed revision | First person | Second person | Needs review |
+| --- | ---: | ---: | ---: |
+| 4 · Before edits | 1 | 1 | 0 |
+| 6 · One client confirmed the assignment offline and the other cleared it, then both reconnected | 1 | 0 | 1 |
+| 7 · A reviewer restored the original assignment and cited both decisions | 1 | 1 | 0 |
+
+Both views retain the two sessions at every step. Only the 16-second session has a model estimate (8% coverage and 16 surface times). Its score stays in the household totals throughout the dispute. The original competing decisions remain in each database after review. The experiment exercises the in-process relay and the dashboard's data model. The window itself has no sync connection or editing controls.
 
 ## Verification
 
