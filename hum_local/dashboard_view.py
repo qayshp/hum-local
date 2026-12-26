@@ -1,0 +1,290 @@
+"""Family Coach dashboard. Only a validated snapshot is available to these controls."""
+
+from collections import Counter, defaultdict
+import tkinter as tk
+from tkinter import ttk
+
+from .consolidated_rows import STATES
+from .dashboard import average, weeks
+from .iphone_coach_history import CHECKUP_ENGINE
+from .legacy_history import ZONES
+from .surfaces import SurfaceTime
+
+
+PAPER = "#f3faf7"
+INK = "#17392e"
+ACCENT = "#17614f"
+MUTED = "#48645b"
+SURFACES = [SurfaceTime(z, None, None, None).surface for z in ZONES]
+PERIODS = ("All dates", "Latest 7 days", "Latest 30 days", "Latest 90 days", "Undated")
+SOURCES = {"Sessions": "Brush sessions", "Recovered": "Recovered reports"}
+
+
+def _time(ms):
+    if ms is None:
+        return "—"
+    if 0 < ms < 10:
+        return f"{ms:.3g} ms"
+    return f"{ms / 1000:.2f} s"
+
+
+def _percent(value):
+    return "—" if value is None else f"{value:.1f}%"
+
+
+def _mean(records, field, formatter=_time):
+    value, n = average(field(r) for r in records)
+    return f"{formatter(value)}  ({n}/{len(records)})"
+
+
+def _choices(combo, labels, first):
+    # Match by index, even when two people or handles have similar names.
+    keys = sorted(labels, key=lambda k: (k in STATES, labels[k].casefold()))
+    options = [first, *(labels[k] for k in keys)]
+    counts = Counter(options)
+    combo.configure(values=[s if counts[s] == 1 else f"{s} ({i})" for i, s in enumerate(options)])
+    combo.current(0)
+    return [None, *keys]
+
+
+def _table(parent, widths):
+    frame = ttk.Frame(parent)
+    frame.pack(fill="both", expand=True)
+    table = ttk.Treeview(frame, columns=tuple(range(len(widths))), show="headings", height=4,
+                         selectmode="browse", style="Family.Treeview")
+    for i, width in enumerate(widths):
+        table.column(i, width=width, minwidth=width, anchor="center" if i else "w")
+    table.tag_configure("stripe", background="#f4f8f6")
+    for orient in ("vertical", "horizontal"):
+        vertical = orient == "vertical"
+        bar = ttk.Scrollbar(frame, orient=orient, command=table.yview if vertical else table.xview)
+        table.configure(**{"yscrollcommand" if vertical else "xscrollcommand": bar.set})
+        bar.grid(row=0 if vertical else 1, column=1 if vertical else 0, sticky="nsew")
+    table.grid(row=0, column=0, sticky="nsew")
+    frame.rowconfigure(0, weight=1)
+    frame.columnconfigure(0, weight=1)
+    return table
+
+
+def _fill(table, headings, rows):
+    table.delete(*table.get_children())
+    for i, label in enumerate(headings):
+        table.heading(i, text=label, anchor="center" if i else "w")
+    for i, values in enumerate(rows):
+        table.insert("", "end", values=values, tags=("stripe",) if i % 2 else ())
+    table.yview_moveto(0)
+
+
+class DashboardPane(tk.Frame):
+    def __init__(self, root, datasets, open_rows):
+        super().__init__(root, bg=PAPER)
+        self.datasets = datasets
+        self.buttons = {}
+        sources = tk.Frame(self, bg=PAPER)
+        sources.pack(fill="x")
+        for section, title in SOURCES.items():
+            button = tk.Button(sources, text=title, relief="flat", bd=0, padx=10, pady=6,
+                               command=lambda key=section: self.select(key))
+            button.pack(side="left", padx=(0, 4))
+            self.buttons[section] = button
+        self.provenance = tk.Label(sources, fg=MUTED, bg=PAPER, justify="left", anchor="w")
+        self.provenance.pack(side="left", fill="x", expand=True, padx=(8, 0))
+
+        filters = tk.Frame(self, bg=PAPER)
+        filters.pack(fill="x", pady=(10, 12))
+        self.person_title = tk.Label(filters, text="Person", fg=MUTED, bg=PAPER)
+        for i, (widget, weight) in enumerate((
+                (self.person_title, 3), (tk.Label(filters, text="Brush", fg=MUTED, bg=PAPER), 3),
+                (tk.Label(filters, text="Period", fg=MUTED, bg=PAPER), 2))):
+            widget.grid(row=0, column=i, sticky="w")
+            filters.columnconfigure(i, weight=weight)
+        self.person, self.brush, self.period = [
+            ttk.Combobox(filters, state="readonly", width=10) for _ in range(3)]
+        for i, combo in enumerate((self.person, self.brush, self.period)):
+            combo.grid(row=1, column=i, sticky="ew", padx=(0, 8))
+            combo.bind("<<ComboboxSelected>>", self.update_results)
+        self.reset = ttk.Button(filters, text="Reset", width=7, command=lambda: self.select(self.section))
+        self.reset.grid(row=1, column=3, padx=(0, 8))
+        self.open = ttk.Button(filters, text="View records", command=lambda: open_rows(self.section, self.records))
+        self.open.grid(row=1, column=4)
+
+        summary = tk.Frame(self, bg=PAPER)
+        summary.pack(fill="x")
+        self.metrics = []
+        for i in range(4):
+            card = tk.Frame(summary, bg="white", padx=9, pady=7)
+            card.grid(row=0, column=i, sticky="nsew", padx=(6 if i else 0, 0))
+            summary.columnconfigure(i, weight=1, uniform="metric")
+            value = tk.Label(card, bg="white", fg=ACCENT, anchor="w", font=("Segoe UI", 15, "bold"))
+            value.pack(fill="x")
+            caption = tk.Label(card, bg="white", fg=MUTED, anchor="w", justify="left")
+            caption.pack(fill="x")
+            self.metrics.append((value, caption))
+        self.range = tk.Label(self, bg=PAPER, fg=INK, anchor="w", justify="left")
+        self.range.pack(fill="x", pady=(8, 0))
+        self.flags = tk.Label(self, bg=PAPER, fg=MUTED, anchor="w", justify="left")
+        self.flags.pack(fill="x", pady=(0, 8))
+        self.bind("<Configure>", self._resize)
+
+        self.status = tk.Label(self, bg=PAPER, fg=MUTED, anchor="w", justify="left",
+                               text="Sync unavailable   ·   Last sync unknown   ·   Pending work unknown   ·   Last backup unknown")
+        self.status.pack(side="bottom", fill="x", pady=(8, 0))
+        self.tabs = ttk.Notebook(self)
+        self.tabs.pack(fill="both", expand=True)
+        people = ttk.Frame(self.tabs, padding=8)
+        weekly = ttk.Frame(self.tabs, padding=8)
+        surfaces = ttk.Frame(self.tabs, padding=8)
+        self.tabs.add(people, text="  People  ")
+        self.tabs.add(weekly, text="  Weekly trends  ")
+        self.tabs.add(surfaces, text="  Surface times  ")
+        self.people_note = ttk.Label(people)
+        self.people_note.pack(anchor="w", pady=(0, 6))
+        self.by_person = _table(people, (210, 76, 100, 100, 130, 130))
+        self.by_person.bind("<Double-1>", self._choose_person)
+        self.by_person.bind("<Return>", self._choose_person)
+        top = ttk.Frame(weekly)
+        top.pack(fill="x", pady=(0, 6))
+        ttk.Label(top, text="Surface").pack(side="left")
+        self.zone = ttk.Combobox(top, values=SURFACES, state="readonly", width=29)
+        self.zone.current(0)
+        self.zone.pack(side="left", padx=8)
+        self.zone.bind("<<ComboboxSelected>>", self._trend)
+        self.hint = ttk.Label(top)
+        self.hint.pack(side="left")
+        self.weekly = _table(weekly, (112, 72, 96, 150, 140, 140))
+        self.legend = ttk.Label(surfaces)
+        self.legend.pack(anchor="w", pady=(0, 6))
+        self.surfaces = _table(surfaces, (205, 110, 192, 120, 90))
+        self.surfaces.column(2, anchor="w")
+        self.select("Sessions" if datasets["Sessions"].records or not datasets["Recovered"].records else "Recovered")
+
+    def _resize(self, event):
+        # Set wrapping from the available outer width, never the label's own
+        # requested dimensions (which change every time a line wraps).
+        occupied = sum(button.winfo_reqwidth() + 4 for button in self.buttons.values())
+        self.provenance.configure(wraplength=max(140, event.width - occupied - 20))
+        self.flags.configure(wraplength=max(140, event.width - 8))
+        for _, caption in self.metrics:
+            caption.configure(wraplength=max(120, event.width // 4 - 30))
+
+    def select(self, section):
+        self.section = section
+        self.model = section == "Sessions"
+        self.dataset = self.datasets[section]
+        for key, button in self.buttons.items():
+            button.configure(bg=ACCENT if key == section else "#e0efe8",
+                             fg="white" if key == section else INK)
+        self.provenance.configure(text=(
+            f"Model estimates · {CHECKUP_ENGINE} · Brush clock in UTC" if self.model else
+            "Colgate report measurements · Saved calendar dates · May overlap brush sessions"))
+        self.person_title.configure(text="Person" if self.model else "Saved name")
+        self.tabs.tab(0, text="  People  " if self.model else "  Saved names  ")
+        self.people_note.configure(text="Double-click a row to filter. " + (
+            "Assignments reflect the recorded history." if self.model else
+            "Names are report labels within an installation."))
+        self.people = _choices(self.person, self.dataset.people, "All people" if self.model else "All names")
+        self.brushes = _choices(self.brush, self.dataset.brushes, "All brushes" if self.model else "Unavailable")
+        self.brush.configure(state="readonly" if self.model else "disabled")
+        days = [r.day for r in self.dataset.records if r.day]
+        self.latest = max(days, default=None)
+        months = sorted({d.isoformat()[:7] for d in days}, reverse=True)
+        self.period.configure(values=[*PERIODS, *months])
+        self.period.current(0)
+        self.update_results()
+
+    def update_results(self, event=None):
+        period = self.period.get()
+        rows = self.dataset.select(person=self.people[self.person.current()],
+                                   brush=self.brushes[self.brush.current()], undated=period == "Undated")
+        if period.startswith("Latest"):
+            span = int(period.split()[1])
+            rows = [r for r in rows if r.day and (self.latest - r.day).days < span]
+        elif period not in PERIODS:
+            rows = [r for r in rows if r.day and r.day.isoformat()[:7] == period]
+        self.records = rows
+        self.open.configure(state="normal" if rows else "disabled")
+        n = len(rows)
+        days = [r.day for r in rows if r.day]
+        dated = f"{min(days)} to {max(days)}" if days else "No dated records"
+        if not rows:
+            dated = "No matching records"
+        anchor = f"     ·     Period ends {self.latest}" if self.latest and period.startswith("Latest") else ""
+        self.range.configure(text=f"{dated}     ·     Undated {n - len(days)}{anchor}")
+        counts = Counter(r.person for r in rows)
+        flags = [f"{self.dataset.people[k]} {counts[k]}" for k in ("review", "unknown", "unassigned")
+                 if k in self.dataset.people]
+        if self.model:
+            flags.append(f"Check link {sum(r.candidate for r in rows)}")
+        if ambiguous := sum(r.ambiguous for r in rows):
+            flags.append(f"Conflicting surface results excluded {ambiguous}")
+        self.flags.configure(text="     ·     ".join(flags))
+        duration, timed = average(r.duration_ms for r in rows)
+        coverage, scored = average(r.coverage for r in rows)
+        measured = sum(bool(r.times) for r in rows)
+        labels = [
+            (str(n), "Brush sessions" if self.model else "Recovered rows"),
+            (f"{measured} / {n}", "With estimates" if self.model else "With measurements"),
+            (_time(duration), ("Mean motor" if self.model else "Mean saved") + f" ({timed}/{n})"),
+            (_percent(coverage), f"Mean coverage ({scored}/{n})") if self.model else
+            (str(n - measured), "No usable times"),
+        ]
+        for (value, caption), (text, label) in zip(self.metrics, labels):
+            value.configure(text=text)
+            caption.configure(text=label)
+        self._people()
+        self.groups = weeks(rows)
+        self._trend()
+        self._surfaces()
+
+    def _people(self):
+        groups = defaultdict(list)
+        for row in self.records:
+            groups[row.person].append(row)
+        self.group_keys = [key for key in self.people if key in groups]
+        rows = []
+        for key in self.group_keys:
+            records = groups[key]
+            latest = max((r.day for r in records if r.day), default="—")
+            rows.append((self.dataset.people[key], len(records), latest, *self._metrics(records)))
+        _fill(self.by_person, ("Person" if self.model else "Saved name",
+                               "Sessions" if self.model else "Rows", "Last dated", *self._headings()), rows)
+
+    def _choose_person(self, event):
+        item = (self.by_person.identify_row(event.y) if event.type == tk.EventType.ButtonPress
+                else self.by_person.focus())
+        if item:
+            key = self.group_keys[self.by_person.index(item)]
+            self.person.current(self.people.index(key))
+            self.update_results()
+
+    def _headings(self):
+        return ("With times", "Mean motor" if self.model else "Mean saved",
+                "Mean coverage" if self.model else "No usable times")
+
+    def _metrics(self, records):
+        n = len(records)
+        timed = sum(bool(r.times) for r in records)
+        return (f"{timed}/{n}", _mean(records, lambda r: r.duration_ms),
+                _mean(records, lambda r: r.coverage, _percent) if self.model else f"{n - timed}/{n}")
+
+    def _trend(self, event=None):
+        zone = ZONES[self.zone.current()]
+        self.hint.configure(text="Means show contributors / total" if self.groups else "No dated records to chart")
+        headings = ["Monday", "Sessions" if self.model else "Rows", *self._headings(), "Mean surface"]
+        rows = []
+        for monday, records in self.groups:
+            rows.append((monday, len(records), *self._metrics(records),
+                         _mean(records, lambda r: r.times.get(zone))))
+        _fill(self.weekly, headings, rows)
+
+    def _surfaces(self):
+        source = "Model estimates" if self.model else "Saved measurements"
+        self.legend.configure(text=f"{source}   ·   Bars scale to the longest mean here. A dash means unavailable.")
+        stats = [average(r.times.get(z) for r in self.records) for z in ZONES]
+        longest = max((value or 0 for value, _ in stats), default=0)
+        n = len(self.records)
+        rows = []
+        for name, (value, count) in zip(SURFACES, stats):
+            bar = "█" * max(1, round(value / longest * 12)) if value else ""
+            rows.append((name, _time(value), bar, f"{count}/{n}", n - count))
+        _fill(self.surfaces, ("Surface", "Mean time", "Relative time", "Contributors", "Unavailable"), rows)
