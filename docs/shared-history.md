@@ -1,6 +1,6 @@
 # Shared family history and private preservation
 
-**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source can open a local database read-only. Two fictional clients have exchanged changes and resolved a conflict across a Mac and Windows PC. Automatic synchronization between real devices and a permissioned dashboard remain future work.
+**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source includes a [read-only dashboard](family-dashboard.md) for a complete local database. Two fictional clients have exchanged changes and resolved a conflict across a Mac and Windows PC. Automatic synchronization between real devices and a permissioned dashboard remain future work.
 
 ## Try the prototypes
 
@@ -22,7 +22,7 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. Extend the scoped tests across hosts. |
 | [Profile access](sync-permissions.md) | Narrow a grant without changing the key. Restore pre-change history under current restrictions. | Verify current permissions independently of the operator. |
 | [Lost client](sync-recovery.md) | Resume an encrypted queue on a fresh installation after revoking the lost enrollment. | Rehearse independent retention, recovery and re-enrollment across computers. |
-| [Family Coach viewer](windows-quickstart.md#view-a-consolidated-family-database) | Open a restored database read-only. Inspect sources and conflicting decisions. | Check scoped totals before any shared dashboard. |
+| [Family Coach dashboard](family-dashboard.md#try-it-without-family-data) | Explore a synthetic database read-only. Trace totals and conflicts to the source records. | Check restricted views without sending the household file. |
 
 The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
 
@@ -128,9 +128,9 @@ These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) imple
 
 ### Family dashboard
 
-The [current desktop viewer](windows-quickstart.md#view-a-consolidated-family-database) reads a complete local collection. A search filter only changes what appears on screen. Do not share that file with a viewer who may see only one profile. The proposed dashboard has additional requirements.
+The [desktop dashboard](family-dashboard.md) filters a complete local collection by person, handle and period. It shows dates, counts, trends and per-surface denominators. Undated, unassigned and disputed records stay visible. Saved report measurements and model estimates have separate views. The [two-client comparison](family-dashboard.md#compare-two-synchronized-clients) checks full-access snapshots at the same revisions before, during and after an assignment conflict.
 
-Filter by person, handle and period. Show session count, date range, sessions with measured surfaces, per-surface detail and trends with their denominators. Identify estimates and sources. Show undated, unassigned and unresolved records explicitly, along with pending edits and the last successful sync. Compare totals only at the same revision and access scope. Apply the same permissions to counts, filters, downloads and exports as to individual rows.
+Do not give this file to a reader who may see only one profile. Filters only affect the display. A restricted dashboard still needs a scoped source that enforces permissions before returning filters, counts, details, downloads or exports. Review corrections, pending edits, last successful sync and backup status also need integration. See [#16](https://github.com/qayshp/hum-local/issues/16).
 
 ### Independent recovery
 

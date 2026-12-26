@@ -133,7 +133,9 @@ If `inspect` shows service 05 and **no** file-command characteristic on service 
 
 ## Keep a family timeline
 
-Already have a [consolidated database](docs/consolidation.md)? In current desktop source choose **History…** in Family Coach while disconnected. The [read-only viewer](docs/windows-quickstart.md#view-a-consolidated-family-database) separates sessions from recovered rows and live observations that may overlap. [Restore an encrypted backup](docs/encrypted-history.md#keep-a-backup-and-test-it) to a new private database before opening it. Windows preview 2 predates this option.
+Try the [family dashboard](docs/family-dashboard.md#try-it-without-family-data) with fictional data from a source checkout using `python -B -m hum_local.dashboard_demo`. Choose a person, brush and period to see trends, surface times and the records behind each count. Only open a real collection if you may view **every profile**. Filters do not restrict access.
+
+Already have a [consolidated database](docs/consolidation.md)? In current desktop source choose **History…** in Family Coach while disconnected, select the file and choose **Dashboard**. The [read-only viewer](docs/windows-quickstart.md#view-a-consolidated-family-database) separates sessions from recovered rows and live observations that may overlap. [Restore an encrypted backup](docs/encrypted-history.md#keep-a-backup-and-test-it) to a new private database before opening it. Windows preview 2 predates this option.
 
 Open `History.cmd` from Windows preview 2 to view local captures saved by the coach. From a checkout, open the same viewer with `python -m hum_local.history_viewer`. It works offline without a brush connection.
 
