@@ -1,6 +1,6 @@
 # Shared family history and private preservation
 
-**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source can open a local database read-only. Two fictional clients can exchange changes across separate test processes. Automatic synchronization between real devices and a permissioned dashboard remain future work.
+**Proposal with offline prototypes, December 26, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. Desktop source can open a local database read-only. Two fictional clients have exchanged changes and resolved a conflict across a Mac and Windows PC. Automatic synchronization between real devices and a permissioned dashboard remain future work.
 
 ## Try the prototypes
 
@@ -19,7 +19,7 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | [Mac to Windows restore](recovery-drill.md#mac-to-windows-restore) passed for this synthetic inventory. Test separately retained storage next. |
 | [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and separate storage. |
 | [Consolidated backup](encrypted-history.md) | Restore an older generation with the original bytes and a pending assignment conflict. [Mac to Windows recovery](encrypted-history.md#mac-to-windows-recovery) passed. | Repeat with independently retained storage and keys. |
-| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Repeat across processes](sync-process.md) and verify Windows interoperability. |
+| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. Test independent grants and unsent queue recovery. |
 | [Family Coach viewer](windows-quickstart.md#view-a-consolidated-family-database) | Open a restored database read-only. Inspect sources and conflicting decisions. | Check scoped totals before any shared dashboard. |
 
 The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
@@ -117,7 +117,7 @@ For example, the [Linux ZIP](game-asset-search.md#reproducing-the-linux-zip) was
 
 ### How changes travel
 
-These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) implements a bounded subset using a complete log. It rejects deletion requests and partial household access. It cannot resume a network transfer or restore a queue from a database export.
+These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) implements a bounded subset using a complete log. The [process drill](sync-process.md) runs it over local pipes or an existing private SSH connection. It rejects deletion requests and partial household access. It cannot resume a network transfer or restore a queue from a database export.
 
 1. Commit a local change and its pending operation together. Give it a stable operation ID and the revision the edit was based on. Retain pending work across app restarts and outages.
 2. On reconnect, check enrollment and household, profile and collection permissions. Exchange changes over an encrypted connection. Verify referenced bytes before acknowledging a complete revision. Retrying an acknowledged operation must be harmless.
