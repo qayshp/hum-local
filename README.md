@@ -23,7 +23,7 @@ Use a Colgate hum toothbrush without a Colgate account, recover history from sav
 1. Check [current status, releases and verification](docs/project-handoff.md) and the [issue roadmap](docs/project-handoff.md#roadmap).
 2. Use [Contributing](CONTRIBUTING.md) for the source map, a no-device baseline, platform checks and data boundaries. [AGENTS.md](AGENTS.md) gives coding agents the short version.
 3. For Colgate Connect archives, games, account history or firmware, use the [preservation handoff](docs/preservation-handoff.md). The detailed [references](#research-and-verification) are organized by topic.
-4. Try the [offline prototypes for shared history, the private catalog and backup recovery](docs/shared-history.md#try-the-prototypes). They use invented records. Current clients still exchange files manually.
+4. Try the [offline prototypes](docs/shared-history.md#try-the-prototypes), including the [local SQLite history importer](docs/consolidation.md) and [Mac to Windows recovery record](docs/recovery-drill.md#mac-to-windows-restore). Current clients still exchange files manually.
 
 Working with several AI sessions? [Two searches for game files](docs/parallel-ai-investigations.md) shows how to divide the work. [Three firmware investigations](docs/parallel-ai-firmware.md) compares the contributions of Claude, DeepSeek and Codex, including corrections and a repeatable exercise.
 

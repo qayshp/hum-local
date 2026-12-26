@@ -1,0 +1,211 @@
+"""Local SQLite consolidation. Keep source bytes and decisions separate from views."""
+
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import sqlite3
+from uuid import uuid4
+
+from .consolidation_bundle import MAX_OBJECT_BYTES, checked_manifest, read_bundle, write_bundle
+from .history_projection import project, source_key
+from .shared_manifest import object_ref
+
+
+_APP = 0x48554D43  # HUMC
+_VERSION = 1
+_SCHEMA = """
+CREATE TABLE objects (digest TEXT PRIMARY KEY, data BLOB NOT NULL);
+CREATE TABLE sources (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, installation TEXT NOT NULL,
+    handle TEXT, digest TEXT NOT NULL REFERENCES objects(digest), size INTEGER NOT NULL
+);
+CREATE TABLE identities (scope TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL);
+CREATE TABLE representatives (scope TEXT PRIMARY KEY, receipt TEXT UNIQUE NOT NULL);
+CREATE TABLE decisions (sequence INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, decision TEXT NOT NULL);
+CREATE TABLE history (
+    category TEXT NOT NULL, id TEXT NOT NULL, details TEXT NOT NULL,
+    PRIMARY KEY (category, id)
+);
+"""
+
+
+def _json(value):
+    return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
+
+
+def _rows(view):
+    for category, entries in view.items():
+        for key, details in entries.items():
+            yield category, key, _json(details)
+
+
+class HistoryStore:
+    """A private store for small collections. Use as a context manager."""
+
+    def __init__(self, path: Path, *, create=False):
+        path = Path(path).absolute()
+        if create:
+            os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, isolation_level=None)
+        try:
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA foreign_keys=ON")
+            if create:
+                db.executescript(f"BEGIN; PRAGMA application_id={_APP}; PRAGMA user_version={_VERSION};"
+                                 + _SCHEMA + "COMMIT;")
+            if (db.execute("PRAGMA application_id").fetchone() != (_APP,)
+                    or db.execute("PRAGMA user_version").fetchone() != (_VERSION,)):
+                raise ValueError("Expected a Hum Local consolidated history database v1")
+        except BaseException:
+            db.close()
+            raise
+        self._db = db
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self._db.close()
+
+    @contextmanager
+    def _transaction(self, *, write=False):
+        with self._db:
+            self._db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            objects = dict(self._db.execute("SELECT digest, data FROM objects"))
+            sources = {}
+            for key, kind, installation, handle, digest, size in self._db.execute(
+                    "SELECT id, kind, installation, handle, digest, size FROM sources"):
+                sources[key] = dict(kind=kind, installation=installation, handle=handle,
+                                    object=dict(sha256=digest, size=size))
+            registry = dict(self._db.execute("SELECT scope, id FROM identities"))
+            decisions = []
+            for key, encoded in self._db.execute("SELECT id, decision FROM decisions ORDER BY sequence"):
+                row = json.loads(encoded)
+                if type(row) is not dict or row.get("id") != key or _json(row) != encoded:
+                    raise ValueError("Invalid decision log")
+                decisions.append(row)
+            representatives = dict(self._db.execute("SELECT scope, receipt FROM representatives"))
+            state = dict(sources=sources, identities=registry, decisions=decisions,
+                         representatives=representatives)
+            view = project(state, objects)
+            # Refuse to build on a damaged index. It is never trusted on restore.
+            existing = self._db.execute("SELECT category, id, details FROM history ORDER BY category, id")
+            if sorted(_rows(view)) != list(existing):
+                raise ValueError("Stored history index disagrees with source evidence")
+            yield state, objects, view
+
+    def _save(self, state, objects, *, allocate=False):
+        view = project(state, objects, extend=allocate)
+        checked_manifest(state, objects)
+        db = self._db
+        # Keep all source evidence, identities and review decisions append-only.
+        for digest, data in objects.items():
+            db.execute("INSERT INTO objects VALUES (?, ?) ON CONFLICT(digest) DO NOTHING", (digest, data))
+        for key, row in state["sources"].items():
+            db.execute("INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+                       (key, row["kind"], row["installation"], row["handle"],
+                        row["object"]["sha256"], row["object"]["size"]))
+        db.executemany("INSERT INTO identities VALUES (?, ?) ON CONFLICT(scope) DO NOTHING",
+                       state["identities"].items())
+        db.executemany("INSERT INTO decisions(id, decision) VALUES (?, ?) ON CONFLICT(id) DO NOTHING",
+                       ((row["id"], _json(row)) for row in state["decisions"]))
+        db.execute("DELETE FROM representatives")
+        db.executemany("INSERT INTO representatives VALUES (?, ?)", state["representatives"].items())
+        db.execute("DELETE FROM history")
+        db.executemany("INSERT INTO history VALUES (?, ?, ?)", _rows(view))
+
+    def import_bytes(self, raw: bytes, *, kind: str, installation: str, handle=None) -> str:
+        """Use a stable installation alias. Paths and filenames are never import IDs."""
+        ref = object_ref(raw)
+        if ref["size"] > MAX_OBJECT_BYTES:
+            raise ValueError("Oversized source")
+        source = dict(kind=kind, installation=installation, handle=handle, object=ref)
+        key = source_key(source)
+        with self._transaction(write=True) as (state, objects, _):
+            if key not in state["sources"]:
+                objects[ref["sha256"]] = raw
+                state["sources"][key] = source
+                self._save(state, objects, allocate=True)
+        return key
+
+    def import_file(self, path: Path, **options) -> str:
+        with Path(path).open("rb") as stream:
+            return self.import_bytes(stream.read(MAX_OBJECT_BYTES + 1), **options)
+
+    def snapshot(self) -> dict:
+        """Read a consistent, validated projection with all source and reviewer IDs."""
+        with self._transaction() as (_, _, view):
+            return view
+
+    def source_bytes(self, source_id: str) -> bytes:
+        with self._transaction() as (state, objects, _):
+            return objects[state["sources"][source_id]["object"]["sha256"]]
+
+    def _decide(self, **record):
+        key = str(uuid4())
+        with self._transaction(write=True) as (state, objects, _):
+            state["decisions"].append(dict(id=key, **record))
+            self._save(state, objects, allocate=True)
+        return key
+
+    def confirm_handle(self, alias: str, target: str, *, review: dict) -> str:
+        """An explicit local decision. Neither alias is sent to a toothbrush."""
+        return self._decide(kind="match", alias=alias, target=target, review=review)
+
+    def assign(self, receipt: str, person: str | None, *, review: dict, replaces=()) -> str:
+        """Attach an edit to the receipt so it survives a later brush match."""
+        return self._decide(kind="assign", receipt=receipt, person=person,
+                            review=review, replaces=list(replaces))
+
+    def export(self, destination: Path) -> None:
+        with self._transaction() as (state, objects, _):
+            write_bundle(Path(destination), state, objects)
+
+    def restore(self, source: Path) -> None:
+        """Replay into an empty store. No local paths or prebuilt index are used."""
+        incoming, files = read_bundle(Path(source))
+        with self._transaction(write=True) as (state, _, _):
+            if any(state.values()):
+                raise ValueError("Restore requires an empty store")
+            self._save(incoming, files)
+
+
+def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    for name in ("init", "add", "summary", "export", "restore"):
+        command = commands.add_parser(name)
+        command.add_argument("database", type=Path)
+        if name == "add":
+            command.add_argument("kind", choices=("coach", "recovered", "frame"))
+            command.add_argument("source", type=Path)
+            command.add_argument("--installation", required=True, help="Stable private source alias")
+            command.add_argument("--handle", help="Local alias required only for a standalone frame")
+        elif name in ("export", "restore"):
+            command.add_argument("bundle", type=Path, help="Private, unencrypted ZIP")
+    args = parser.parse_args()
+    try:
+        with HistoryStore(args.database, create=args.action == "init") as store:
+            if args.action == "add":
+                store.import_file(args.source, kind=args.kind,
+                                  installation=args.installation, handle=args.handle)
+            elif args.action == "export":
+                store.export(args.bundle)
+            elif args.action == "restore":
+                store.restore(args.bundle)
+            view = store.snapshot()
+    except (OSError, sqlite3.Error, ValueError) as error:
+        parser.error(str(error))
+    # Keep raw warnings, profiles and identifiers in the private store.
+    counts = {table: len(rows) for table, rows in view.items()}
+    counts["warnings"] = sum(len(source["warnings"]) for source in view["sources"].values())
+    counts["attribution_conflicts"] = sum(row["attribution"] == "review"
+                                          for row in view["sessions"].values())
+    print(json.dumps(counts, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

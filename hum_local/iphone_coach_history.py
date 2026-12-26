@@ -51,7 +51,7 @@ class CoachRecording:
 
 @dataclass(frozen=True, slots=True)
 class HistorySnapshot:
-    source_path: Path
+    source_path: Path | None
     people: dict[str, str]
     brush_assignments: dict[str, str]
     observations: tuple[CoachObservation, ...]
@@ -181,7 +181,8 @@ def _checkup(row, where, frame, digest, brush_model_code):
     return report
 
 
-def _snapshot(document, path):
+def validate_history(document: dict, *, source_path: Path | None = None) -> HistorySnapshot:
+    """Check a decoded v1 backup, including every reference, frame and score."""
     if not isinstance(document, dict) or document.get("format") != FORMAT:
         raise ValueError("Expected a Hum Coach iPhone history export.")
     if type(document.get("version")) is not int or document["version"] != 1:
@@ -233,7 +234,8 @@ def _snapshot(document, path):
         recordings[recording.receipt_id] = recording
 
     warnings = tuple(_text(value, "warning") for value in _array(document, "warnings"))
-    return HistorySnapshot(path, people, assignments, tuple(observations.values()), tuple(recordings.values()), warnings)
+    return HistorySnapshot(source_path, people, assignments, tuple(observations.values()),
+                           tuple(recordings.values()), warnings)
 
 
 def read_history(path: Path) -> HistorySnapshot:
@@ -250,7 +252,7 @@ def read_history(path: Path) -> HistorySnapshot:
         if len(data) != size:
             raise ValueError("The iPhone history export changed while it was being read.")
         document = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
-        return _snapshot(document, path.resolve())
+        return validate_history(document, source_path=path.resolve())
     except (ValueError, OSError, RecursionError) as error:
         raise ValueError(f"{path}: {error}") from error
 

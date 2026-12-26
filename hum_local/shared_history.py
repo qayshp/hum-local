@@ -56,6 +56,11 @@ def _review(row):
     _text(row["reason"])
 
 
+def validate_review(review: dict) -> None:
+    """Check the same review evidence in a family snapshot or local import log."""
+    _review(review)
+
+
 def _lookup(rows, key):
     if _text(key) not in rows:
         raise ValueError("Missing or wrong type of family reference.")
@@ -278,20 +283,26 @@ def attribution(payload: dict, session_id: str) -> tuple[str, str | None]:
     tables = _index(payload)
     session = _lookup(tables["sessions"], session_id)
     edits = [r for r in payload["corrections"] if r["session"] == session_id]
-    if edits:
-        replaced = {key for edit in edits for key in edit["replaces"]}
-        choices = {edit["person"] for edit in edits if edit["id"] not in replaced}
-        if choices == {None}:
-            return "unassigned", None
-    else:
+    choices = set()
+    if not edits:
         recording = tables["recordings"][session["recording"]]
         sources = [tables["receipts"][key] for key in recording["receipts"]]
         sources.extend(r for r in payload["observations"]
                        if r["candidate_session"] == session_id and r["review"] is not None)
         choices = {tables["aliases"][r["person_alias"]]["target"]
                    for r in sources if r["person_alias"] is not None}
-        if not choices:
-            return "unknown", None
+    return resolve_attribution(choices, edits)
+
+
+def resolve_attribution(choices, edits) -> tuple[str, str | None]:
+    """Combine explicit evidence and validated corrections in either history format."""
+    if edits:
+        replaced = {key for edit in edits for key in edit["replaces"]}
+        choices = {edit["person"] for edit in edits if edit["id"] not in replaced}
+        if choices == {None}:
+            return "unassigned", None
+    if not choices:
+        return "unknown", None
     if len(choices) != 1 or None in choices:
         return "review", None
     return "assigned", choices.pop()

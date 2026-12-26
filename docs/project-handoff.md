@@ -76,7 +76,7 @@ These reviews did not retest Android runtime behavior, authenticated services, p
 
 The linked issues hold acceptance criteria. Follow the latest status above any historical plans. Preserve the existing queue. A spare for [#11](https://github.com/qayshp/hum-local/issues/11) can already be configured. Reserve a genuinely untouched handle for the first-use baseline in [#5](https://github.com/qayshp/hum-local/issues/5) before any other experiment.
 
-**Shared history and private archive.** [Run the offline prototypes](shared-history.md#try-the-prototypes) for the family model, private catalog and [same-host recovery drill](recovery-drill.md). [Six phases and dependencies](shared-history.md#roadmap) link to acceptance criteria. Next, exercise [two synthetic exports](shared-history.md#first-offline-experiment) through a local importer and test restoring a synthetic collection on a second computer with the first offline. Live identity checks under #4 and queue access under #11 remain separate.
+**Shared history and private archive.** [Run the prototypes](shared-history.md#try-the-prototypes) or start with the [SQLite consolidation guide](consolidation.md) for [#13](https://github.com/qayshp/hum-local/issues/13). A [Mac to Windows recovery](recovery-drill.md#mac-to-windows-restore) passed for the synthetic family and research collections. Test the consolidated format separately before using it in the encrypted drill. [Six phases and dependencies](shared-history.md#roadmap) link to acceptance criteria. Live identity checks under #4 and queue access under #11 remain separate.
 
 | Tracked work | Useful next step and evidence needed |
 | --- | --- |

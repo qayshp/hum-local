@@ -1,10 +1,10 @@
 # Shared family history and private preservation
 
-**Proposal with offline prototypes, December 25, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. The database, automatic synchronization and dashboard remain future work.
+**Proposal with offline prototypes, December 25, 2026.** A family could brush offline, see the same history on a phone and a computer after reconnecting, and move the collection to a new computer if the service disappeared. Each client would still work without a Colgate account or a Hum Local server. A local SQLite importer is available for testing. Automatic synchronization and the dashboard remain future work.
 
 ## Try the prototypes
 
-Phases 1, 3 and 6 share a [versioned manifest](../hum_local/shared_manifest.py). The family and research examples run independently from the repository root with Python 3.11 or later. They use only the standard library and synthetic inputs.
+Phases 1, 2, 3 and 6 share a [versioned manifest](../hum_local/shared_manifest.py). The family and research examples run independently from the repository root with Python 3.11 or later. They use only the standard library and synthetic inputs.
 
 ```sh
 python -B -S -m hum_local.shared_history
@@ -14,13 +14,14 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 
 | Prototype | What to expect | Next check |
 | --- | --- | --- |
-| [Family model](shared-history-model.md) | Five receipts grouped into three recordings using two original files. One live observation awaits review. | Import [two real-format synthetic exports](#first-offline-experiment) in both orders under [#13](https://github.com/qayshp/hum-local/issues/13). |
-| [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | Rebuild on a second computer and compare the copy history with the original host offline. |
-| [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore both collections separately from an earlier generation. | Repeat on an independent host. The current drill is temporary and runs on one computer. |
+| [Family model](shared-history-model.md) | Five receipts grouped into three recordings using two original files. One live observation awaits review. | Review aliases before relying on links between installations. |
+| [Local database](consolidation.md) | With the base package installed, run `python -B -m hum_local.consolidation_demo` from the checkout. Three receipts become two sessions after confirmation. | Compare the same portable export on different platforms. |
+| [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | [Mac to Windows restore](recovery-drill.md#mac-to-windows-restore) passed for this synthetic inventory. Test separately retained storage next. |
+| [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and include a consolidated export. |
 
-All three work on in-memory exports. The recovery drill also writes disposable files. Nothing here enrolls a device, reads personal history or starts a server. No existing client has switched formats.
+The examples use invented data. The importer also accepts explicit local files and can create a persistent database. No existing client has switched formats. No example starts a server or enrolls a device.
 
-Each collection consists of UTF-8 JSON and the exact set of included originals. The envelope requires `format` equal to `hum-local-collection`, integer `version` 1, an expected `kind` of `family` or `research`, and a `payload` object. Each original has a lowercase `sha256` and byte length `size`. Repeated references can share bytes within the collection. Readers reject duplicate JSON fields, unsupported versions, mismatched collection kinds and missing, changed or extra objects. These checks establish internal consistency. Proof of origin and access control require separate evidence.
+Each collection consists of UTF-8 JSON and the exact set of included originals. The envelope requires `format` equal to `hum-local-collection`, integer `version` 1, an expected `kind` of `family`, `research` or `consolidated`, and a `payload` object. Each original has a lowercase `sha256` and byte length `size`. Repeated references can share bytes within the collection. Readers reject duplicate JSON fields, unsupported versions, mismatched collection kinds and missing, changed or extra objects. These checks establish internal consistency. Proof of origin and access control require separate evidence.
 
 ## Roadmap
 
@@ -91,11 +92,11 @@ Use synthetic inputs only. The [portable fixture](../tests/fixtures/portable-iph
 
 **Verified baseline, December 25, 2026, macOS, CPython 3.14.8, Bleak 3.1.0 at `2bb04b1`.** The reader accepted both temporary files individually. They yielded three source receipt IDs, two frame hashes and one score. Changing B's last digest caused the reader to reject B.
 
-**Future test for the local database.** Validate each input before committing its metadata and originals together. Load A then B, reverse the order and retry renamed copies. Keep uncertain links visible. After confirming the same handle, expect **three source receipts, two recordings and two sessions**. Both recordings have the same device timestamp. Only the shared frame gets the score and A's person. Export the database and files with a versioned manifest and reproduce these results in an empty store without the source folders.
+**[Database result](consolidation.md#try-the-synthetic-experiment), December 25.** A then B, B then A and renamed retries all retained **three source receipts, two recordings and two sessions** after confirming the common handle. Both recordings have the same device timestamp. Only the shared frame received the score and A's person. A restore in an empty store reproduced the evidence without the input directories.
 
-Test competing edits separately. The v1 reader treats both missing and null `person_id` as unknown. To test a deliberate unassignment against a concurrent assignment, the proposed system needs a separate correction record and a way to resolve the conflict.
+The v1 reader treats both missing and null `person_id` as unknown. The [local review log](consolidation.md#review-links-and-attribution) preserves explicit unassignment, competing corrections and their resolution.
 
-With the [base package dependencies](../CONTRIBUTING.md#component-checks), these 23 existing tests passed from the repository root. They cover the reader, archive and timeline. The paired import above is a proposed integration test.
+With the [base package dependencies](../CONTRIBUTING.md#component-checks), these 23 existing tests passed from the repository root. They cover the reader, archive and timeline. The paired import now has separate [integration tests](../tests/test_consolidation.py).
 
 ```sh
 python -B -m unittest discover -s tests -p 'test_iphone_coach_history.py'

@@ -9,7 +9,7 @@ from collections.abc import Iterable
 
 FORMAT = "hum-local-collection"
 VERSION = 1
-KINDS = ("family", "research")
+KINDS = ("family", "research", "consolidated")
 
 
 def _fields(pairs):
