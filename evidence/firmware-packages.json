@@ -13,17 +13,23 @@
         {
           "name": "encrypted.bin",
           "bytes": 155412,
-          "sha256": "e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45"
+          "sha256": "e48d89419600148035f151fdb1c145be6105a1ccf1f6da5c253a93055d48ad45",
+          "method": "stored",
+          "crc32": "03f3ae51"
         },
         {
           "name": "encrypted.dat",
           "bytes": 173,
-          "sha256": "361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc"
+          "sha256": "361915df040e95d85ad3bf83f026632736781d2984ad96440e33d68855a14dcc",
+          "method": "stored",
+          "crc32": "a2ddc1d8"
         },
         {
           "name": "manifest.json",
           "bytes": 143,
-          "sha256": "3be629de5ae4ac8bde4f43a29e2c51e91eecd3bfb3ca1b7b3f31430c98d9103e"
+          "sha256": "3be629de5ae4ac8bde4f43a29e2c51e91eecd3bfb3ca1b7b3f31430c98d9103e",
+          "method": "stored",
+          "crc32": "7bebc13f"
         }
       ],
       "manifest_role": "application",
@@ -32,7 +38,15 @@
         "image_bytes": 155412,
         "digest_offset": 36,
         "digest_hex": "45ad485d05933a255cdaf6f1cca10561be45c1b1fd51f1358014009641898de4",
-        "matches_reversed_bin_sha256": true
+        "matches_reversed_bin_sha256": true,
+        "image_type": 0,
+        "length_fields": {
+          "field6_bl_size": 0,
+          "field7_app_size": 155412
+        },
+        "digest_header_offset": 30,
+        "digest_type": 3,
+        "signature_bytes": 64
       }
     },
     {
@@ -45,17 +59,23 @@
         {
           "name": "encrypted.bin",
           "bytes": 24116,
-          "sha256": "21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d"
+          "sha256": "21c5f3484a3c7ffdf4988c56f498dddf1203ccfb105ad33f069282f85ee6633d",
+          "method": "stored",
+          "crc32": "0a87052f"
         },
         {
           "name": "encrypted.dat",
           "bytes": 173,
-          "sha256": "71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721"
+          "sha256": "71ebae139efc9d615b0e4234114df69a1ed0cca013b3afcb193f93c5fdd73721",
+          "method": "stored",
+          "crc32": "68c5574d"
         },
         {
           "name": "manifest.json",
           "bytes": 142,
-          "sha256": "cd666a8f6bc71228d61e428cfce97d26fece2e78538a1921764ac25792623288"
+          "sha256": "cd666a8f6bc71228d61e428cfce97d26fece2e78538a1921764ac25792623288",
+          "method": "stored",
+          "crc32": "84eb1b2a"
         }
       ],
       "manifest_role": "bootloader",
@@ -64,7 +84,15 @@
         "image_bytes": 24116,
         "digest_offset": 36,
         "digest_hex": "3d63e65ef88292063fd35a10fbcc0312dfdd98f4568c98f4fd7f3c4a48f3c521",
-        "matches_reversed_bin_sha256": true
+        "matches_reversed_bin_sha256": true,
+        "image_type": 2,
+        "length_fields": {
+          "field6_bl_size": 24116,
+          "field7_app_size": 0
+        },
+        "digest_header_offset": 30,
+        "digest_type": 3,
+        "signature_bytes": 64
       }
     }
   ],
@@ -117,5 +145,11 @@
       "cipher_confirmed": false,
       "plaintext_recovered": false
     }
+  },
+  "package_recheck": {
+    "source_revision": "1fde4a98670373c4b26d2d92624ffa6ea3c8905b",
+    "evidence_path": "evidence/firmware-package-analysis.json",
+    "reported_date": "2026-12-15",
+    "scope": "FreeBuff rechecked the two HE1 ZIPs, six members and digest order. Entry method and CRC32, descriptor type, size slots and offsets come from the corrected package analysis. See docs/firmware-inspection.md for the separate offline check against the files. No vendor identity or runtime update confirmed."
   }
 }

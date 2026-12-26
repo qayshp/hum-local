@@ -211,6 +211,8 @@ The iPhone app has a Realm-backed brushing model. The backup inspector can locat
 - [Recover a duration timeline from Apple Health](docs/apple-health.md)
 - [Colgate Connect iPhone release history, Bluetooth, games and other features](docs/ios-release-history.md)
 - [Detailed inspection of the three latest iPhone releases](docs/ios.md)
+- [Verify preserved firmware packages offline](docs/firmware-inspection.md#repeat-the-package-checks) · [Android updater evidence](docs/firmware-engine-trace-notes.md) · [Legacy M1 search](docs/firmware-search-log.md)
+- [Identify and verify the two Unity archive layouts](docs/game-asset-search.md#the-separate-linux-package-and-release-proposal)
 - [Licensing and hosting of recovered games and firmware](docs/licensing.md)
 
 The Windows ARM64 client connected to three family hum electric handles. All three reported firmware 2.0.18 and hardware 3.2. The client read their names, distinct serials, battery state, sensor sensitivities and pending Classic brushing counts over BLE. Repeat counts agreed on December 2. One previously nonempty queue read zero on December 3. No file was selected and the reason for the change is unknown. Attempts to read owner and profile timed out. The logs do not show whether either query reached the handle. [What a zero count tells us](docs/bluetooth.md#what-a-zero-count-tells-us)

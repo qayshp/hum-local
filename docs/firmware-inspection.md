@@ -1,25 +1,24 @@
 # Reading the recovered HE1 update packages
 
-**December 13, 2026 · Mac.** Both HE1 ZIPs open. We can read their descriptors and check the integrity of the distributed images. The HE1 firmware and bootloader remain unreadable. The [Connect M1 comparison](#connect-m1-and-he1) uses a different, readable application. No brush, live account, emulator or update service is needed for these checks.
+**December 13 findings, archive checks repeated December 25, 2026 on the Mac.** Both HE1 ZIPs open. We can read their descriptors and check the integrity of the distributed images. The HE1 firmware and bootloader remain unreadable. The [Connect M1 comparison](#connect-m1-and-he1) uses a different, readable application. No brush, live account, emulator or update service is needed for these checks.
 
 Start with the [package provenance](firmware.md#verified-update-packages) and [file inventory](../evidence/firmware-packages.json). Keep the two original ZIPs and all derived bytes private ([licensing and hosting](licensing.md)). Use local copies and check their SHA-256 before and after analysis.
 
 ## Repeat the package checks
 
-For a check using main alone, [compare the published digests](firmware.md#descriptor-digest-byte-order). The [read-only verifier](https://github.com/qayshp/hum-local/blob/87b720f2df83c8e23c90bc071143c4ab7c724f7b/tools/verify_he1_packages.py) and [synthetic tests](https://github.com/qayshp/hum-local/blob/87b720f2df83c8e23c90bc071143c4ab7c724f7b/tests/test_he1_packages.py) are pinned to the Codex research revision. The verifier checks archive hashes before reading members, writes no files and rejects unfamiliar deliveries. It does not decrypt images.
+The [read-only verifier](../tools/verify_he1_packages.py) and [tests](../tests/test_he1_packages.py) run directly from the repository root on Python 3.11+. They need no branch switch, account or hardware. The verifier checks each whole ZIP against the committed inventory before reading its members into memory. It writes no files, rejects unfamiliar deliveries and leaves the images encrypted.
 
-To run the tests, use Python 3.11+ and a POSIX shell with Git and tar. From the repository root, extract only these four files to a fresh temporary directory. If the revision is missing locally, first run `git fetch origin codex/astra-firmware`. Review the pinned code before running it. The synthetic tests need no branch switch, account or firmware archive. Expect six tests, with the signature test skipped in standard-library mode. Use `python3` if that is the name of your Python 3.11+ interpreter.
+**Without vendor files**, run the following with the standard library. Expect six passes and one optional signature test skipped. The suite uses synthetic ZIPs and both public inventories. The [short digest exercise](firmware.md#descriptor-digest-byte-order) also works without the archives.
 
 ```sh
-rev=87b720f2df83c8e23c90bc071143c4ab7c724f7b
-checks=$(mktemp -d)
-git archive "$rev" tools/verify_he1_packages.py tests/test_he1_packages.py \
-  evidence/firmware-packages.json evidence/firmware-kltb003.json | tar -x -C "$checks"
-cd "$checks"
 python -B -S -m unittest tests/test_he1_packages.py
 ```
 
-Run the remaining commands in that temporary directory. For real files, use authorized private copies and substitute the local path. To verify both HE1 packages with only the standard library, run `python -B -S tools/verify_he1_packages.py "/path/to/he1"`.
+**With private copies**, put the [two HE1 ZIPs](firmware.md#verified-update-packages) in the same private directory under their recorded names. Substitute that directory below. The standard check verifies file and member hashes, manifest roles, known descriptor layouts and embedded image digests. An unfamiliar file needs a separate inventory and review.
+
+```sh
+python -B -S tools/verify_he1_packages.py "/path/to/he1"
+```
 
 For the optional signature comparison use an isolated research environment. The tested combination on the Mac was Python 3.14, ecdsa 0.19.1 and cryptography 50.0.2. Run the following with that environment active. Only installing dependencies needs a package source.
 
@@ -37,7 +36,26 @@ python -B tools/verify_he1_packages.py "/path/to/he1" --compare-m1 "/path/to/m1/
 
 Omit `--signatures` for a standard-library check of all three archives. The M1 check verifies the ZIP, members, manifest, descriptor layout, embedded digest and model label. The optional step determines the public point from HE1 alone and verifies M1 with it. The verifier uses known offsets for these exact files. We separately decoded the version, hardware and length fields for the table below.
 
-**Verification history, December 13, 2026.** The original HE1-only suite (`3e2a9bc`) had four tests. The comparison added at `d126f68` brought it to six. During the documentation review on main at `c79ba48`, we ran the extraction above from `87b720f` on the Mac. Five tests passed with one optional skip under `-S`. All six passed with dependencies. The tests rejected a changed comparison message, image digest and expected label position. The two HE1 ZIPs and separate M1 file passed the offline archive and signature checks. We also compared the inventories to the original branch records. The catalog report omitted both manifest hashes, which the later analysis and independent inventory supply.
+### Verification history
+
+- **December 13, 2026.** Codex added the original four tests at [`3e2a9bc`](https://github.com/qayshp/hum-local/commit/3e2a9bc1cbb5c56489da268dbe158b61aea25c40) and brought the suite to six at [`d126f68`](https://github.com/qayshp/hum-local/commit/d126f68fbb912c697698e8c62415501d74661735). The first synthesis used main at `c79ba48` and extracted just the verifier, tests and two inventories from [`87b720f`](https://github.com/qayshp/hum-local/tree/87b720f2df83c8e23c90bc071143c4ab7c724f7b). Five tests passed under `-S`, six with dependencies. All three ZIPs and signatures passed. The original catalog report omitted both manifest hashes, which the package analysis and independent inventory supply.
+- **December 25, 2026, Pacific time.** Integration on `17f7e3c` retained the same verifier byte for byte, incorporated the [corrected measurements](#he1-package-measurements) and added a seventh test of the inventory's image types, roles and size fields. On macOS 27.3 with CPython 3.14.8, six tests passed with one optional skip under `-S` and all seven passed with the versions above. The two HE1 files and the separate M1 ZIP passed offline checks with and without signatures. No catalog or device was involved.
+
+## HE1 package measurements
+
+FreeBuff's [corrected package evidence](https://github.com/qayshp/hum-local/blob/1fde4a98670373c4b26d2d92624ffa6ea3c8905b/evidence/firmware-package-analysis.json) adds the storage method, six member CRC32 values, image types and size fields to the [HE1 inventory](../evidence/firmware-packages.json). Each source path there belongs to its accompanying Git revision. The December 15 report rechecked the same files. Its `signature_verified: false` means FreeBuff lacked an independent vendor key for that check. Codex separately checked [internal signature consistency](#what-the-signatures-establish). Neither establishes the publisher's identity.
+
+| Signed initialization field | HE1 application | HE1 bootloader |
+| --- | ---: | ---: |
+| 1 · packed version | `0x02000012` | `0x03000009` |
+| 4 · image type | 0 | 2 |
+| 6 · `bl_size` in bytes | 0 | 24,116 |
+| 7 · `app_size` in bytes | 155,412 | 0 |
+| 8 · digest type and length | 3, 32 bytes | 3, 32 bytes |
+
+Both 173-byte descriptors have a 100-byte command, a 96-byte initialization message at offsets 9–104 and a 64-byte signature at 109–172. Each single-component package fills exactly one size field. The digest header starts at offset 30 and bytes 36–67 match the [reversed payload digest](firmware.md#descriptor-digest-byte-order). These are zero-based, inclusive offsets in `encrypted.dat`.
+
+On December 25 we separately compared the corrected records against the two private ZIPs. All six members were stored without ZIP compression or ZIP encryption and carried the time April 29, 2020 at 10:19. We checked their sizes, CRC32 and SHA-256, both manifests and the serialized fields above. The ZIP time has no time zone and cannot date a release. The automated inventory test checks the recorded size fields against the corresponding image lengths. The verifier checks the exact archive bytes by hash and uses fixed offsets for these known descriptors.
 
 ## What FreeBuff tested first
 
@@ -63,11 +81,9 @@ On the Mac we independently matched the two 2.17.0 deliveries and one 2.27.0 del
 
 In both methods switch case 7 for `HUM_ELECTRIC` branches to code unit `0x4d`, which reaches the factory’s `d` method. Both updaters reference `KLTB003ToothbrushUpdaterService`. For older archives, look for the ZIP, its manifest and signed descriptor even when the filename changes. This evidence identifies the client path in code. No transfer or physical response was observed.
 
-The [full trace notes through `5290916`](https://github.com/qayshp/hum-local/blob/5290916151ddd3b3c7389fb5a8507abc75d3f69c/docs/firmware-engine-trace-notes.md) preserve the other investigation's method, including the 2.17.0 DEX 4 input for the library version. We also decoded both switch tables for Connect M1. Cases 1 through 10 share that target, including M1 (case 1) and HE1 (case 7). Model initializers `r60.i` and `if0.i` retain distinct `CM1` and `HE1` labels. A common updater service alone cannot identify an update's target.
+See [the reconciled trace](firmware-engine-trace-notes.md) for DEX fingerprints, the relative +34 jump, wrapper conditions and intervening callbacks. The same factory serves cases 1–10, including Connect M1 and HE1. The class name alone cannot identify the target brush. The [Nordic reader](firmware-engine-trace-notes.md#updater-calls) resolves the manifest filenames. No decryption call surfaced in those methods. Where the protected image becomes readable remains unknown.
 
-In the trace, +34 is a relative jump and `0x4d` is its destination within the method. Switch case 7, a Bluetooth model number and the DFU hardware integer are separate identifiers. The updater providers return `bm0.n` in 2.17.0 and `fu0.n` in 2.27.0 for HE1. The special wrappers target PLAQLESS and ARA respectively. The update passes through callbacks before the Nordic ZIP call. The [Nordic library reader](https://github.com/qayshp/hum-local/blob/5290916151ddd3b3c7389fb5a8507abc75d3f69c/docs/firmware-package-analysis.md#two-update-engines) resolves the manifest's file names. No decryption was identified in the methods studied. That does not locate a decryptor on the brush.
-
-The [download trace](https://github.com/qayshp/hum-local/blob/5290916151ddd3b3c7389fb5a8507abc75d3f69c/docs/firmware-package-analysis.md#download) distinguishes a nonempty cache hit from a later whole-file CRC32 comparison in 2.17.0. The [recorded HE1 offer](firmware.md#verified-update-packages) has null firmware CRCs. We cannot tell whether that check ran for this pair. ZIP member CRCs and descriptor SHA-256 digests refer to different data and checks.
+The [download trace](firmware-engine-trace-notes.md#download-and-file-checks) separates a nonempty cache hit from a later whole-file CRC32 comparison in 2.17.0. The [recorded HE1 offer](firmware.md#verified-update-packages) has null firmware CRCs. We cannot tell whether that check ran for this pair. ZIP member CRCs and descriptor SHA-256 digests refer to different data and checks.
 
 ## Where the descriptors differ from stock Nordic DFU
 

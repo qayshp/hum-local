@@ -100,13 +100,31 @@ Keep the platform directories intact. Android and iOS use the same filenames for
 
 The second ZIP contains the 19 complete signed APKs, inventory, file checksums, per-member manifests for the five sets and a readme. It excludes accounts, IPAs, emulator data and logs. All 22 listed files passed after extraction. We checked the lengths and SHA-256 values of 11,235 Unity entries across the restored packages.
 
-**Separate packaging proposal.** After the original catalog commit, `docs/unity-asset-recovery` added a release plan (`5512d0a`) and builder (`fe94c51`). Its reported ZIP is 149,778,474 bytes, SHA-256 `62ebc6930c7957e970eaca2413aa39aeebe65ac80113a7da24f1b955d762909f`. The Mac comparison found all 12 measured bundle URLs and digests in that branch’s evidence. The package uses a different metadata layout from the restored Mac ZIP. We have not reproduced the other ZIP or verified an independent backup. Its runbook proposes publication. No release was approved or published by this review.
+### The separate Linux package and release proposal
 
-**Recommended next copy.** Retain the originals. Keep a second verified copy on an encrypted removable drive and an independently stored encrypted copy off site. Keep the decryption key separate and test recovery. The ZIPs have no encryption of their own and sit on the same Mac as the originals. The restore check establishes readability, with no independent backup yet verified. For an authorized handoff ask the archive holder for the relevant ZIP and checksum through a private channel. Prioritize the smaller Unity archive because the file host could disappear and the installers lack those bytes.
+The Linux and Mac investigations packaged the same set of 12 downloads differently. Use the ZIP hash to identify the container and the [bundle check](#check-a-restored-or-repacked-bundle-set) to compare payloads. Neither bundle ZIP includes the 19 older installers.
+
+| December 13, 2026, Git commit times (Pacific) | Record |
+| --- | --- |
+| 02:44–03:13 | The Linux catalog report (`be68d18`, [PR #9](https://github.com/qayshp/hum-local/pull/9)) supplied the URLs. [PR #10](https://github.com/qayshp/hum-local/pull/10) recorded the independent Mac downloads and restore checks and merged as [`e300927`](https://github.com/qayshp/hum-local/commit/e3009270f44d7b0181a8f0397c0804191e0f1a96). |
+| 03:26–03:29 | On `docs/unity-asset-recovery`, [`5512d0a`](https://github.com/qayshp/hum-local/commit/5512d0a32cd7b6de30b3f673357f01036afc4ffe) recorded the Linux ZIP and proposed release steps. [`fe94c51`](https://github.com/qayshp/hum-local/commit/fe94c51fdbf47d297b2c47d3fdb01a10be78629e) added the builder and release notes and reported the same ZIP hash on rebuild. These commits came after the PR #10 merge. |
+| 12:03 | [`42489e2`](https://github.com/qayshp/hum-local/commit/42489e2bc6bc22072a17b4305bcec10694202770) distinguished the Linux package from the restored Mac ZIP. The [Android gameplay test](android-games.md#one-profile-and-one-virtual-he1) came later. The original release notes describe parser checks only. |
+
+**Reported Linux ZIP** — `colgate-unity-assets-2026-12-13.zip`, 149,778,474 bytes, SHA-256 `62ebc6930c7957e970eaca2413aa39aeebe65ac80113a7da24f1b955d762909f`. The builder used sorted entries, fixed timestamps and a top-level `colgate-unity-assets-2026-12-13/` directory. Its 15 files include the checksum list itself. The branch reports 14 passes after extraction, covering 12 bundles, `README.md` and `manifest.json`. The Mac bundle ZIP instead has 15 checksums plus the list itself.
+
+On December 25, 2026 the Mac compared the committed bundle rows at `fe94c51` and [`17f7e3c`](https://github.com/qayshp/hum-local/commit/17f7e3c6c64482d7008824523ca6d33d29bf8148). All 12 agreed on platform, game, version, role, URL, length, SHA-256 and object count. This comparison used metadata only. The Linux ZIP has not been independently rebuilt or restored here.
+
+**Keep the historical package private.** Its builder copied catalog credentials into the manifest. Do not carry that manifest into a new package. For a fresh private copy, stage only the verified bundles, a readme recording source and date, and [reviewed evidence](../evidence/game-asset-evidence.json). Generate a new checksum list for every other file. Record the ZIP size and SHA-256 separately, then restore and recheck. Changed metadata will give a new archive identity.
+
+The proposed GitHub tag `unity-assets-2026-12-13` and Internet Archive identifier `colgate-connect-unity-assets-2026-12-13` were planning labels. The runbook proposed attaching the ZIP and checksums and checking a fresh download from each host. It reported no uploads. A temporary rehearsal would also expose the contents and would provide no durable backup. The [December 24 hosting review](licensing.md#public-hosting) keeps the files private. No public release was approved or made in this reconciliation.
+
+### Keep and restore private copies
+
+**Recommended next copy.** Retain the originals. Keep a second verified copy on an encrypted removable drive and an independently stored encrypted copy off site. Keep the decryption key separate and test recovery. The two Mac ZIPs have no encryption of their own and sit on the same Mac as the originals. The restore check establishes readability, with no independent backup yet verified. For an authorized handoff ask the archive holder for the relevant ZIP and checksum through a private channel. Prioritize the smaller Unity archive because the file host could disappear and the installers lack those bytes.
 
 **Other options considered.** The Linux proposal compared a tagged GitHub release, an Internet Archive mirror, a citable Zenodo record and a separate Git LFS repository for versioned binaries. None is required for private recovery. The project keeps third-party binaries out of Git and public releases. Public distribution would require a separate decision and evidence of permission ([licensing and hosting](licensing.md)). Retirement alone supplies neither.
 
-To verify a received copy before extracting, compare the ZIP length and digest to the values above. Then unpack in a new private directory and check the internal manifest. The Mac restore used Python's `zipfile` and `shasum`. Run the example once per archive, substituting its filename. On Linux use `sha256sum`. On Windows use `Get-FileHash -Algorithm SHA256` for the outer file. For a package-only check see the [portable directory fingerprint procedure](legacy-android-games.md#recheck-without-a-phone).
+To verify a received copy before extracting, compare the ZIP length and digest to the values above. Then unpack in a new private directory and check the internal manifest. The Mac restore used Python's `zipfile` and `shasum`. Run the example once per **Mac archive**, substituting its filename. For the Linux package, run the final checksum command inside the additional `colgate-unity-assets-2026-12-13/` directory. On Linux use `sha256sum`. On Windows use `Get-FileHash -Algorithm SHA256` for the outer file. For a package-only check see the [portable directory fingerprint procedure](legacy-android-games.md#recheck-without-a-phone).
 
 ```sh
 archive=Unity-3.0.3-bundles.zip
@@ -122,20 +140,30 @@ A complete original package preserves the scene order, adjacent resources, metad
 
 ### Check a restored or repacked bundle set
 
-Internal checksums travel with the ZIP. Also compare the 12 original files against a trusted checkout of the [independent measurements](../evidence/game-asset-evidence.json). Run from the repository root with Python 3.11+ and supply the folder containing `ANDROID/` and `IOS/`. This check reads local files only. Use an empty staging directory for a new archive. Include just the verified files and reviewed metadata, then restore into another empty directory and repeat the check.
+Internal checksums travel with the ZIP. Also compare the 12 original files against a trusted checkout of the [independent measurements](../evidence/game-asset-evidence.json). Run from the repository root with Python 3.11+. The second argument selects the archive layout regardless of the computer doing the check. Supply the directory directly containing both platform folders. This reads local files only and checks the contents of those two folders. Review any accompanying metadata separately.
+
+| Layout argument | Example bundle path relative to the supplied folder |
+| --- | --- |
+| `mac` | `ANDROID/scenes_gopirate_2-5` or `IOS/projectassets_gopirate_2-5` |
+| `linux` | `android/gopirate_scenes` or `ios/gopirate_projectassets` |
 
 ```sh
-python3 - "/private/path/to/restored-bundles" <<'PY'
+python3 - "/private/path/to/restored-bundles" mac <<'PY'
 import hashlib, json, sys
 from pathlib import Path
 
-root = Path(sys.argv[1])
+if len(sys.argv) != 3 or sys.argv[2] not in ("mac", "linux"):
+    sys.exit("Supply a restored folder and either mac or linux")
+root, layout = Path(sys.argv[1]), sys.argv[2]
 data = json.loads(Path("evidence/game-asset-evidence.json").read_text(encoding="utf-8"))
 expected = {}
+folders = []
 for platform, group in data["downloads"]["platforms"].items():
+    folder = root / (platform if layout == "mac" else platform.lower())
+    folders.append(folder)
     for item in group["bundles"]:
-        expected[root / platform / item["url"].split("/")[-1]] = item
-folders = [root / name for name in ("ANDROID", "IOS")]
+        name = item["url"].split("/")[-1] if layout == "mac" else f"{item['game']}_{item['role']}"
+        expected[folder / name] = item
 if any(p.is_symlink() or not p.is_dir() for p in folders):
     sys.exit("Expected two local platform directories")
 actual = {p for folder in folders for p in folder.iterdir()}
@@ -154,4 +182,8 @@ print("Verified all 12 bundles")
 PY
 ```
 
-On December 13, 2026 this check accepted the restored ZIP contents on macOS with Python 3.9.6 and 3.14. It rejected four changes to a disposable copy made one at a time, including a missing file, an extra file, a truncated file and a one-byte change that kept the size intact. The original archive remained untouched.
+On December 13, 2026 the original Mac-only check accepted the restored ZIP contents on macOS with Python 3.9.6 and 3.14. It rejected four changes to a disposable copy made one at a time, including a missing file, an extra file, a truncated file and a one-byte change that kept the size intact. The original archive remained untouched.
+
+On December 25, 2026 the revised example above passed with synthetic files and matching test measurements for both layouts on macOS 27.3 with Python 3.14.8. For each layout we verified rejection of seven cases — the other layout, an unknown argument, an extra file, a truncation, a same-size edit, a missing file and a symbolic link.
+
+In a separate offline check that day, we verified the original Mac ZIP hash and all 15 internal checksums, restored just the two platform directories to a temporary folder and ran the revised example in `mac` mode. All 12 files matched the independent measurements. The ZIP still matched afterward. The `linux` mode has only been tested on synthetic files.

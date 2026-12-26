@@ -4,7 +4,7 @@ Start with one question. **If you can name two different ways to get evidence, g
 
 In Hum Local we wanted to know whether the original GoPirate game files still existed. One investigation found older apps that shipped the scenes inside the installer. Another found the catalog that named the files for newer apps. We would have missed part of the answer if we had stopped at either success.
 
-**Second case study** · [How three investigations recovered and compared firmware](parallel-ai-firmware.md) follows the handoffs between FreeBuff, FreeMilk and Codex. It includes an exercise for comparing models with the same inputs. The game account below stops at the pull request merge. See the [later gameplay tests](android-games.md#mac-emulator-launch) for progress since then.
+**Second case study** · [How three investigations recovered and compared firmware](parallel-ai-firmware.md) follows the handoffs between FreeBuff, FreeMilk and Codex. It includes an exercise for comparing models with the same inputs. The game account below stops at the pull request merge. For subsequent work see the [two archive layouts and release proposal](game-asset-search.md#the-separate-linux-package-and-release-proposal) and [later gameplay tests](android-games.md#one-profile-and-one-virtual-he1).
 
 ## What the second investigation contributed
 

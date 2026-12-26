@@ -54,6 +54,7 @@ On macOS, if assertions compare aliases like `/var/…` and `/private/var/…`, 
 TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)" python -m unittest discover -s tests -v
 ```
 
+- **Firmware preservation** — From the repository root, run `python -B -S -m unittest tests/test_he1_packages.py` against the published inventories and synthetic files. The [offline verifier guide](docs/firmware-inspection.md#repeat-the-package-checks) covers the optional signature test and authorized private ZIPs. No device or account is needed.
 - **Realm** — Install the [pinned native dependency](docs/ios-local-history.md#recover-brushing-history-from-one-backup) in the checkout, then run `npm --prefix tools/ios-realm test` on the Mac. No backup is needed for tests. [Windows](docs/ios-local-history.md#run-from-a-checkout) uses x64 Node even on ARM64. The Python package alone omits this reader. When running recovery outside the checkout, specify `--reader` with the absolute path to the prepared `tools/ios-realm/read.mjs`.
 - **Windows** — Follow [bundle build and packaged tests](docs/windows-quickstart.md#build-from-source) in PowerShell. Verify both architectures and record native versus emulated execution. Running tests against checkout code alone does not exercise a ZIP.
 - **iOS** — Open [HumCoach.xcodeproj](ios/HumCoach.xcodeproj) on a Mac with Xcode and a compatible iOS simulator runtime. Use the [isolated simulator test command](docs/iphone-coach.md#run-tests). No signing or physical phone is needed.
