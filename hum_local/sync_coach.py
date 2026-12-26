@@ -55,6 +55,12 @@ def exercise_review(client, person, review):
         _open_scored(viewer)
         root.update()
         dialog, = [w for w in root.winfo_children() if isinstance(w, assignment_review.AssignmentDialog)]
+        if before["sessions"][dialog.key]["attribution"] == "review":
+            evidence = dialog.evidence.get("1.0", "end")
+            _check("Current · Needs review" in evidence and len(dialog.session.active) == 2
+                   and all(f"Decision · {key}" in evidence
+                           and before["decisions"][key]["review"]["reason"] in evidence
+                           for key in dialog.session.active), "Missing conflict evidence in the dialog")
         dialog.person.current(dialog.options.index(person))
         dialog.person.event_generate("<<ComboboxSelected>>")
         dialog.reviewer.set(review["by"])

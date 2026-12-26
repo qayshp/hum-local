@@ -45,7 +45,7 @@ def serve(reader, writer):
         elif first.get("action") == "restricted":
             from .sync_reader import receive
             receive(first, reader, writer)
-        elif first.get("action") == "conflict":
+        elif first.get("action") in ("conflict", "loss"):
             from .sync_conflict import receive
             receive(first, Path(folder), reader, writer)
         else:
@@ -54,7 +54,7 @@ def serve(reader, writer):
     write_line(writer, {"status": "closed"})
 
 
-def run(command=None, *, recovery=True, restricted=True, conflict=False, gui=False):
+def run(command=None, *, recovery=True, restricted=True, conflict=False, loss=False, gui=False):
     info = {}
 
     def connect():
@@ -70,6 +70,9 @@ def run(command=None, *, recovery=True, restricted=True, conflict=False, gui=Fal
     if conflict:
         from .sync_conflict import trial
         report["conflict"] = trial(connect, gui=gui)
+    if loss:
+        from .sync_loss import trial
+        report["loss"] = trial(connect, gui=gui)
     return report
 
 
@@ -80,6 +83,8 @@ def main():
     modes.add_argument("--restricted-only", action="store_true")
     modes.add_argument("--conflict-only", action="store_true",
                        help="Exercise offline assignment corrections instead of the default two trials")
+    modes.add_argument("--loss-only", action="store_true",
+                       help="Recover a never-sent correction after another client changes the assignment")
     modes.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--gui", action="store_true", help="Exercise Tk controls on each selected peer")
     parser.add_argument("--windows-ssh", nargs=2, metavar=("HOST_ALIAS", "TEMP_FOLDER"),
@@ -93,9 +98,10 @@ def main():
         return
     try:
         command = windows_command(*args.windows_ssh, trial=True) if args.windows_ssh else None
-        report = run(command, recovery=not (args.restricted_only or args.conflict_only),
-                     restricted=not (args.recovery_only or args.conflict_only),
-                     conflict=args.conflict_only, gui=args.gui)
+        default_trials = not (args.conflict_only or args.loss_only)
+        report = run(command, recovery=default_trials and not args.restricted_only,
+                     restricted=default_trials and not args.recovery_only,
+                     conflict=args.conflict_only, loss=args.loss_only, gui=args.gui)
     except (OSError, EOFError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError) as error:
         parser.exit(1, f"Trial stopped ({type(error).__name__}). Check dependencies, source and peer.\n")
     print(json.dumps(report, sort_keys=True, indent=2))

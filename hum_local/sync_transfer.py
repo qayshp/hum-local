@@ -1,7 +1,6 @@
 """Move only a sealed synthetic queue to a trusted full-access replacement."""
 
 from base64 import b64decode, b64encode
-from dataclasses import asdict
 from hashlib import sha256
 from hmac import compare_digest
 from pathlib import Path
@@ -11,7 +10,7 @@ import time
 from . import dashboard, sync_lab as lab, sync_recovery as recovery
 from .consolidation import HistoryStore
 from .consolidation_bundle import new_output
-from .sync_evidence import checkpoint
+from .sync_evidence import checkpoint, dashboard_digest
 from .sync_peer import REVIEW, read_line, write_line
 from .sync_permissions import ScopedRelay, populate
 
@@ -29,9 +28,7 @@ def _proof(client):
                and sum(value == 0 for value in disputed.times.values()) == 14
                and sum(bool(row.times) for row in data.records) == 1,
                "Unexpected recovered dashboard")
-    rows = [dict(asdict(row), day=row.day.isoformat() if row.day else None)
-            for row in sorted(data.records, key=lambda r: r.key)]
-    digest = sha256(lab._encode(dict(rows=rows, people=data.people, brushes=data.brushes))).hexdigest()
+    digest = dashboard_digest(data)
     return dict(checkpoint(client), dashboard_sha256=digest, estimated_zones=len(disputed.times))
 
 

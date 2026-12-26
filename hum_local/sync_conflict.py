@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 from . import dashboard, sync_lab as lab
 from .consolidation import HistoryStore
-from .sync_evidence import checkpoint
+from .sync_evidence import checkpoint, dashboard_digest
 from .sync_peer import REVIEW, read_line, write_line
 from .sync_permissions import ScopedRelay, populate, read
 
@@ -36,23 +36,30 @@ def _disabled(client, key):
     raise ValueError("Offline client allowed an upload")
 
 
-def _proof(client, revision):
+def _proof(client, revision, *, pending=False):
     """Check both the household and each historical person's dashboard counts."""
     proof = checkpoint(client)
     view = client.snapshot()
     data = dashboard.sessions(view)
     ids = {p["local_id"]: k for k, p in view["people"].items()}
     counts = [len(data.select(person=ids[p])) for p in (lab.PERSON, lab.SECOND_PERSON)]
-    disputed = revision == 6
-    expected = "review" if disputed else ids[lab.SECOND_PERSON]
+    if pending and client.phone == "A":
+        expected, totals = ids[lab.PERSON], [2, 0]
+    elif pending or revision == 5:
+        expected, totals = "unassigned", [1, 0]
+    elif revision == 6:
+        expected, totals = "review", [1, 0]
+    else:
+        expected, totals = ids[lab.SECOND_PERSON], [1, 1]
     scored, = [r for r in data.records if r.times]
-    lab._check(proof["revision"] == revision and not proof["pending"] and proof["receipts"] == 3
-               and proof["motor_ms"] == [500, 16000] and proof["decisions"] == revision - 2
-               and proof["conflicts"] == int(disputed) and counts == [1, int(not disputed)]
+    lab._check(proof["revision"] == revision and proof["pending"] == int(pending)
+               and proof["receipts"] == 3 and not proof["candidates"]
+               and proof["motor_ms"] == [500, 16000] and proof["decisions"] == revision + int(pending) - 2
+               and proof["conflicts"] == int(revision == 6) and counts == totals
                and scored.person == expected and scored.duration_ms == 16000 and scored.coverage == 8
                and sorted(scored.times.values()) == [0] * 14 + [2500, 3500],
                "Unexpected review checkpoint")
-    return dict(proof, profile_counts=counts)
+    return dict(proof, profile_counts=counts, dashboard_sha256=dashboard_digest(data))
 
 
 def _message(reader, action, extra=""):
@@ -63,9 +70,10 @@ def _message(reader, action, extra=""):
 
 
 def receive(first, root, reader, writer):
-    """Only a disposable key and encrypted journal messages enter B."""
+    """B gets its disposable enrollment. In the loss trial it also holds a sealed A backup."""
     lab._fields(first, "action key gui")
-    lab._check(first["action"] == "conflict" and type(first["gui"]) is bool, "Expected conflict trial")
+    lab._check(first["action"] in ("conflict", "loss") and type(first["gui"]) is bool,
+               "Expected conflict trial")
     key = first["key"].encode("ascii")
     path = root / "review.sqlite"
 
@@ -92,6 +100,11 @@ def receive(first, root, reader, writer):
     with lab.Client(path, "B") as b:
         _disabled(b, key)
         lab._check(checkpoint(b) == before, "Reopening changed the pending review")
+        if first["action"] == "loss":
+            from .sync_loss import hold_backup
+            write_line(writer, _proof(b, 4, pending=True))
+            hold_backup(b, root, reader, writer, upload, accept)
+            return
         write_line(writer, dict(log_sha256=before["log_sha256"]))
         _message(reader, "enable")
         b.opt_in(True)

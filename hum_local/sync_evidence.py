@@ -1,5 +1,6 @@
 """Verify a synthetic client's offline recovery and return only comparable evidence."""
 
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,6 +9,13 @@ from . import encrypted_history
 from .consolidation import HistoryStore
 from .consolidation_bundle import bundle_bytes
 from .sync_lab import Client, _encode, _prefix
+
+
+def dashboard_digest(data):
+    """Compare the same ordered dashboard records and labels across computers."""
+    rows = [dict(asdict(row), day=row.day.isoformat() if row.day else None)
+            for row in sorted(data.records, key=lambda r: r.key)]
+    return sha256(_encode(dict(rows=rows, people=data.people, brushes=data.brushes))).hexdigest()
 
 
 def _checked_zip(path, expected):
