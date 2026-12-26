@@ -12,6 +12,8 @@ In a December 26, 2026 check, the named report matched its upstream JSON Lines d
 
 To reproduce the check privately, use the original export that matches the report digest. Sort by creation time, compare the timestamp intervals, and check the [version 1 surface passes](export-fields.md#interpreting-surface-times) independently. In the identical-timestamp run, the largest `pass_datetime + effective_time` across surfaces, divided by ten, was either the reported seconds or half a second later. This supports a real interval despite the identical dates. Some other records had different offsets. The last pass is a cross-check, not a general duration formula. Neither the source versions responsible nor the physical motor intervals were independently established.
 
+When the timestamp interval exceeded reported duration by more than a second, the final pass usually ended closer to the reported value. The one-second group had mixed results. Compare the absolute differences against both values separately. Neither result proves what the person or brush was doing during the gap.
+
 The [archived Android 2.27.0 build](android-archive-inventory.md) supplies a useful comparison. The offline reader in `yt0.t` gets a timestamp in seconds and a separate duration in milliseconds from `ProcessedBrushing16`. The supervised path in `oe0.c.H` also takes a checkup date and duration separately. The Android history model accepts whole seconds. Discarding a fractional second during that conversion alone cannot explain a gap of several seconds. These paths do not establish how iOS handles pauses or writes the two timestamps.
 
 ## What the archived app establishes
