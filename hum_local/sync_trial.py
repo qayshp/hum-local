@@ -66,7 +66,7 @@ def serve(reader, writer):
 
 
 def run(command=None, *, recovery=True, restricted=True, conflict=False, loss=False,
-        coordinator=False, custody=False, gui=False):
+        coordinator=False, custody=False, service=False, gui=False):
     info = {}
 
     def connect():
@@ -91,6 +91,9 @@ def run(command=None, *, recovery=True, restricted=True, conflict=False, loss=Fa
     if custody:
         from .sync_custody import trial
         report["custody"] = trial(connect, gui=gui)
+    if service:
+        from .sync_service_trial import trial
+        report["service"] = trial(connect, gui=gui)
     return report
 
 
@@ -107,6 +110,8 @@ def main():
                        help="Replace a lost coordinator using a trusted peer's current recovery inputs")
     modes.add_argument("--custody-only", action="store_true",
                        help="Keep encrypted history, keys and permissions with separate processes")
+    modes.add_argument("--service-only", action="store_true",
+                       help="Resume a synthetic upload and replace the service during offline review")
     modes.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--gui", action="store_true", help="Exercise Tk controls on each selected peer")
     parser.add_argument("--windows-ssh", nargs=2, metavar=("HOST_ALIAS", "TEMP_FOLDER"),
@@ -120,11 +125,12 @@ def main():
         return
     try:
         command = windows_command(*args.windows_ssh, trial=True) if args.windows_ssh else None
-        default_trials = not (args.conflict_only or args.loss_only or args.coordinator_only or args.custody_only)
+        default_trials = not (args.conflict_only or args.loss_only or args.coordinator_only
+                              or args.custody_only or args.service_only)
         report = run(command, recovery=default_trials and not args.restricted_only,
                      restricted=default_trials and not args.recovery_only,
                      conflict=args.conflict_only, loss=args.loss_only, coordinator=args.coordinator_only,
-                     custody=args.custody_only, gui=args.gui)
+                     custody=args.custody_only, service=args.service_only, gui=args.gui)
     except (OSError, EOFError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError) as error:
         parser.exit(1, f"Trial stopped ({type(error).__name__}). Check dependencies, source and peer.\n")
     print(json.dumps(report, sort_keys=True, indent=2))

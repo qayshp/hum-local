@@ -1,5 +1,6 @@
 """Two full-access synthetic reviewers edit the same recording while sharing is off."""
 
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -119,12 +120,14 @@ def receive(first, root, reader, writer):
         accept(b, 7)
 
 
-def trial(connect, *, gui=False):
+def trial(connect, *, gui=False, service=None):
     """A hosts the relay. B starts empty and pulls the fixture before editing."""
     with TemporaryDirectory(prefix="hum-review-") as folder, connect() as send:
         root = Path(folder)
-        keys = {}
-        with (ScopedRelay(root / "relay", keys, root / "policy", create=True) as relay,
+        keys = {} if service is None else service.keys
+        host = (ScopedRelay(root / "relay", keys, root / "policy", create=True)
+                if service is None else nullcontext(service))
+        with (host as relay,
               lab.Client(root / "a", "A") as a):
             with lab.Client(root / "seed", "B") as seed:
                 ids = populate(relay, a, seed)

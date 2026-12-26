@@ -361,6 +361,16 @@ def _prefix(events):
     return object_ref(_encode(events))["sha256"]
 
 
+def _check_replacements(view, session, replaces):
+    """A matched session can carry decisions from more than one receipt."""
+    edits = {key: d for key, d in view["decisions"].items()
+             if d["kind"] == "assign" and d["receipt"] in session["receipts"]}
+    active = edits.keys() - {key for d in edits.values() for key in d["replaces"]}
+    _check(type(replaces) in (list, tuple) and len(replaces) == len(active)
+           and all(type(key) is str for key in replaces) and set(replaces) == active,
+           "Review all active decisions for this session")
+
+
 class Client(_Journal):
     def __init__(self, path, phone):
         _check(phone in _PHONES, "Unknown test phone")
@@ -415,15 +425,7 @@ class Client(_Journal):
             _check(session["attribution"] in ("unknown", "review") or person != session["person"],
                    "Choose a different assignment")
 
-            # The same recording can carry decisions from several matched receipts.
-            # Only the decisions visible locally can be superseded. A concurrent
-            # offline choice remains independent when the relay merges the logs.
-            edits = {key: d for key, d in view["decisions"].items()
-                     if d["kind"] == "assign" and d["receipt"] in session["receipts"]}
-            active = edits.keys() - {key for d in edits.values() for key in d["replaces"]}
-            _check(type(replaces) in (list, tuple) and len(replaces) == len(active)
-                   and all(type(key) is str for key in replaces) and set(replaces) == active,
-                   "Review all active decisions for this session")
+            _check_replacements(view, session, replaces)
             body = dict(receipt=receipt, person=person, review=review, replaces=list(replaces))
             return self._queue(events, confirmed, "assign", body)
 

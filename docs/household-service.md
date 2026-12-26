@@ -1,5 +1,7 @@
 # A permanent household sync service
 
+**Implementation checkpoint.** The [in-process adapter and synthetic rehearsal](sync-service.md) now exercise a separate decision store, resumable requests, revocation and coordinator takeover. The network routes, production identities and deployment below remain proposals.
+
 **Design proposal, December 26, 2026.** Keep brushing, coaching, local history and export available without an account or a reachable server. Let a household opt in to one private coordinator. Start with two desktop clients and invented data. The [current experiments](shared-history.md#try-the-prototypes) run without a permanent service. The routes and operating rules below are proposed, with hosting and household policy still open.
 
 ## Where the data lives
