@@ -74,6 +74,8 @@ class DashboardWindowTests(TestCase):
         self.assertIn("Android 2.27.0 ARM64", pane.provenance["text"])
         self.assertIn("Undated 1", pane.range["text"])
         self.assertEqual(pane.status["text"].count("unknown"), 3)
+        pane.set_status("This session · Pending 2 · Last sync unknown · Backup verified")
+        self.assertIn("Pending 2", pane.status["text"])
         people = {r[0].split(" · ")[0]: r[1] for r in values(pane.by_person)}
         self.assertEqual(people, {"Alexis": "4", "Robin": "5", "Unknown": "1", "Unassigned": "1",
                                   "Needs review": "1"})
@@ -98,6 +100,7 @@ class DashboardWindowTests(TestCase):
         self.assertTrue(pane.open.instate(["disabled"]))
         self.assertFalse(values(pane.weekly))
         pane.reset.invoke()
+        self.assertIn("Backup verified", pane.status["text"])
         choose(pane.person, "Needs review")
         pane.open.invoke()
         self.assertEqual(len(window.shown), 1)

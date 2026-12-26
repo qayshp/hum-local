@@ -171,12 +171,17 @@ class DashboardPane(tk.Frame):
         self.surfaces.column(2, anchor="w")
         self.select(next((key for key in self.buttons if datasets[key].records), next(iter(self.buttons))))
 
+    def set_status(self, text):
+        """Show status supplied by a connected controller, never inferred from history."""
+        self.status.configure(text=text)
+
     def _resize(self, event):
         # Set wrapping from the available outer width, never the label's own
         # requested dimensions (which change every time a line wraps).
         occupied = sum(button.winfo_reqwidth() + 4 for button in self.buttons.values())
         self.provenance.configure(wraplength=max(140, event.width - occupied - 20))
         self.flags.configure(wraplength=max(140, event.width - 8))
+        self.status.configure(wraplength=max(140, event.width - 8))
         for _, caption in self.metrics:
             caption.configure(wraplength=max(120, event.width // 4 - 30))
 
