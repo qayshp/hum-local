@@ -17,8 +17,8 @@ from uuid import uuid4
 
 try:
     from .sync_evidence import checkpoint
-    from .sync_lab import Client, HOUSEHOLD, PROFILES, Relay, SECOND_PERSON, _check
-    from .sync_peer import REVIEW, environment, read_line, write_line
+    from .sync_lab import Client, HOUSEHOLD, PROFILES, Relay, SECOND_PERSON, _check, _encode
+    from .sync_peer import REVIEW, TRUNCATED_EXIT, environment, read_line, write_line
 except ModuleNotFoundError as exc:
     if __name__ == "__main__" and exc.name in ("cryptography", "bleak"):
         raise SystemExit("Install the package with the recovery-drill extra.") from None
@@ -56,6 +56,15 @@ def _peer(command, root, run_id, key, *, resume):
     # into command arguments, public evidence or error messages.
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env=env) as proc, ThreadPoolExecutor(1) as io:
+        interrupted = False
+
+        def cut_stream(token):
+            # Close stdin during the encrypted token, before the JSON line terminator.
+            line = _encode(dict(action="accept", token=token))
+            proc.stdin.write(line[:len(line) // 2])
+            proc.stdin.close()
+            _check(proc.wait(timeout=15) == TRUNCATED_EXIT, "Missing truncated-frame exit")
+
         def transact(data):
             write_line(proc.stdin, data)
             return read_line(proc.stdout)
@@ -64,6 +73,12 @@ def _peer(command, root, run_id, key, *, resume):
             return io.submit(transact, data).result(timeout=45)
 
         def step(action, *, expect="ok", **fields):
+            nonlocal interrupted
+            if action == "cut":
+                _check(not resume, "Only cut the initial reply")
+                io.submit(cut_stream, fields["token"]).result(timeout=45)
+                interrupted = True
+                return
             result = send(action=action, **fields)
             if expect is None:
                 if action == "upload":
@@ -85,9 +100,10 @@ def _peer(command, root, run_id, key, *, resume):
             ready = send(run=run_id, resume=resume, key=key.decode("ascii"))
             _check(ready == {"status": "ready"}, "Peer failed to open journal")
             yield step, info
-            step("finish" if resume else "pause", expect="closed")
-            proc.stdin.close()
-            _check(proc.wait(timeout=15) == 0, "Peer exit failed")
+            if not interrupted:
+                step("finish" if resume else "pause", expect="closed")
+                proc.stdin.close()
+                _check(proc.wait(timeout=15) == 0, "Peer exit failed")
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -253,7 +269,7 @@ def _offboard(a, peer, path, keys, final):
     return offline
 
 
-def run(*, command=None):
+def run(*, command=None, cut_stream=False):
     """A hosts the relay. B exits and reconnects through a new pipe or SSH session."""
     with TemporaryDirectory(prefix="hum-exchange-") as folder:
         root = Path(folder)
@@ -275,7 +291,9 @@ def run(*, command=None):
                 first = peer("checkpoint", expect=None)
                 token = peer("upload", expect=None)
                 stale = _restart_after_commit(path, dict(keys), token)
-                # Deliberately withhold the committed reply and end B's process.
+                # Withhold the reply entirely or end the stream during delivery.
+                if cut_stream:
+                    peer("cut", token=stale.decode("ascii"))
             with _peer(command, root, run_id, keys["B"], resume=True) as (peer, restarted):
                 _check(info == restarted, "Peer environment changed on restart")
                 peer("accept", token=stale.decode("ascii"), expect="refused")
@@ -283,18 +301,21 @@ def run(*, command=None):
                        "B did not recover the queued operation")
                 matched, conflict, final = _review(a, peer, path, keys)
                 offline = _offboard(a, peer, path, keys, final)
-        return dict(host=environment(), peer=info, matched=matched, conflict=conflict,
+        return dict(host=environment(), peer=info, interruption="mid-frame" if cut_stream else "withheld",
+                    matched=matched, conflict=conflict,
                     resolved=final, revoked_local=offline)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--cut-stream", action="store_true",
+                        help="Close the peer input stream halfway through a committed reply")
     parser.add_argument("--windows-ssh", nargs=2, metavar=("HOST_ALIAS", "TEMP_FOLDER"),
                         help="Use an existing trusted SSH alias and isolated PowerShell workspace")
     args = parser.parse_args()
     try:
         command = windows_command(*args.windows_ssh) if args.windows_ssh else None
-        report = run(command=command)
+        report = run(command=command, cut_stream=args.cut_stream)
     except (OSError, EOFError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError) as error:
         parser.exit(1, f"Sync drill stopped ({type(error).__name__}). Check dependencies, peer and state.\n")
     print(json.dumps(report, sort_keys=True, indent=2))

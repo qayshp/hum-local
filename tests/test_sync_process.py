@@ -18,6 +18,13 @@ from hum_local import sync_peer as peer, sync_process as drill
 
 
 class ProcessTests(TestCase):
+    def test_mid_frame_disconnect_requires_specific_exit_and_recovers(self):
+        report = drill.run(cut_stream=True)
+        self.assertEqual(report["interruption"], "mid-frame")
+        self.assertEqual(report["resolved"]["revision"], 6)
+        self.assertEqual(report["resolved"]["receipts"], 3)
+        self.assertEqual(report["resolved"]["pending"], 0)
+
     def test_real_restart_retries_and_cross_process_convergence(self):
         with TemporaryDirectory() as root:
             env = dict(os.environ, TMPDIR=root, TEMP=root, TMP=root)
@@ -25,6 +32,7 @@ class ProcessTests(TestCase):
                                  capture_output=True, env=env, timeout=75)
             self.assertEqual(run.returncode, 0, "The local process drill failed")
             report = json.loads(run.stdout)
+            self.assertEqual(report["interruption"], "withheld")
             self.assertEqual(report["peer"], report["host"])
             stages = [report[k] for k in ("matched", "conflict", "resolved", "revoked_local")]
             self.assertEqual([s["revision"] for s in stages], [3, 5, 6, 6])

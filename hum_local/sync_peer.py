@@ -18,6 +18,11 @@ from .sync_lab import Client, _check, _encode, _valid_id, pair
 
 MAX_LINE = 2 * 1024**2 + 1024
 REVIEW = dict(by="synthetic reviewer", at="2026-12-26T10:00:00Z", reason="Test assignment")
+TRUNCATED_EXIT = 75
+
+
+class TruncatedFrame(ValueError):
+    """The sender closed the stream in the middle of a bounded frame."""
 
 
 def environment():
@@ -37,7 +42,9 @@ def read_line(stream):
     line = stream.readline(MAX_LINE + 1)
     if not line:
         raise EOFError("Peer disconnected")
-    _check(len(line) <= MAX_LINE and line.endswith(b"\n"), "Incomplete or oversized peer frame")
+    _check(len(line) <= MAX_LINE, "Oversized peer frame")
+    if not line.endswith(b"\n"):
+        raise TruncatedFrame("Incomplete peer frame")
     raw = line.removesuffix(b"\n").removesuffix(b"\r")
     message = json.loads(raw)
     _check(type(message) is dict and _encode(message) == raw, "Invalid peer frame")
@@ -118,6 +125,8 @@ def serve(reader, writer):
 if __name__ == "__main__":
     try:
         serve(sys.stdin.buffer, sys.stdout.buffer)
+    except TruncatedFrame:
+        raise SystemExit(TRUNCATED_EXIT) from None
     except Exception:
         # Never include raw frames, keys, hostnames or paths in diagnostics.
         raise SystemExit("Synthetic peer stopped. Check its environment and journal.") from None

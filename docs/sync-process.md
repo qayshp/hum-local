@@ -13,6 +13,12 @@ python -B -m unittest discover -s tests -p 'test_sync*.py'
 python -B -m hum_local.sync_process
 ```
 
+To also close the input stream partway through a reply, repeat the drill with `--cut-stream`. This selects an additional failure mode in place of the graceful pause.
+
+```sh
+python -B -m hum_local.sync_process --cut-stream
+```
+
 A successful run prints one JSON report with environment versions, input and source digests, counts and checkpoint hashes. Expect the following results. Compare hashes **within the same run**. Each run creates new random identities.
 
 | Checkpoint | Confirmed events | Pending | Decisions | Scored session |
@@ -27,6 +33,7 @@ At the first three checkpoints A and B must agree on the complete report. Each [
 ## What the experiment interrupts
 
 1. Both clients capture while sharing is off. B opts in. A separate relay process rejects half of B's encrypted request, commits a complete retry once and exits. The [driver](../hum_local/sync_process.py) deliberately withholds the reply. B closes its journal and exits normally.
+   With `--cut-stream`, the driver instead writes half of the framed reply and closes only B's standard input. The receiver must detect a partial line and exit with status 75. The driver rejects an ordinary exit or a generic SSH failure. B keeps its committed journal. This tests a real end of stream under operator control. It does not simulate loss of power or an unannounced system crash.
 2. The operator starts a new B process with the same disposable key and journal. B rejects the stale reply, verifies its pending capture and resends it. A half-length encrypted reply leaves B unchanged. A complete exchange succeeds. These are deliberate message cuts within valid transport frames. No power failure or network fault is required.
 3. A confirms the synthetic aliases. With the relay closed, A and B independently assign and unassign the shared recording at the same base revision. A subsequent decision supersedes both edits. The original evidence and all decisions survive.
 4. A refuses to synchronize with a relay copy from revision 3. Separately the relay revokes B after taking a revision 6 snapshot. That pre-revocation snapshot is first isolated with no keys. With only A's current key supplied, A can still synchronize. Both the restored and live relay deny B's fetch and upload. B opts out and verifies an export including its pending edit. Its journal remains the only resumable copy.
@@ -56,6 +63,7 @@ Check each command's exit status before proceeding. Prepare dependencies from a 
 ```sh
 git rev-parse HEAD
 python -B -m hum_local.sync_process --windows-ssh test-host hum-trial-01
+python -B -m hum_local.sync_process --cut-stream --windows-ssh test-host hum-trial-01
 ```
 
 The driver starts [B](../hum_local/sync_peer.py) through two successive SSH sessions. It checks the Windows platform, a digest of the top-level Python modules in `hum_local` with CRLF normalized, and both generated fixture digests before delivering a disposable key. The SSH channel carries the operator commands, enrollment key, encrypted exchange tokens and aggregate checks. Only the relay and client interpret the encrypted history. Keep the streams private. The control protocol is for a trusted test operator only.
@@ -64,7 +72,25 @@ On success, verify that the dedicated Windows `tmp` directory is empty. A paused
 
 ## Verification
 
-December 26, 2026, macOS 27.3 arm64, changes based on `022489f`. The local process drill and all 24 sync tests passed with warnings treated as errors on CPython 3.11.18 and 3.14.11 with Bleak 3.1.0 and cryptography 51.0.1. Both local trials reached the four checkpoints above. The [process tests](../tests/test_sync_process.py) exercise real worker exits, mismatched source, a missing journal, unexpected operations and invalid framing. Cross-computer results require a separate Windows run.
+December 26, 2026, macOS 27.3 arm64, changes based on `022489f`. The local process drill and all 24 sync tests passed with warnings treated as errors on CPython 3.11.18 and 3.14.11 with Bleak 3.1.0 and cryptography 51.0.1. Both local trials reached the four checkpoints above. The [process tests](../tests/test_sync_process.py) exercise real worker exits, mismatched source, a missing journal, unexpected operations and invalid framing. A clean Git archive of [`863af4d`](https://github.com/qayshp/hum-local/commit/863af4df11656b605e9fa541754f0f61509b6904) passed all 523 Python tests on the Mac with CPython 3.14.11 and no skips. The Surface independently reported 24 sync tests and its local process drill passing on Windows 11 ARM64, CPython 3.12.10.
+
+### First Mac to Windows exchange
+
+December 26 at `863af4d`, before the stream-cut option. A ran from the clean Mac archive with CPython 3.14.11 and SQLite 3.55.0. B ran in a separate Windows workspace on the Surface with CPython 3.12.10 and SQLite 3.49.1. Both used Bleak 3.1.0 and cryptography 51.0.1. Two preliminary SSH checks timed out. A subsequent interactive test exchanged 40,000 and 52,000 byte lines successfully. The cause of the initial delays was undetermined.
+
+The module digest and both original fixture digests matched before enrollment. After withholding the first committed reply, the driver closed the first SSH session and launched B again over a new one. B rejected the old reply, retained exactly one pending capture and retried. **All nine digest comparisons matched.** These are per-run SHA-256 values for the three shared revisions.
+
+| Revision | Ordered journal | Projected view | Portable ZIP |
+| --- | --- | --- | --- |
+| 3 | `9591cede8e328ccde4d7f2198e3d09ccc3308ced3f8675a5204123802446b06b` | `94f16f88611f9eca8482fbc1a2acf28b82d169d27eaead5ba433b7801ecc7f3d` | `b5a3b35f322e263b63110692884ce06ac93afb9e7ab9d034cadfa4200d4b78a6` |
+| 5 | `0df7570eaebc7a6a4f979ef84d8c02111f4e9789a7227c146596be0341988dc7` | `bc30aeae1d5683e1988a52ce1f2a2971e134f3dc925a749b624380f28e782508` | `09429ebf23fa50123f32106c7a792d6f081eb1603cf51e664c43ab46a5da15b9` |
+| 6 | `43e9264bbcdfafc6b937eaffe56aa9913176ab4ce1b4ff40464c7b9d2e6fc447` | `705a19697681739f32ded3f1e727e9cc80ef0a703f72b44fdbedae62486c0509` | `057141700d56fc9eb5de9d13ddac9283af580fa942d95aaa7164149523509e4b` |
+
+When supplied with only A's current key, the pre-revocation relay copy denied B while A retained access. B's later local edit survived an encrypted export and restore without entering the relay. A still had revision 6 and no pending work. The Windows temporary journal directory was empty after completion.
+
+### Mid-frame disconnect
+
+The added stream-cut mode passed locally on both Mac interpreters in the environment above, including all 25 focused tests. The original exchange used a graceful peer exit. Its results do not establish how a partial frame behaves over SSH.
 
 ## Limits
 
