@@ -15,7 +15,7 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | Prototype | What to expect | Next check |
 | --- | --- | --- |
 | [Family model](shared-history-model.md) | Five receipts grouped into three recordings using two original files. One live observation awaits review. | Review aliases before relying on links between installations. |
-| [Local database](consolidation.md) | With the base package installed, run `python -B -m hum_local.consolidation_demo` from the checkout. Three receipts become two sessions after confirmation. | Compare the same portable export on different platforms. |
+| [Local database](consolidation.md) | With the base package installed, run `python -B -m hum_local.consolidation_demo` from the checkout. Three receipts become two sessions after confirmation. | [Windows reproduced the Mac ZIP](consolidation.md#mac-to-windows-round-trip). Test encrypted retention next. |
 | [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | [Mac to Windows restore](recovery-drill.md#mac-to-windows-restore) passed for this synthetic inventory. Test separately retained storage next. |
 | [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and include a consolidated export. |
 

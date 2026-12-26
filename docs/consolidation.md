@@ -82,4 +82,28 @@ The [portable bundle](../hum_local/consolidation_bundle.py) contains a version 1
 
 The current implementation rechecks the whole small collection in memory. It limits the bundle to 10,000 objects, 128 MiB per object, 32 MiB of manifest and 256 MiB total member bytes. Recovered reports have a separate 32 MiB and 25,000-row limit. A change that would prevent export is rejected. The [encrypted rehearsal](recovery-drill.md) currently supports the family and research prototypes only.
 
-**Verification, December 25, 2026, Mac arm64, based on `37f1f30`.** The synthetic experiment above passed in both orders. Tests also checked late scores, renamed inputs, conflicts, unsupported originals, damaged input and SQL rollback, and a byte-identical export after restoring without the source directory. See the [handoff](project-handoff.md#reproduce-the-software-checks) for the tested revision. No private collection or physical phone was used.
+## Verification
+
+**December 25, 2026, [`52208f0`](https://github.com/qayshp/hum-local/commit/52208f0600e93354bf39e79cf4b222573f4921e6), macOS 27.3 arm64.** Both import orders passed. The 29 consolidation tests passed on CPython 3.11.18, 3.14.8 and 3.14.11. They cover late scores, renamed inputs, conflicting reviews and models, unknown originals, damaged input, SQL rollback and preserving session IDs when a later export adds a receipt. The [full suite](project-handoff.md#reproduce-the-software-checks) passed on 3.14.11.
+
+An additional 25,000-row synthetic report survived export and reload with equal projected rows and byte-identical ZIPs. Attempting a 25,001-row report failed without changing that store. These checks used small synthetic rows. Size limits can apply before the row limit.
+
+The separate four-input exercise ran the installed commands and the Python example above. The additional recovered report had one measured zero and a fractional duration. The standalone original was a different frame from the [family example](shared-history-model.md). Confirming the two phone aliases left **four sources, four receipts, three recording sessions and one separate recovered row**. This is a different dataset from the two-phone demo. No private collection or physical phone was used.
+
+### Mac to Windows round trip
+
+On December 25–26, 2026 Pacific time at `52208f0`, the Mac sent that exact four-input ZIP through a private connection. The Surface restored it into an empty database, exported it again and restored the Windows export into a second empty database. Both databases passed SQLite integrity and foreign-key checks. The Windows re-export was byte-for-byte identical. A separate Mac check restored the same ZIP using Python 3.11.18 and also reproduced it exactly.
+
+All three device timestamps were equal. Only the 16,000 ms session had a person and an 8% check-up. Both 500 ms sessions retained unknown attribution and no score. The recovered row preserved 123.5 ms duration, 0 ms effective surface time and zero passes. No installation of Colgate Connect or access to the original input directories was required on Windows.
+
+| Synthetic evidence from this transfer | SHA-256 |
+| --- | --- |
+| Mac ZIP and Windows re-export, 9,172 bytes | `854a3a683fa74e688d3b890f52a48d0e2ed5554c27e7b9ab2fb5e3dae2ab8a3a` |
+| Complete projected view | `1ba5dd1d95963fb4cf7a4dadce6b8a8760223cdda24dcba09e40d4bf0f099d66` |
+| Manifest | `4502231883637f0cfe4ea146aeb1ac63420ebd15853f68e4898f1f540c6985a5` |
+| Phone A, 1,034 bytes | `e5a3d2be8eb32a4c19e29a0e487e004f418d44716c7ee5b1e2da2c25697f2f09` |
+| Phone B, 2,714 bytes | `95e351c75596a215b72b280e91f6c542d9659b2f8feced8e770be2f768c9ae30` |
+| Recovered report, 393 bytes | `25f875e5a4deabe8611e7c26ae080025ea3feb19ab2ff7de83bcc62fbd61ba30` |
+| Standalone frame, 28 bytes | `c5a011f0997120c1a6158b53af49347f22aae94f0231edeaffb5c9459815f022` |
+
+To compare views, hash the UTF-8 bytes of `json.dumps(store.snapshot(), sort_keys=True, separators=(",", ":"))`. Compare with the sender for that specific collection. A fresh import allocates new IDs. This ZIP test is separate from the earlier [encrypted family and research transfer](recovery-drill.md#mac-to-windows-restore). Incorporating consolidated history into an independently retained encrypted backup remains open.
