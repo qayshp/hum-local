@@ -215,20 +215,20 @@ struct SurfaceEstimateWindow {
     }
 
     mutating func feed(_ data: Data, at elapsedMS: Int, prompt: String) -> SurfaceEstimateUpdate? {
-        guard validScales, data.count == 20, elapsedMS >= (previousArrival ?? 0),
-              SurfaceEstimateModel.zones.contains(prompt) else {
+        guard validScales, elapsedMS >= (previousArrival ?? 0), SurfaceEstimateModel.zones.contains(prompt),
+              let sample = MotionReading(data, accelerometerScale: accelerometerScale, gyroscopeScale: gyroscopeScale)
+        else {
             reset()
             return .reset
         }
-        let (tick, axes) = decode(data)
-        let interrupted = previousTick.map { tick != $0 &+ 1 } == true ||
+        let interrupted = previousTick.map { sample.tick != $0 &+ 1 } == true ||
             previousArrival.map { elapsedMS - $0 > 250 } == true ||
             previousPrompt.map { prompt != $0 } == true
         if interrupted { reset() }
-        previousTick = tick
+        previousTick = sample.tick
         previousArrival = elapsedMS
         previousPrompt = prompt
-        samples.append(axes)
+        samples.append([sample.accel.x, sample.accel.y, sample.accel.z, sample.gyro.x, sample.gyro.y, sample.gyro.z])
         if samples.count == SurfaceEstimateModel.samplesPerWindow {
             guard let result = try? model.estimate(samples) else {
                 reset()
@@ -238,20 +238,6 @@ struct SurfaceEstimateWindow {
             return .result(result)
         }
         return interrupted ? .reset : nil
-    }
-
-    private func decode(_ data: Data) -> (UInt16, [Double]) {
-        data.withUnsafeBytes { raw in
-            let bytes = raw.bindMemory(to: UInt8.self)
-            func word(at offset: Int) -> UInt16 {
-                UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
-            }
-            let axes = (0..<6).map { axis in
-                let count = Int16(bitPattern: word(at: (axis + 1) * 2))
-                return Double(count) * (axis < 3 ? accelerometerScale : gyroscopeScale)
-            }
-            return (word(at: 0), axes)
-        }
     }
 }
 

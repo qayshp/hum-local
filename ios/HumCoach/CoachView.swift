@@ -147,6 +147,10 @@ struct CoachView: View {
                 .accessibilityIdentifier("coach-clock")
             ProgressView(value: min(model.timer.elapsed, CoachTimer.goalSeconds), total: CoachTimer.goalSeconds)
                 .accessibilityLabel("Two-minute goal")
+            if style == .surfaces, model.motionTrialPhase == .recording, model.timer.phase == .running,
+               let feedback = model.angleFeedback {
+                angleCue(feedback)
+            }
             Text(model.isPractice ? "Simulated practice" : style == .surfaces ? "Timed surface cues" : "Timed area cues")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -155,6 +159,20 @@ struct CoachView: View {
         .padding(22)
         .frame(maxWidth: .infinity)
         .background(.background, in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    private func angleCue(_ feedback: AngleFeedback) -> some View {
+        Group {
+            switch feedback {
+            case .waiting: Label("Collecting motion…", systemImage: "waveform")
+            case .still: Label("Try a brushing motion", systemImage: "arrow.left.and.right")
+            case .uncertain: Label("Angle uncertain", systemImage: "questionmark.circle")
+            case .fits: Label("Angle fits prompt", systemImage: "checkmark.circle")
+            case .check: Label("Check angle", systemImage: "angle")
+            }
+        }
+        .font(.headline)
+        .accessibilityIdentifier("guided-angle-feedback")
     }
 
     private var areaGrid: some View {
@@ -249,6 +267,7 @@ struct CoachView: View {
 private struct SurfaceReplayControls: View {
     let model: CoachModel
     @State private var leftHanded = false
+    @State private var checkAngles = false
     @State private var exporting = false
     @State private var document: HistoryDocument?
     @State private var exportError: String?
@@ -287,8 +306,19 @@ private struct SurfaceReplayControls: View {
                 if let brush = connectedHE1 {
                     Toggle("Left-handed brushing", isOn: $leftHanded)
                         .disabled(!model.canStartMotionTrial)
+                    Toggle("Show angle feedback", isOn: $checkAngles)
+                        .disabled(!model.canStartMotionTrial)
+                        .accessibilityIdentifier("guided-angle-toggle")
+                    if checkAngles {
+                        Text("During guided recording, compare the handle angle with each prompt. Several surfaces can fit the same angle.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     Button("Record guided motion", systemImage: "record.circle") {
-                        Task { await model.startMotionTrial(leftHanded: leftHanded, guidedSurfaces: true) }
+                        Task {
+                            await model.startMotionTrial(leftHanded: leftHanded, guidedSurfaces: true,
+                                                         checkAngles: checkAngles)
+                        }
                     }
                     .disabled(!model.canStartMotionTrial)
                     .accessibilityIdentifier("start-guided-motion")

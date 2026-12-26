@@ -28,6 +28,22 @@ The garden grows one of four flowers during each 30-second brushing prompt. Grow
 .\runtime\python.exe -I -m hum_local.coach --garden --archive "$env:LOCALAPPDATA\HumLocal\captures"
 ```
 
+## Try live angle guidance
+
+**Experimental, HE1 only.** Use the current source or a local build with **Angle demo.cmd** and **Angle coach.cmd**. Preview 2 predates this feature. To see all 16 prompts without a brush or roster, double-click **Angle demo.cmd**. From a checkout with [the base dependencies](https://github.com/qayshp/hum-local/blob/main/CONTRIBUTING.md#component-checks) and Tk installed, run the equivalent command below.
+
+```powershell
+python -B -m hum_local.coach --demo --angles right
+```
+
+The 30-second demo replays two minutes of invented motion at 4× speed. It starts still and then rotates the simulated handle. It uses the same [angle checks](https://github.com/qayshp/hum-local/blob/main/docs/live-zones.md) as a live session, with no account or original app required.
+
+For a live trial on a known HE1, open **Angle coach.cmd** or run `python -m hum_local.coach --angles right` from source. Choose your brush, then check **Practice mode → HE1 angles** and select your brushing hand. The launcher initially selects the right hand. Select **Connect** and wait for **Ready** before starting the motor yourself. You can also choose this mode in **Family coach.cmd**, which requires an existing assignment and checks the handle's serial. The default **Timed quadrants** mode and its usual recording options are unchanged.
+
+The clock counts observed motor time. Each target lasts 7.5 seconds, with the countdown rounded up. Pausing freezes the clock and clears feedback. **Angle fits the prompt** means the moving handle was at a compatible tilt. Other surfaces may fit the same angle. **Check your angle** indicates an apparent mismatch. **Angle unclear** or **Waiting for fresh motion** withholds a verdict. **Try a brushing motion** can also appear during a very smooth rotation. If the motor channel works and the motion channel fails to start, the timer continues with **Timed only**.
+
+Angle practice is visual only. It reads sensitivity and requests the temporary motion stream. It saves no session, score or motion file, and never selects a queued recording. The observation ends when the brushing session ends, at two minutes of motor time, after five minutes of monitoring, or on disconnect. The coach requests stream shutdown if still connected. A lost link or failed cleanup can leave shutdown unconfirmed. Stop the motor with the handle. [Physical trial considerations](https://github.com/qayshp/hum-local/blob/main/docs/hardware-trial.md#capture-live-motion-during-the-same-trial)
+
 ## View brushing history
 
 **History.cmd** opens `%LOCALAPPDATA%\HumLocal\captures`, where **Coach.cmd** saves its per-handle files. Use **Open source** to replace the current view or **Add source** to keep what is open. For example, open an **iPhone Realm export**, then add a **Hum Coach iPhone backup** or a **Hum Local brushing archive** to see both in the same timeline. If you add the same source again, its rows refresh in place. A brushing present in more than one source stays visible in each of those sources.
@@ -187,6 +203,12 @@ To test an extracted package, run this from the matching source checkout with `$
 On Windows 11 ARM64, all ten combined-history tests passed for each [preview 2](https://github.com/qayshp/hum-local/releases/tag/v0.1.0-preview.2) ZIP at `4c41764`. The x64 package ran under emulation. Synthetic tests covered reopening source lists, changing rosters and exporting the correct original when two archives shared a receipt number.
 
 ### Family Coach build checks
+
+**December 26, 2026 · angle guidance.** On the changes based on `75f20c8`, 32 focused coach and paired-capture tests passed on Windows 11 ARM64 with CPython 3.12.10. Both locally built basic ZIPs passed checksum and packaged angle source checks. Each extracted bundle passed 25 coach tests on bundled Python 3.14.10, native ARM64 and emulated x64. The ARM64 demo displayed all 16 timed targets and all five feedback states. The [synthetic tests](https://github.com/qayshp/hum-local/blob/main/tests/test_coach_angles.py) cover connection, pauses, stale cues, partial setup, cancellation, link loss and a failed stream stop. These runs used no physical handle. Next compare deliberate matches and mismatches against independent observations under [#18](https://github.com/qayshp/hum-local/issues/18).
+
+```powershell
+& "$bundle\runtime\python.exe" -I -B -X utf8 -Werror -m unittest discover -s tests -p 'test_coach*.py'
+```
 
 On December 25, 2026, local ARM64 and x64 builds of [9d59353](https://github.com/qayshp/hum-local/commit/9d593539d658fcfe6dddca8b29dc201fd5e91c77) used the basic builder with `-SourceCommit`, cached runtime archives and pinned wheels. Both ZIP checksums, build metadata and all packaged Python source files matched. These builds omit the optional iPhone recovery app. With `$bundle` pointing to each fresh extraction, the following 25 synthetic tests passed on Windows 11 ARM64 with bundled Python 3.14.10, natively for ARM64 and under emulation for x64.
 

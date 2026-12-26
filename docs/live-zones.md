@@ -2,6 +2,8 @@
 
 **CoachPlus asks whether the handle angle fits the requested surface.** In Android 2.27.0 the returned zone is the most frequent prompt in the last 25 motion samples. Even when the angle fails, the callback names that prompt. The app can ask someone to check their position without knowing where the brush actually is. This path applies to Hum Electric (HE1) and Hum Battery (HB1) in the app. The [controlled replays](#compare-identical-motion-across-prompts) exercised HE1 only.
 
+[Try the local HE1 angle check](angle-map.md) on desktop or iPhone. The [16 measured regions](angle-map.md#read-the-map) reproduce the Android defaults at sampled angles. The local coaches also screen for movement and withhold uncertain judgments.
+
 ## Trace in the signed app
 
 | Step | Observation | DEX locator |
@@ -34,7 +36,7 @@ The following addresses are virtual offsets in the ARM64 `libkml_jni.so` pinned 
 
 **A separate closest-angle operation.** Android's `i00.a.a` constructs `AnglesAndSpeedAppContext` with default validator, angle and speed resources. `h00.g.m/h` supplies a candidate vector. The inspected exercises consume orientation and quality. No stock caller of `getOptionalClosestZone` was identified. At `0x2341d8` and `0x26d204` this operation looks only among the supplied zones and keeps the first minimum distance, including ties, without rejecting a poor fit. Supplying all 16 in two opposite orders tests that ambiguity. An unchanged answer still has no confidence guarantee.
 
-**iPhone evidence.** In all [71 preserved iPhone releases](ios-release-history.md) from 1.0.2 (2) through 2.20.0 (69065), the arm64 symbol tables of the guided and test frameworks distinguish supervised raw input with a prescribed zone from free brushing. KLKML exposes `isZoneCorrect` and `mouthZone` separately. Starting with 1.10 (17705), 53 builds expose profile-specific zone-validator storage and enablement methods. The 2.20.0 English resources distinguish wrong-zone feedback from a timed instruction on brushes without coverage sensing. These are static observations from the main app's frameworks and localization. Profile enablement, the exact algorithm, timing and credit on iOS remain unverified.
+**iPhone evidence.** In all [71 preserved iPhone deliveries](ios-release-history.md) from 1.0.2 (2) through 2.20.0 (69065), the arm64 symbol tables of the guided and test frameworks distinguish supervised raw input with a prescribed zone from free brushing. KLKML exposes `isZoneCorrect` and `mouthZone` separately. Starting with 1.10 (17705), 53 deliveries expose profile-specific zone-validator storage and enablement methods. The 2.20.0 English resources distinguish wrong-zone feedback from a timed instruction on brushes without coverage sensing. These are static observations from the main app's frameworks and localization. Profile enablement, the exact algorithm, timing and credit in the original iOS app remain unverified.
 
 ## Compare identical motion across prompts
 

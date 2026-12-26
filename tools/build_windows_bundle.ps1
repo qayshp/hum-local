@@ -113,6 +113,18 @@ if errorlevel 1 pause
 
 @'
 @echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --angles right --demo
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Angle demo.cmd')
+
+@'
+@echo off
+"%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --angles right
+if errorlevel 1 pause
+'@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Angle coach.cmd')
+
+@'
+@echo off
 "%~dp0runtime\python.exe" -I -X utf8 -m hum_local.coach --garden
 if errorlevel 1 pause
 '@ | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'Garden.cmd')

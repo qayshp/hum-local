@@ -54,6 +54,7 @@ final class CoachModel {
     private(set) var isGuidedMotionTrial = false
     private(set) var isEstimatingSurfaces = false
     private(set) var surfaceFeedback = GuidedSurfaceFeedback.collecting
+    private(set) var angleFeedback: AngleFeedback?
     private(set) var motionTrialMessage: String?
     private(set) var motionSampleCount = 0
     private(set) var latestMotionCapture: Data?
@@ -77,6 +78,7 @@ final class CoachModel {
     @ObservationIgnored private var motionTrialID: UUID?
     @ObservationIgnored private var motionCapture: MotionCapture?
     @ObservationIgnored private var surfaceTrial: GuidedSurfaceEstimateTrial?
+    @ObservationIgnored private var angleTrial: GuidedAngleTrial?
     @ObservationIgnored private var motionStart: TimeInterval = 0
     @ObservationIgnored private var motionDeadline: Task<Void, Never>?
     @ObservationIgnored private var guidedMotionStopRequested = false
@@ -166,8 +168,9 @@ final class CoachModel {
         }
         let previous = timer.phase
         timer.receive(status, at: clock())
-        if surfaceTrial != nil {
+        if surfaceTrial != nil || angleTrial != nil {
             surfaceTrial?.updateMotor(active: status.sessionActive && status.motorOn)
+            angleTrial?.updateMotor(active: status.sessionActive && status.motorOn)
             refreshSurfaceFeedback()
         }
         if timer.phase == .running && (previous == .idle || previous == .ended || previous == .interrupted) {
@@ -250,9 +253,10 @@ final class CoachModel {
             connection.connectedBrush?.modelCode == BrushAdvertisement.he1ModelCode && connection.canWriteParameter
     }
 
-    func startMotionTrial(leftHanded: Bool, guidedSurfaces: Bool = false,
+    func startMotionTrial(leftHanded: Bool, guidedSurfaces: Bool = false, checkAngles: Bool = false,
                           surfaceModel: SurfaceEstimateModel? = nil, calibratedBrushID: UUID? = nil) async {
         guard canStartMotionTrial, let brush = connection.connectedBrush else { return }
+        guard !checkAngles || (guidedSurfaces && surfaceModel == nil) else { return }
         if let surfaceModel {
             guard guidedSurfaces, calibratedBrushID == brush.id,
                   surfaceModel.hand == (leftHanded ? "left" : "right") else { return }
@@ -287,6 +291,10 @@ final class CoachModel {
                 let factors = capture.estimationScales
                 surfaceTrial = GuidedSurfaceEstimateTrial(model: surfaceModel, accelerometerScale: factors.accelerometer,
                                                         gyroscopeScale: factors.gyroscope)
+            } else if checkAngles {
+                let factors = capture.estimationScales
+                angleTrial = GuidedAngleTrial(accelerometerScale: factors.accelerometer, gyroscopeScale: factors.gyroscope)
+                angleFeedback = .waiting
             }
             motionStart = clock()
             try await connection.startMotionCapture(leftHanded: leftHanded) { [weak self] data in
@@ -320,13 +328,15 @@ final class CoachModel {
     }
 
     private func refreshSurfaceFeedback() {
-        guard surfaceTrial != nil else { return }
+        guard surfaceTrial != nil || angleTrial != nil else { return }
         surfaceTrial?.advance(to: motionElapsedMS, prompt: estimationPrompt)
+        angleTrial?.advance(to: motionElapsedMS, prompt: estimationPrompt)
         publishSurfaceFeedback()
     }
 
     private func publishSurfaceFeedback() {
         if let display = surfaceTrial?.feedback, surfaceFeedback != display { surfaceFeedback = display }
+        if angleFeedback != angleTrial?.feedback { angleFeedback = angleTrial?.feedback }
     }
 
     private func receiveMotionTrialSample(_ data: Data, id: UUID) {
@@ -334,13 +344,15 @@ final class CoachModel {
         let target = isGuidedMotionTrial && !guidedMotionStopRequested ? timer.surfacePrompt?.zone : nil
         let elapsedMS = motionElapsedMS
         let index = motionCapture?.recordMotion(data, elapsedMS: elapsedMS, targetZone: target)
-        if motionTrialPhase == .recording, surfaceTrial != nil {
+        if motionTrialPhase == .recording, surfaceTrial != nil || angleTrial != nil {
             if let index {
+                angleTrial?.feed(data, at: elapsedMS, prompt: estimationPrompt)
                 if let estimate = surfaceTrial?.feed(data, at: elapsedMS, prompt: estimationPrompt) {
                     motionCapture?.recordSurfaceEstimate(estimate, endingAt: index)
                 }
             } else {
                 surfaceTrial?.resetWindow()
+                angleTrial?.resetWindow()
             }
             publishSurfaceFeedback()
         }
@@ -365,6 +377,8 @@ final class CoachModel {
         case .recording:
             motionTrialPhase = .stopping
             surfaceTrial = nil
+            angleTrial = nil
+            angleFeedback = nil
             surfaceFeedback = .collecting
             motionDeadline?.cancel()
             Task {
@@ -392,6 +406,8 @@ final class CoachModel {
         isGuidedMotionTrial = false
         isEstimatingSurfaces = false
         surfaceTrial = nil
+        angleTrial = nil
+        angleFeedback = nil
         surfaceFeedback = .collecting
         guidedMotionStopRequested = false
         motionSampleCount = captured?.sampleCount ?? 0

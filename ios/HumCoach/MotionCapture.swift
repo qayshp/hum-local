@@ -1,5 +1,24 @@
 import Foundation
 
+/// The two independent live estimates use the same scaled axes, in mg and millidegrees/s.
+struct MotionReading {
+    let tick: UInt16
+    let accel: SIMD3<Double>
+    let gyro: SIMD3<Double>
+
+    init?(_ data: Data, accelerometerScale: Double, gyroscopeScale: Double) {
+        guard data.count == 20 else { return nil }
+        let bytes = [UInt8](data)
+        func word(_ offset: Int) -> UInt16 {
+            UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
+        }
+        func axis(_ offset: Int) -> Double { Double(Int16(bitPattern: word(offset))) }
+        tick = word(0)
+        accel = SIMD3(axis(2), axis(4), axis(6)) * accelerometerScale
+        gyro = SIMD3(axis(8), axis(10), axis(12)) * gyroscopeScale
+    }
+}
+
 /// The original notification values in the order the phone received them.
 struct MotionCapture {
     static let maximumSampleCount = 9_000

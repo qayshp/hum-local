@@ -54,6 +54,7 @@ public final class ReplayActivity extends Activity {
         boolean guided = bluetooth && guidedRequested;
         boolean phoneBackup = getIntent().getBooleanExtra("phone_backup", false);
         boolean includeUnidentified = getIntent().getBooleanExtra("include_unidentified", false);
+        int sweep = getIntent().getIntExtra("sweep_first", -1);
         if ((phoneBackup && (live || bluetooth || guidedRequested)) || (includeUnidentified && !phoneBackup)) {
             checkpoint("choose replay mode");
             report(new IOException("Choose phone backup scoring separately from other replay modes."), view, input, true);
@@ -73,7 +74,11 @@ public final class ReplayActivity extends Activity {
                     checkpoint("load SDK code");
                     ArchivedEngine engine = new ArchivedEngine(this, input, archive, resources);
                     JSONObject result;
-                    if (phoneBackup) {
+                    if (sweep >= 0 && !phoneBackup && !bluetooth && !live && !guidedRequested) {
+                        checkpoint("synthetic angle sweep");
+                        result = AngleSweep.run(engine, getAssets(), sweep, getIntent().getIntExtra("sweep_count", 1),
+                                                getIntent().getBooleanExtra("reverse", false));
+                    } else if (phoneBackup) {
                         checkpoint("score phone history");
                         runOnUiThread(() -> view.setText("Scoring phone history backup"));
                         result = scorePhoneBackup(input, engine, includeUnidentified);

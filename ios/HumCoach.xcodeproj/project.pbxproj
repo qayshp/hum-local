@@ -40,6 +40,9 @@
 		A000000000000000000000D3 /* SurfaceEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000D0 /* SurfaceEstimate.swift */; };
 		A000000000000000000000D4 /* GuidedSurfaceEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000D1 /* GuidedSurfaceEstimate.swift */; };
 		A000000000000000000000D5 /* SurfaceEstimateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000D2 /* SurfaceEstimateTests.swift */; };
+		A000000000000000000000E3 /* AngleMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000E0 /* AngleMap.swift */; };
+		A000000000000000000000E4 /* AngleGuidance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000E1 /* AngleGuidance.swift */; };
+		A000000000000000000000E5 /* AngleGuidanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000E2 /* AngleGuidanceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +100,9 @@
 		A000000000000000000000D0 /* SurfaceEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceEstimate.swift; sourceTree = "<group>"; };
 		A000000000000000000000D1 /* GuidedSurfaceEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedSurfaceEstimate.swift; sourceTree = "<group>"; };
 		A000000000000000000000D2 /* SurfaceEstimateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceEstimateTests.swift; sourceTree = "<group>"; };
+		A000000000000000000000E0 /* AngleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AngleMap.swift; sourceTree = "<group>"; };
+		A000000000000000000000E1 /* AngleGuidance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AngleGuidance.swift; sourceTree = "<group>"; };
+		A000000000000000000000E2 /* AngleGuidanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AngleGuidanceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -144,6 +150,8 @@
 				A00000000000000000000007 /* RecoveredHistoryView.swift */,
 				A000000000000000000000D0 /* SurfaceEstimate.swift */,
 				A000000000000000000000D1 /* GuidedSurfaceEstimate.swift */,
+				A000000000000000000000E0 /* AngleMap.swift */,
+				A000000000000000000000E1 /* AngleGuidance.swift */,
 			);
 			path = HumCoach;
 			sourceTree = "<group>";
@@ -163,6 +171,7 @@
 				A0000000000000000000000E /* MotionCaptureTests.swift */,
 				A00000000000000000000008 /* RecoveredHistoryTests.swift */,
 				A000000000000000000000D2 /* SurfaceEstimateTests.swift */,
+				A000000000000000000000E2 /* AngleGuidanceTests.swift */,
 			);
 			path = HumCoachTests;
 			sourceTree = "<group>";
@@ -277,6 +286,8 @@
 				A00000000000000000000069 /* RecoveredHistoryView.swift in Sources */,
 				A000000000000000000000D3 /* SurfaceEstimate.swift in Sources */,
 				A000000000000000000000D4 /* GuidedSurfaceEstimate.swift in Sources */,
+				A000000000000000000000E3 /* AngleMap.swift in Sources */,
+				A000000000000000000000E4 /* AngleGuidance.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -296,6 +307,7 @@
 				A0000000000000000000005F /* MotionCaptureTests.swift in Sources */,
 				A0000000000000000000006A /* RecoveredHistoryTests.swift in Sources */,
 				A000000000000000000000D5 /* SurfaceEstimateTests.swift in Sources */,
+				A000000000000000000000E5 /* AngleGuidanceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

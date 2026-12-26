@@ -31,6 +31,20 @@ To capture motion with those prompts, connect a stopped Hum Electric HE1, choose
 
 To try local surface estimates, import a personal model built from observer-labeled HE1 trials and select the matching brushing hand. The **Record experimental estimate trial** button runs the model on the iPhone and saves the original motion with the model's votes and estimates. Timed prompts continue during the trial. [Train and import a model](labeled-trials.md#run-a-personal-surface-model-on-the-iphone) · [Audit the recorded decisions](labeled-trials.md#audit-the-iphones-recorded-surface-decisions)
 
+### Check the handle angle during guided recording
+
+Connect a stopped HE1, select **Surfaces** and your brushing hand, switch on **Show angle feedback**, then tap **Record guided motion**. Start the motor when recording is ready. The optional check runs locally without a personal model or a Colgate installation. It uses the [measured Android angle map](../ios/HumCoach/AngleMap.swift), independent of the personal estimate trial.
+
+| Message under the timer | Interpretation |
+| --- | --- |
+| Collecting motion… | Waiting for 25 consecutive samples under the current prompt, about half a second. |
+| Try a brushing motion | Rotation was too weak, too steady or too brief to evaluate. |
+| Angle uncertain | No usable gravity reference, an untested tilt, or nearby reference angles disagreed. |
+| Angle fits prompt | The handle tilt is compatible with the current prompt. [Several surfaces can fit](live-zones.md#compare-identical-motion-across-prompts). |
+| Check angle | The measured tilt falls outside the compatible region. Check the prompt and brush position. |
+
+The [angle check](../ios/HumCoach/AngleGuidance.swift) clears feedback on a pause, prompt change, missing tick, invalid packet or motion gap over 250 ms. A pause also hides the cue. The motor timer and spoken prompts keep their normal schedule. Recording still saves the original packets and prompts. Angle cues stay on screen only and award no coverage or extra seconds. Use **Export latest motion recording** before starting another trial if you want to keep the current one.
+
 ## Check a connected brush
 
 With the brush stopped, open **Brush details → Refresh details**. Check the name and short suffix against the handle you connected. The app reads the firmware and hardware versions, then uses the advertised model to interpret the battery reply. A rechargeable hum electric reports its percentage and charging state. Supported replaceable-battery models report a battery category. When a scan omits the model code, the battery field stays unavailable.
@@ -136,6 +150,10 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -destination 'platform=iOS Simulator,id=SIMULATOR_ID' \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
+
+**December 26, 2026 · angle feedback.** The changes based on `75f20c8` were tested with Xcode 27.3 on an isolated iOS 27.3 iPhone 16 Pro simulator. All 102 unit tests and four UI tests passed. With one more test for a reversed arrival clock, all 103 unit tests passed. An unsigned Release build also succeeded for the generic iPhone destination. The [angle tests](../ios/HumCoachTests/AngleGuidanceTests.swift) check computed poses against the Python filter, interruptions and the movement thresholds. Swift agreed with the desktop map on 28,800 surface and angle combinations including uncertain decisions. A separate comparison fed both implementations all seven [synthetic controls](live-zones.md#compare-identical-motion-across-prompts). The feedback state agreed after each of 18,000 packets.
+
+A disposable simulator build with a simulated HE1 connection displayed **Check angle** on alternating gyro motion at zero tilt, **Try a brushing motion** when motion stopped and **Collecting motion…** during a data gap. It hid the cue during a motor pause, displayed **Angle fits prompt** after the handle tilt changed and cleared the cue when recording stopped. The saved version 2 capture retained all 350 original motion packets, four motor events and a confirmed stop. It contained no angle verdicts or scores. A physical trial with independently observed positions is still required to measure false credit and response delay.
 
 Ninety-two unit tests and four UI tests passed with Xcode 27.2 on an isolated iOS 27.2 simulator. The native suite covers live timing, family history, export and restore, original recording integrity, battery layouts, motion calibration, motion-capture limits, and the UTC clock packet. Restore tests include a duplicate import, a conflicting observation, a failed activation, reopening the combined data, and recording a new session after restore. Check-up tests cover mismatched originals, incompatible model codes, repeat imports, and adding a score while preserving the recording's local family assignment. The UI tests exercise Timer, Garden, Surfaces, and family history filters. In the Surfaces practice, the prompt held at the inside of the upper front teeth during the simulated pause. The Garden test checks the paused pot, four completed blooms, and empty history after practice. Speech tests verify cue timing and cancellation without playing audio. Separate tests with simulated Bluetooth callbacks verify interleaved motor events, parameter reply and write confirmation arriving in either order, cancellation, and timeouts. An unsigned Release build succeeded for the generic iPhone destination. Physical iPhone audio playback and Bluetooth validation remain pending.
 
