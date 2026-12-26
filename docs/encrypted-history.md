@@ -40,7 +40,7 @@ python -m hum_local.encrypted_history unseal second.humbackup restore/copy.zip -
 
 - For a database, the [writer](../hum_local/encrypted_history.py) uses the read-only interface added in `d994eb1` to capture one committed transaction. It can also check an existing [v1 ZIP](../hum_local/consolidation_bundle.py). It uses the optional `cryptography` library's AES-256-GCM. Each file contains a versioned collection header authenticated as associated data, a fresh random 12-byte nonce and the encrypted ZIP with a 16-byte tag. File size and format remain visible. Authentication does not establish which generation is newest.
 - Readers authenticate before opening the ZIP, enforce the [archive limits](consolidation.md#persistence-and-verification), verify every object and [replay the inputs and decisions](../hum_local/history_projection.py). The collection and several copies must fit in memory. Use small, trusted stores.
-- Only data committed to this collection is included. Preserve device exports, sync queues and other stores separately. No reader grants, credentials or enrollment are restored. Keep output isolated until current access is established. These commands do not schedule backups, transfer them or activate sync.
+- Only data committed to this collection is included. Preserve device exports, [sync queues](sync-recovery.md) and other stores separately. No reader grants, credentials or enrollment are restored. Keep output isolated until current access is established. These commands do not schedule backups, transfer them or activate sync.
 
 ## Verification
 

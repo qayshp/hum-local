@@ -19,7 +19,9 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Research catalog](artifact-catalog.md) | Seven provenance records, four local objects and five records without current evidence of independent recovery. | [Mac to Windows restore](recovery-drill.md#mac-to-windows-restore) passed for this synthetic inventory. Test separately retained storage next. |
 | [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and separate storage. |
 | [Consolidated backup](encrypted-history.md) | Restore an older generation with the original bytes and a pending assignment conflict. [Mac to Windows recovery](encrypted-history.md#mac-to-windows-recovery) passed. | Repeat with independently retained storage and keys. |
-| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. Test independent grants and unsent queue recovery. |
+| [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. Extend the scoped tests across hosts. |
+| [Profile access](sync-permissions.md) | Narrow a grant without changing the key. Restore pre-change history under current restrictions. | Verify current permissions independently of the operator. |
+| [Lost client](sync-recovery.md) | Resume an encrypted queue on a fresh installation after revoking the lost enrollment. | Rehearse independent retention, recovery and re-enrollment across computers. |
 | [Family Coach viewer](windows-quickstart.md#view-a-consolidated-family-database) | Open a restored database read-only. Inspect sources and conflicting decisions. | Check scoped totals before any shared dashboard. |
 
 The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
@@ -117,7 +119,7 @@ For example, the [Linux ZIP](game-asset-search.md#reproducing-the-linux-zip) was
 
 ### How changes travel
 
-These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) implements a bounded subset using a complete log. The [process drill](sync-process.md) runs it over local pipes or an existing private SSH connection. It rejects deletion requests and partial household access. It cannot resume a network transfer or restore a queue from a database export.
+These are design goals. The [lab protocol](sync-lab.md#exchange-version-1) implements a bounded subset using a complete log. The [process drill](sync-process.md) runs it over local pipes or an existing private SSH connection. It rejects deletion requests and partial household access. It retries the complete transfer. A separate [scoped read experiment](sync-permissions.md) can serve one profile without releasing the full collection. Queue recovery requires a [client journal generation](sync-recovery.md) in addition to the ordinary database export.
 
 1. Commit a local change and its pending operation together. Give it a stable operation ID and the revision the edit was based on. Retain pending work across app restarts and outages.
 2. On reconnect, check enrollment and household, profile and collection permissions. Exchange changes over an encrypted connection. Verify referenced bytes before acknowledging a complete revision. Retrying an acknowledged operation must be harmless.

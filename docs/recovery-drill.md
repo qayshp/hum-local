@@ -4,6 +4,8 @@ This [phase 6 prototype](https://github.com/qayshp/hum-local/issues/17) tests wh
 
 For a **Phase 2 database or ZIP**, use [encrypted history](encrypted-history.md). Its separate command can retain and verify a generation with a supplied key file. Run `python -B -m hum_local.encrypted_history demo` from the checkout to test the two-phone collection. The family and research examples below have their own in-memory format and disposable keys.
 
+For a synthetic client with pending transfers, use the separate [lost-client drill](sync-recovery.md). It preserves the queue and confirmed position. [Current grants](sync-permissions.md) remain outside both backup formats.
+
 ## Run on a Mac or Windows PC
 
 Use Python 3.11 or later in an [isolated environment](../CONTRIBUTING.md#component-checks) from the repository root. Install the same optional dependency for all three recovery examples. Install once, then run offline.

@@ -29,6 +29,10 @@ PROFILES = frozenset({PERSON, SECOND_PERSON})
 _PHONES = ("A", "B")
 _MAX_MESSAGE = 2 * 1024**2
 _MAX_PHONE_BYTES = 512 * 1024  # Leave room for both histories, framing and encryption.
+_GRANTS = """CREATE TABLE grants (
+    phone TEXT PRIMARY KEY, household TEXT NOT NULL, profiles TEXT NOT NULL,
+    expires INTEGER NOT NULL, revoked INTEGER NOT NULL, key_id TEXT NOT NULL
+)"""
 
 
 def _encode(data):
@@ -46,6 +50,14 @@ def _fields(record, fields):
 
 def _valid_id(key):
     return type(key) is str and str(UUID(key)) == key and UUID(key).version == 4
+
+
+def _profiles(encoded):
+    # Only accept a canonical nonempty subset of this lab's fixed roster.
+    for scope in (PROFILES, frozenset({PERSON}), frozenset({SECOND_PERSON})):
+        if encoded == json.dumps(sorted(scope)):
+            return scope
+    raise PermissionError("No current grant for this collection")
 
 
 def _encrypt(key, direction, phone, **data):
@@ -160,11 +172,17 @@ def _replay(events):
     return state, objects, view
 
 
+def _check_filename(path):
+    if Path(path).name.lower().endswith(("-wal", "-journal", "-shm")):
+        raise ValueError("Reserved SQLite recovery filename")
+
+
 class _Journal:
     """A small durable log. A confirmed prefix plus a pending suffix form the local view."""
 
     def __init__(self, path, role):
         path = Path(path).absolute()
+        _check_filename(path)
         create = not path.exists()
         if create:
             require_new_database(path)
@@ -185,9 +203,7 @@ class _Journal:
                                     "operation TEXT UNIQUE NOT NULL, body BLOB NOT NULL)")
                     self.db.execute("INSERT INTO lab VALUES (?, 0, 0, ?)", (role, _prefix([])))
                     if role == "relay":
-                        self.db.execute("CREATE TABLE grants (phone TEXT PRIMARY KEY, "
-                                        "household TEXT, profiles TEXT, expires INTEGER, "
-                                        "revoked INTEGER, key_id TEXT NOT NULL)")
+                        self.db.execute(_GRANTS)
                 elif app != 0x48554d53 or self.db.execute("PRAGMA user_version").fetchone() != (1,):
                     raise ValueError("Expected a lab database v1")
                 tables = {name for name, in self.db.execute("SELECT name FROM sqlite_schema "
@@ -248,35 +264,71 @@ class _Journal:
 class Relay(_Journal):
     """One test household. The operator retains the disposable keys outside SQLite."""
 
+    _grants = "main.grants"
+
     def __init__(self, path, keyring):
         super().__init__(path, "relay")
         self.keys = keyring
 
     def enroll(self, phone, *, household, profiles, expires):
+        return self._grant(phone, household, profiles, expires, replace=False)
+
+    def reenroll(self, phone, *, household, profiles, expires):
+        """Operator-only replacement after withdrawing the lost device's grant."""
+        return self._grant(phone, household, profiles, expires, replace=True)
+
+    def _require_current(self):
+        """The basic lab keeps all grants in this database. Scoped relays check separately."""
+
+    def _grant(self, phone, household, profiles, expires, *, replace):
         _check(phone in _PHONES and type(expires) is int and type(household) is str
                and type(profiles) in (set, frozenset) and profiles <= PROFILES, "Invalid grant")
         key = Fernet.generate_key()
-        self.db.execute("INSERT INTO grants VALUES (?, ?, ?, ?, 0, ?)",
-                        (phone, household, json.dumps(sorted(profiles)), expires,
-                         object_ref(key)["sha256"]))
+        values = (household, json.dumps(sorted(profiles)), expires, object_ref(key)["sha256"])
+        with self._write():
+            self._require_current()
+            if replace:
+                prior = self.db.execute(
+                    f"SELECT household, profiles FROM {self._grants} WHERE phone=? AND revoked=1",
+                    (phone,)).fetchone()
+                _check(prior is not None, "Revoke the lost device before replacing its key")
+                if household != prior[0] or not profiles or not profiles <= _profiles(prior[1]):
+                    raise PermissionError("Replacement cannot expand access")
+                changed = self.db.execute(
+                    f"UPDATE {self._grants} SET household=?, profiles=?, expires=?, key_id=?, revoked=0 "
+                    "WHERE phone=? AND revoked=1", (*values, phone))
+                _check(changed.rowcount == 1, "Revoke the lost device before replacing its key")
+            else:
+                self.db.execute(f"INSERT INTO {self._grants} "
+                                "(household, profiles, expires, key_id, phone, revoked) "
+                                "VALUES (?, ?, ?, ?, ?, 0)", (*values, phone))
         self.keys[phone] = key
         return key
 
     def revoke(self, phone):
-        self.db.execute("UPDATE grants SET revoked=1 WHERE phone=?", (phone,))
+        with self._write():
+            self._require_current()
+            self.db.execute(f"UPDATE {self._grants} SET revoked=1 WHERE phone=?", (phone,))
         self.keys.pop(phone, None)
+
+    def _access(self, phone):
+        self._require_current()
+        if phone not in _PHONES:
+            raise PermissionError("No current grant for this collection")
+        grant = self.db.execute(f"SELECT household, profiles, expires, revoked, key_id FROM {self._grants} "
+                                "WHERE phone=?", (phone,)).fetchone()
+        if (grant and grant[0] == HOUSEHOLD and type(grant[2]) is int and grant[2] > time.time()
+                and grant[3] == 0 and phone in self.keys and object_ref(self.keys[phone])["sha256"] == grant[4]):
+            return self.keys[phone], _profiles(grant[1])
+        raise PermissionError("No current grant for this collection")
 
     def exchange(self, phone, token):
         with self._write():
-            grant = self.db.execute("SELECT household, profiles, expires, revoked, key_id FROM grants "
-                                    "WHERE phone=?", (phone,)).fetchone()
+            key, profiles = self._access(phone)
             # V1 files can contain a complete roster. Never expose even a count
             # to a client scoped to only part of the household.
-            if (not grant or grant[0] != HOUSEHOLD or set(json.loads(grant[1])) != PROFILES
-                    or grant[2] <= time.time() or grant[3] or phone not in self.keys
-                    or object_ref(self.keys[phone])["sha256"] != grant[4]):
+            if profiles != PROFILES:
                 raise PermissionError("No current grant for this collection")
-            key = self.keys[phone]
             message = _decrypt(key, "request", phone, token)
             _fields(message, "nonce cursor prefix pending")
             events, revision, _ = self._read()
@@ -285,19 +337,24 @@ class Relay(_Journal):
                    and message["prefix"] == _prefix(events[:cursor]), "Relay history diverged")
             _check(_valid_id(message["nonce"]) and type(message["pending"]) is list,
                    "Invalid exchange")
-            known = {e["id"]: _encode(e) for e in events}
-            for event in message["pending"]:
-                _fields(event, "id phone sequence base action body")
-                _check(event["phone"] == phone and type(event["id"]) is str
-                       and type(event["base"]) is int and event["base"] <= cursor, "Invalid origin or base")
-                previous = known.get(event["id"])
-                if previous is not None:
-                    _check(previous == _encode(event), "Reused operation ID with different evidence")
-                else:
-                    events.append(event)
-                    known[event["id"]] = _encode(event)
+            _merge_pending(events, phone, cursor, message["pending"])
             self._commit(events, len(events))
             return _encrypt(key, "reply", phone, nonce=message["nonce"], events=events)
+
+
+def _merge_pending(events, phone, cursor, pending):
+    """Merge into a detached log so provisioning can validate it without committing."""
+    known = {e["id"]: _encode(e) for e in events}
+    for event in pending:
+        _fields(event, "id phone sequence base action body")
+        _check(event["phone"] == phone and type(event["id"]) is str
+               and type(event["base"]) is int and event["base"] <= cursor, "Invalid origin or base")
+        previous = known.get(event["id"])
+        if previous is not None:
+            _check(previous == _encode(event), "Reused operation ID with different evidence")
+        else:
+            events.append(event)
+            known[event["id"]] = _encode(event)
 
 
 def _prefix(events):
