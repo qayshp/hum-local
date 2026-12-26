@@ -20,6 +20,7 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Encrypted recovery drill](recovery-drill.md) | With the optional dependency, restore family and research separately from an earlier generation. | Test durable key custody and separate storage. |
 | [Consolidated backup](encrypted-history.md) | Restore an older generation with the original bytes and a pending assignment conflict. [Mac to Windows recovery](encrypted-history.md#mac-to-windows-recovery) passed. | Repeat with independently retained storage and keys. |
 | [Two-client sync lab](sync-lab.md) | Retry a dropped reply, review competing assignments and converge on identical history. | [Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) passed. [Coordinator replacement](sync-coordinator.md#mac-and-surface-result) kept a revoked client blocked using the surviving peer's current permission record. |
+| [In-process household service](sync-service.md) | Resume an interrupted capture, publish through a separate decision store and replace the active writer while a reviewer is offline. | [Mac and Surface clients](sync-service.md#mac-and-surface-result) converged after takeover. Independent authority hosting and automatic sync are open. |
 | [Separate custody](sync-custody.md) | Replace the Mac coordinator on Windows using three processes. Reject nine combinations of missing or inconsistent inputs. | [Rolling back all evidence](custody-windows.md) can revive access. Independent operators and a durable source of current permissions remain open. |
 | [Profile access](sync-permissions.md) | Narrow a grant without changing the key. Restore pre-change history under current restrictions. | Verify current permissions independently of the operator. |
 | [Lost client](sync-recovery.md) | Resume an encrypted queue on a fresh installation after revoking the lost enrollment. | [Windows restored a queue](sync-transfer.md#first-mac-to-windows-transfer). [Mac recovered an unsent edit from the Surface](sync-loss.md#mac-and-surface-result) after a conflicting review. Test independent custody next. |
@@ -147,7 +148,7 @@ An older snapshot may predate a device revocation. Keep the restored service iso
 
 ## Implementation choices still open
 
-The [household service proposal](household-service.md) starts with a single Python writer and SQLite on local storage. Test the protocol in process with invented data before choosing a web framework. Consider PostgreSQL for measured concurrency needs. Neither laptop is guaranteed to stay online.
+The [household service proposal](household-service.md) starts with a single Python writer and SQLite on local storage. The [adapter](sync-service.md) exercises bounded synthetic messages in process. Hosting and the network API remain open. Consider PostgreSQL for measured concurrency needs. Neither laptop is guaranteed to stay online.
 
 An always-on home server or NAS could host the service later. A private LAN or optional Tailscale connection, local browser dashboard and optional Docker Compose packaging would keep hosting portable. A private hosted server adds cost and custody decisions. A managed backend adds provider dependence. No provider, stack or hosting purchase is required to start phase 1.
 

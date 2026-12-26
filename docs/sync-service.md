@@ -47,3 +47,32 @@ A narrowed grant allows only the [dashboard projection](scoped-dashboard.md#what
 - The authority is a separate local file under the same operator. Restoring that file and its matching historic stores together can still revive an old decision. Independent custody and a surviving current pointer remain essential.
 - Generation files contain plaintext synthetic history. Old generations and candidates whose publication is uncertain are retained. The test workspace bounds their lifetime. Storage reclamation, encrypted offsite copies and operating limits need separate design and tests.
 - The lab fixes two client identities and a synthetic collection. Local calls and trusted administration stand in for pairing and a network API. There is no background sync, installer, production enrollment, independent object download or automatic failover. Keep real records and device credentials out of this trial.
+
+## Mac and Surface result
+
+December 26, 2026 · [`14d4ae1`](https://github.com/qayshp/hum-local/commit/14d4ae18d2154d72dd529b7a33f5974b00597e36). A clean Mac source archive ran the service on macOS 27.3 arm64 with CPython 3.14.11, SQLite 3.55.0 and Tk 9.0. The Windows 11 ARM64 peer ran CPython 3.12.10, SQLite 3.49.1 and Tk 8.6. Both used cryptography 51.0.1 and Bleak 3.1.0. Windows verified the SHA-256 of the transferred source archive before extraction. Both workers reported normalized module digest `2c497f2113c80ffc45a5fe77ed75f466b7a3e14ef9fd7e274b5d1a072e984848`.
+
+The driver used the Tk option and a trusted SSH channel to the staged Windows worker. The first encrypted capture resumed after reopening the service on the Mac. Both reviewer dialogs ran with synthetic confirmations. The replacement used a new directory on that same Mac, with writer epoch two and permission revision two. The previous writer failed both a request and a reopen. B never received its first reply at five, retried against the successor and converged with A. The Windows worker workspace was empty after the run.
+
+| Confirmed state | Revision | Sessions per person | Open disputes | Decisions | Pending per client |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Before offline edits | 4 | 1 and 1 | 0 | 2 | 0 |
+| Retry after takeover | 6 | 1 and 0 | 1 | 4 | 0 |
+| Reviewed by A | 7 | 1 and 1 | 0 | 5 | 0 |
+
+The final two sessions retained three receipts and the single 8% score. Both clients and the service agreed on the ordered history. Both clients matched the following SHA-256 values. New identities can change hashes between runs.
+
+| Evidence at seven | SHA-256 |
+| --- | --- |
+| Ordered journal | `c5beb394e74ca4ba1e9cf90ea47e7075c3304704ae02d693fddd7dc42b62c7c0` |
+| Projected history | `61c1192e36be48025ed9fc023b4720cd186d8f70b57fee7be1e6dd86ce7322c6` |
+| Portable ZIP | `4c5488f162d2547bbdb802c9424277faf400c39fd207f82ddde1c95ebd80bbac` |
+| Dashboard rows and labels | `99a5f02b621c778bb087cb0555e2c1f84636256aa1fddde1e780988b6df290d6` |
+
+### Regression checks
+
+A clean Mac archive passed 697 tests without skips on CPython 3.14.11. The 33 focused checks above and Tk run passed on Mac 3.11.18 and 3.14.11 with warnings treated as errors. All four abrupt worker exits preserved the expected side of the commit. The upload and its retry produced one accepted operation. A committed revocation still prevented sync and reads with the old key.
+
+Review reproduced a takeover that could retire the working host after the successor lost its writer file or staging database. The replacement must now verify both before publication. A separate test advanced the clock after assembly. An expired upload could publish while its grant was still valid. The final decision now requires the same unexpired token. The [service tests](../tests/test_sync_service.py) also cover a permission change during staging, a competing writer, revocation after commit, a reassignment during dashboard rendering and incomplete conflict review.
+
+Mac 3.11.18 and 3.14.11 each passed 146 sync, ten scoped and five earlier Windows regression checks with warnings treated as errors. The headless trial passed on both. These checks overlap the full suite. Windows passed 215 of 216 focused checks, including the service crash tests. Windows locks the open SQLite file, so the existing [live file replacement test](../tests/test_sync_permissions.py) skipped there. The Windows run used `python -B -s -X utf8 -Werror -m unittest discover -s tests -p PATTERN` with each of `test_custody_windows.py`, `test_coordinator_windows.py`, `test_recovered_review.py`, `test_sync*.py`, `test_scoped*.py`, `test_assignment_review.py`, `test_dashboard*.py`, `test_consolidated*.py`, `test_consolidation.py`, `test_reported_duration.py`, `test_activities.py`.
