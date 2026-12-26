@@ -36,14 +36,14 @@ def _disabled(client, key):
     raise ValueError("Offline client allowed an upload")
 
 
-def _proof(client, revision, *, pending=False):
+def _proof(client, revision, *, pending=False, moved=False):
     """Check both the household and each historical person's dashboard counts."""
     proof = checkpoint(client)
     view = client.snapshot()
     data = dashboard.sessions(view)
     ids = {p["local_id"]: k for k, p in view["people"].items()}
     counts = [len(data.select(person=ids[p])) for p in (lab.PERSON, lab.SECOND_PERSON)]
-    if pending and client.phone == "A":
+    if (pending and client.phone == "A") or (revision == 5 and moved):
         expected, totals = ids[lab.PERSON], [2, 0]
     elif pending or revision == 5:
         expected, totals = "unassigned", [1, 0]

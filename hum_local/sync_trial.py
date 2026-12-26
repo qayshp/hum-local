@@ -30,6 +30,7 @@ def channel(command=None, *, expected=None):
                 expected.update(info)
             yield send
             _check(send(action="finish") == {"status": "closed"}, "Unexpected worker exit")
+    _check(not Path(folder).exists(), "Worker temporary root survived cleanup")
 
 
 def serve(reader, writer):
@@ -48,13 +49,18 @@ def serve(reader, writer):
         elif first.get("action") in ("conflict", "loss"):
             from .sync_conflict import receive
             receive(first, Path(folder), reader, writer)
+        elif first.get("action") in ("original", "custody", "replacement"):
+            from .sync_coordinator import receive
+            receive(first, Path(folder), reader, writer)
         else:
             raise ValueError("Unexpected trial")
         _check(read_line(reader) == {"action": "finish"}, "Expected end of trial")
+    _check(not Path(folder).exists(), "Worker directory survived cleanup")
     write_line(writer, {"status": "closed"})
 
 
-def run(command=None, *, recovery=True, restricted=True, conflict=False, loss=False, gui=False):
+def run(command=None, *, recovery=True, restricted=True, conflict=False, loss=False,
+        coordinator=False, gui=False):
     info = {}
 
     def connect():
@@ -73,6 +79,9 @@ def run(command=None, *, recovery=True, restricted=True, conflict=False, loss=Fa
     if loss:
         from .sync_loss import trial
         report["loss"] = trial(connect, gui=gui)
+    if coordinator:
+        from .sync_coordinator import trial
+        report["coordinator"] = trial(connect, gui=gui)
     return report
 
 
@@ -85,6 +94,8 @@ def main():
                        help="Exercise offline assignment corrections instead of the default two trials")
     modes.add_argument("--loss-only", action="store_true",
                        help="Recover a never-sent correction after another client changes the assignment")
+    modes.add_argument("--coordinator-only", action="store_true",
+                       help="Replace a lost coordinator using a trusted peer's current recovery inputs")
     modes.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--gui", action="store_true", help="Exercise Tk controls on each selected peer")
     parser.add_argument("--windows-ssh", nargs=2, metavar=("HOST_ALIAS", "TEMP_FOLDER"),
@@ -98,10 +109,10 @@ def main():
         return
     try:
         command = windows_command(*args.windows_ssh, trial=True) if args.windows_ssh else None
-        default_trials = not (args.conflict_only or args.loss_only)
+        default_trials = not (args.conflict_only or args.loss_only or args.coordinator_only)
         report = run(command, recovery=default_trials and not args.restricted_only,
                      restricted=default_trials and not args.recovery_only,
-                     conflict=args.conflict_only, loss=args.loss_only, gui=args.gui)
+                     conflict=args.conflict_only, loss=args.loss_only, coordinator=args.coordinator_only, gui=args.gui)
     except (OSError, EOFError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError) as error:
         parser.exit(1, f"Trial stopped ({type(error).__name__}). Check dependencies, source and peer.\n")
     print(json.dumps(report, sort_keys=True, indent=2))
