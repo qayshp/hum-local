@@ -43,6 +43,8 @@ An installed copy can differ from all three. Record its package, version, build,
 
 [Commands and dependencies](../CONTRIBUTING.md#component-checks) · [iOS simulator](iphone-coach.md#run-tests) · [Windows packaged checks](windows-quickstart.md)
 
+**December 25, 2026 · shared history prototypes.** A clean Git archive of [`e36788b`](https://github.com/qayshp/hum-local/commit/e36788b95a3c35fc2ea46c37ec08f727eeda46e8) on macOS 27.3 arm64 passed all 448 Python tests with no skips using CPython 3.14.11, Tk 9.0, Bleak 3.1.0, both extras and the [research dependencies](../CONTRIBUTING.md#component-checks). The 31 new checks also passed on 3.11.18 and 3.14.8. The [two synthetic collections](shared-history.md#try-the-prototypes) survived [cross-version restore](recovery-drill.md#verification) in fresh processes on the same Mac. Independent storage, Windows execution of these changes, real history import, service access controls and live brushes remain unverified by this run.
+
 On December 13, a clean Git archive of `2a25723` on Apple Silicon macOS 27.2.1 reproduced the December 12 suite totals at `788adbb`. Only documentation changed between these revisions. These are local runs with synthetic data.
 
 | Executed on the Mac | Result |
