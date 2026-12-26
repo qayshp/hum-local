@@ -66,6 +66,8 @@ FreeBuff's [analysis chronology](https://github.com/qayshp/hum-local/blob/529091
 - **Android** had two investigations of the same builds. Matching the dispatch independently reduces the chance of a reading error. It adds no runtime or physical observation.
 - **Service errors** depended on inputs, client state and time. FreeMilk's initial blanket failure claim conflicted even with its own later observations. Retaining the correction is more useful than voting on the most frequent status.
 
+The [missing Linux Unity ZIP](parallel-ai-investigations.md#preserving-research-and-artifacts) illustrates a second kind of independence. The Linux investigation recorded a checksum in advance. The Mac preserved the files needed to reproduce it. That gave us an independent check of the rebuilt archive. To test whether the firmware collection could survive losing the Mac, an authorized operator would need to restore the private ZIPs from separate storage and run the [offline verifier](firmware-inspection.md#repeat-the-package-checks).
+
 ## How to use this comparison
 
 For a similar project, use the differences observed here to choose the next assignment.

@@ -4,7 +4,9 @@ Start with one question. **If you can name two different ways to get evidence, g
 
 In Hum Local we wanted to know whether the original GoPirate game files still existed. One investigation found older apps that shipped the scenes inside the installer. Another found the catalog that named the files for newer apps. We would have missed part of the answer if we had stopped at either success.
 
-**Second case study** · [How three investigations recovered and compared firmware](parallel-ai-firmware.md) follows the handoffs between FreeBuff, FreeMilk and Codex. It includes an exercise for comparing models with the same inputs. The game account below stops at the pull request merge. For subsequent work see the [two archive layouts and release proposal](game-asset-search.md#the-separate-linux-package-and-release-proposal) and [later gameplay tests](android-games.md#one-profile-and-one-virtual-he1).
+The search continued after the pull request merge. [Preserving research and artifacts](#preserving-research-and-artifacts) explains how we reproduced a missing ZIP. The [later gameplay tests](android-games.md#one-profile-and-one-virtual-he1) answer a separate question about using the files offline.
+
+**Second case study** · [How three investigations recovered and compared firmware](parallel-ai-firmware.md) follows the handoffs between FreeBuff, FreeMilk and Codex. It includes an exercise for comparing models with the same inputs.
 
 ## What the second investigation contributed
 
@@ -16,11 +18,30 @@ The distinction that mattered was **when the information crossed between session
 | While both searches were running | The owner pasted progress from the other investigation about Kolibree 2.6.1, failed requests and difficulties obtaining Android 2.17.0. The owner also suggested investigating the standalone Rabbids app. | Kolibree 2.6.1 itself had only a loader, but it gave us a reason to check earlier releases. Build 6825 identified the 2.17.0 copy we already had. The pasted updates supplied neither a working catalog nor the list of older apps containing the game. |
 | Before pull request 9 appeared | The Mac [checked 32 older packages](https://github.com/qayshp/hum-local/commit/eac011a). Nineteen contained six built GoPirate scenes in [five distinct sets](legacy-android-games.md#what-survived). | The earlier tip helped redirect the search. The package inventory and scene checks were new work on the Mac. The standalone Rabbids app remained unresolved. |
 | While the Mac tested offline setup | Two attempts with Colgate Connect 1.0.6 stopped at profile setup. Meanwhile, pull request 9 from the Linux investigation supplied the first successful Android and iOS catalog results in this project. It reported that the service accepted `IOS` and rejected `IPHONE`. | Reading the pull request gave us addresses, sizes, hashes and object counts for 12 GoPirate, Rabbids and Archaeology files. The Mac had demonstrated no independent route to those addresses. This was the decisive contribution to recovering the newer games. |
-| After the handoff | The Mac fetched all 12 files from the listed addresses without a login or cookies, measured 149,727,442 bytes in total, compared every SHA-256 and parsed the files with a different version of UnityPy. [Pull request 10](https://github.com/qayshp/hum-local/pull/10) preserved the combined findings and restore checks. | The Mac independently verified the **files**. The successful **catalog requests** remain attributed to Linux. Neither investigation demonstrated offline gameplay or a working brush controller. |
+| After the handoff | The Mac fetched all 12 files from the listed addresses without a login or cookies, measured 149,727,442 bytes in total, compared every SHA-256 and parsed the files with a different version of UnityPy. [Pull request 10](https://github.com/qayshp/hum-local/pull/10) preserved the combined findings and restore checks. | The Mac independently verified the **files**. The successful **catalog requests** remain attributed to Linux. At the time of the merge, neither investigation had demonstrated offline gameplay or a working brush controller. |
 
 Would the Mac eventually have found the addresses alone? We cannot know. We can say which leads changed the search and which evidence first arrived in the other investigation. The computers, tools and available files differed, and the other model's exact identity was unconfirmed. This case cannot rank the models.
 
 There was also a cost to combining work. Pull request 9 included client credentials. We carried the findings into 10 without copying the credentials, merged 10 and closed 9. Closing a pull request does not erase its history. Review what each session plans to publish **before** it pushes.
+
+## Preserving research and artifacts
+
+**What would survive if the AI workspace disappeared tonight?** On December 13, 2026 the Linux investigation built a ZIP, extracted it, checked its contents and built it again with the same hash. Git ignored the `dist/` directory holding that ZIP. Later that day the session reported the directory missing after a workspace restore. The saved output confirms it was missing at that check. The cause remains uncertain.
+
+**Preserving research** means keeping the observations, methods and evidence someone needs to check a claim. **Preserving artifacts** means keeping the actual files somewhere they can be restored. This recovery needed both.
+
+| What survived | What it let us do |
+| --- | --- |
+| **Linux research record.** The [archive report at `5512d0a`](https://github.com/qayshp/hum-local/commit/5512d0a32cd7b6de30b3f673357f01036afc4ffe) gave us the expected ZIP size and SHA-256. The [builder at `fe94c51`](https://github.com/qayshp/hum-local/commit/fe94c51fdbf47d297b2c47d3fdb01a10be78629e) recorded the names, order, timestamps, permissions and compression settings. | We knew how to package the files and had a result recorded in advance to test against. A checksum alone could never supply a missing game file. |
+| **Mac artifacts.** The Mac had privately kept all twelve original downloads, six for Android and six for iOS, in a [separately verified archive](game-asset-search.md#preserving-the-binaries). | We still had the bytes even if every download address stopped working. The Mac ZIP used different names and metadata, so its own hash could only identify that package. |
+
+On December 25 we [reproduced the Linux ZIP](game-asset-search.md#reproducing-the-linux-zip) twice in memory on the Mac using those downloads, the historical metadata and an independent implementation of the recorded packaging rules. Both builds matched the **149,778,474 bytes and exact SHA-256** recorded on December 13. The old hash made the test meaningful. Two builds that agreed only with each other could have repeated the same mistake.
+
+We never retrieved the original Linux file. Its manifest included credentials, so we kept a [clean private copy](game-asset-search.md#clean-linux-layout-copy) with fresh metadata. After restoring it, we compared every bundle byte for byte with the Mac originals. All twelve matched. The [verification record](https://github.com/qayshp/hum-local/commit/1e5d52b97cea01bb7b91e64c870b5b445ca786b1) establishes reproducibility. Both builds relied on the same Mac, leaving recovery after loss of that computer untested.
+
+**How to divide the work next time.** Ask one session to record the source, versions, packaging rules and expected hashes in Git after reviewing them for sensitive data. Give an authorized second operator responsibility for preserving the files outside the workspace and restoring them from separate storage. Have that operator compare the result with the first record and report which inputs the two checks shared. Keep credentials and private storage locations out of the public handoff.
+
+For a team working across devices, one option is a private catalog keyed by file hash. Each computer can record which copies it holds, the date it last verified them and the result of its last restore. A new operator could then distinguish “we know the hash” from “we can restore this file even if the Mac is offline.”
 
 ## A practical way to split the work
 
@@ -54,6 +75,8 @@ Comparing two lists in the repository checks consistency. To verify the bytes th
 ```text
 Question and starting revision:
 What I observed, with source, platform and version:
+What files survived, who holds them and which hashes identify them:
+Last restore from independent storage, or still untested:
 What I tried that failed, and the exact scope of that failure:
 What I inferred or still cannot establish:
 Smallest useful next check and what would count as success:
