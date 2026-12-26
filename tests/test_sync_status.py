@@ -1,6 +1,9 @@
 from datetime import UTC, datetime
+import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import time
 from unittest import SkipTest, TestCase
@@ -225,3 +228,145 @@ class ClientStatusTests(TestCase):
         self.client.db.execute("DELETE FROM changes")
         self.assertIn("Pending unknown", self.describe())
         self.assertIn("Backup unknown", self.describe())
+
+
+class PersistentStatusTests(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.db = self.root / "journal"
+        self.relay = self.enterContext(lab.Relay(self.root / "relay", {}))
+        self.key = self.relay.enroll("A", household=lab.HOUSEHOLD, profiles=lab.PROFILES,
+                                     expires=int(time.time()) + 600)
+        self.files = self.root / "private-archive", self.root / "private-key"
+        recovery.keygen(self.files[1])
+        with lab.Client(self.db, "A") as client:
+            client.capture()
+            client.opt_in(True)
+            status = sync_status.ClientStatus(persistent=True)
+            with patch.object(sync_status, "datetime") as clock:
+                clock.now.return_value = datetime(2026, 12, 26, 1, 2, 3, tzinfo=UTC)
+                status.sync(client, self.relay, self.key)
+            receipt = next(iter(client.snapshot()["receipts"]))
+            client.assign(receipt, None, REVIEW)
+            status.backup(client, *self.files)
+
+    def provider(self):
+        return sync_status.ClientStatus(persistent=True, backup_files=self.files)
+
+    def reopen(self, journal=None):
+        with lab.Client(journal or self.db, "A") as client:
+            return self.provider().describe(client)
+
+    def test_fresh_process_reopens_pending_sync_and_verified_backup_without_a_relay(self):
+        script = """
+from pathlib import Path
+import sys
+from hum_local.sync_lab import Client
+from hum_local.sync_status import ClientStatus
+with Client(Path(sys.argv[1]), "A") as client:
+    print(ClientStatus(persistent=True, backup_files=sys.argv[2:]).describe(client))
+"""
+        run = subprocess.run([sys.executable, "-B", "-Werror", "-X", "utf8", "-c", script,
+                              str(self.db), *map(str, self.files)], capture_output=True, check=True,
+                             encoding="utf-8", timeout=30, cwd=Path(__file__).resolve().parents[1])
+        self.assertEqual(run.stdout.strip(), "Local journal · Pending 1 · Last sync "
+                         "2026-12-26 01:02:03Z · Backup verified")
+        with lab.Client(self.db, "A") as client:
+            (raw,), = client.db.execute("SELECT local_status FROM lab")
+            self.assertTrue(all(item not in raw for item in
+                                (b"private-", self.key, self.files[1].read_bytes()[-32:], b"reviewer")))
+            data = json.loads(raw)
+            self.assertEqual(data["sync"]["success"]["cursor"], 1)
+            self.assertEqual(data["backup"]["success"]["cursor"], 1)
+            self.assertIn("Backup unknown", sync_status.ClientStatus(persistent=True).describe(client))
+            self.provider().sync(client, self.relay, self.key)
+        self.assertIn("Pending 0", self.reopen())
+        self.assertIn("Backup stale", self.reopen())
+
+    def test_restart_revalidates_each_file_including_same_length_and_date(self):
+        for item in self.files:
+            previous = item.read_bytes()
+            info = item.stat()
+            item.unlink()
+            self.assertIn("Backup missing", self.reopen())
+            item.write_bytes(previous[:-1] + bytes([previous[-1] ^ 1]))
+            os.utime(item, ns=(info.st_atime_ns, info.st_mtime_ns))
+            self.assertIn("Backup changed", self.reopen())
+            item.write_bytes(previous)
+            self.assertIn("Backup verified", self.reopen())
+        with patch.object(recovery, "_open", side_effect=ValueError("private")):
+            text = self.reopen()
+            self.assertIn("Backup check failed", text)
+            self.assertNotIn("private", text)
+
+    def test_stale_status_when_a_pending_edit_changes_only_the_local_digest(self):
+        with lab.Client(self.db, "A") as client:
+            receipt = next(iter(client.snapshot()["receipts"]))
+            client.assign(receipt, None, REVIEW)
+        self.assertIn("Pending 2 · Last sync 2026-12-26 01:02:03Z · Backup stale", self.reopen())
+
+    def test_later_backup_attempt_cannot_be_overwritten_by_a_late_completion(self):
+        restore = recovery.restore
+        newer = self.root / "new-archive", self.files[1]
+        with lab.Client(self.db, "A") as first, lab.Client(self.db, "A") as second:
+            def supersede(*args, **kwargs):
+                restore(*args, **kwargs)
+                with patch.object(recovery, "restore", restore):
+                    self.provider().backup(second, *newer)
+
+            with patch.object(recovery, "restore", supersede), self.assertRaisesRegex(ValueError, "superseded"):
+                self.provider().backup(first, self.root / "old-archive", self.files[1])
+        self.assertIn("Backup changed", self.reopen())
+        self.files = newer
+        self.assertIn("Backup verified", self.reopen())
+
+    def test_replaced_and_portably_restored_clients_start_without_local_evidence(self):
+        restored = self.root / "restored"
+        recovery.restore(self.files[0], restored, self.files[1], phone="A")
+        self.assertIn("Pending 1 · Last sync unknown · Backup unknown", self.reopen(restored))
+        self.db.rename(self.root / "old")
+        self.assertIn("Pending 0 · Last sync unknown · Backup unknown", self.reopen())
+        with lab.Client(self.db, "A") as client:
+            self.assertNotIn("local_status", [r[1] for r in client.db.execute("PRAGMA table_info(lab)")])
+
+    def test_failures_keep_previous_sync_but_never_advertise_an_unverified_backup(self):
+        self.relay.revoke("A")
+        with lab.Client(self.db, "A") as client:
+            with self.assertRaises(PermissionError):
+                self.provider().sync(client, self.relay, self.key)
+            with self.assertRaises(FileExistsError):
+                self.provider().backup(client, *self.files)
+        text = self.reopen()
+        self.assertIn("2026-12-26 01:02:03Z (attempt failed or interrupted)", text)
+        self.assertIn("Backup failed or interrupted", text)
+        self.assertIn("Pending 1", text)
+
+    def test_failure_after_reply_does_not_promote_old_timestamp_to_current_position(self):
+        with lab.Client(self.db, "A") as client:
+            original = client.sync
+
+            def interrupted(*args):
+                original(*args)
+                raise OSError("Interrupted")
+
+            with patch.object(client, "sync", interrupted), self.assertRaises(OSError):
+                self.provider().sync(client, self.relay, self.key)
+        text = self.reopen()
+        self.assertIn("Pending 0 · Last sync unknown (attempt failed or interrupted)", text)
+        self.assertIn("Backup stale", text)
+
+    def test_uncommitted_and_malformed_local_state_cannot_claim_success(self):
+        with lab.Client(self.db, "A") as client:
+            client.db.execute("BEGIN")
+            self.assertIn("Pending unknown", self.provider().describe(client))
+            with self.assertRaises(ValueError):
+                self.provider().sync(client, self.relay, self.key)
+            self.assertTrue(client.db.in_transaction)
+            client.db.rollback()
+            (raw,), = client.db.execute("SELECT local_status FROM lab")
+            data = json.loads(raw)
+            for bad in (b"broken", lab._encode(dict(data, writer="B")),
+                        lab._encode(dict(data, household="other"))):
+                client.db.execute("UPDATE lab SET local_status=?", (bad,))
+                self.assertIn("Pending 1 · Last sync unknown · Backup unknown",
+                              self.provider().describe(client))
