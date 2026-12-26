@@ -65,6 +65,13 @@ def _original(first, root, reader, writer):
         reply = relay.exchange("B", request["token"].encode("ascii"))
         write_line(writer, dict(token=reply.decode()))
         _message(reader, "save")
+        history, escrow = {}, {}
+        if first["action"] == "generate":
+            older_key = Fernet.generate_key()
+            older = generation.seal(relay, older_key)
+            lab._check(lab._decrypt(older_key, "generation", "relay", older)["events"] == relay._read()[0],
+                       "Invalid earlier generation")
+            history["older_archive"], escrow["older_key"] = older, older_key
         a.opt_in(False)
         other = a.snapshot()["sessions"][ids[500]]["person"]
         _edit(a, other, "Move to the other person", first["gui"])
@@ -74,7 +81,7 @@ def _original(first, root, reader, writer):
         recovery = Fernet.generate_key()
         sealed = generation.seal(relay, recovery)
         earlier = generation.policy_snapshot(relay)
-        write_line(writer, dict(history=_pack(archive=sealed, earlier=earlier),
+        write_line(writer, dict(history=_pack(archive=sealed, earlier=earlier, **history),
                                 proof=_proof(a, 5, moved=True)))
         _message(reader, "revoke")
         old = keys["A"]
@@ -85,7 +92,7 @@ def _original(first, root, reader, writer):
         policy = generation.policy_snapshot(relay)
         lab._check(earlier != policy and relay._read()[1] == 5, "Expected a policy-only change")
         write_line(writer, dict(current=_pack(policy=policy, B=keys["B"]),
-                                escrow=_pack(recovery=recovery, A=old, probe=probe),
+                                escrow=_pack(recovery=recovery, A=old, probe=probe, **escrow),
                                 expected=_digests(sealed, policy)))
 
 
@@ -141,17 +148,18 @@ def _custody(first, root, reader, writer):
         b.opt_in(False)
         _edit(b, None, "Clear the assignment on B", gui)
         _disabled(b, key)
-        _proof(b, 4, pending=True)
+        pending = _proof(b, 4, pending=True)
         write_line(writer, baseline)
-    _retain(root, reader, writer, key)
-    _message(reader, "recover")
-    write_line(writer, _pack(**_read_parts(root)))
-    _message(reader, "witness")
-    write_line(writer, json.loads((root / "witness").read_bytes()))
+    if first["action"] == "custody":
+        _retain(root, reader, writer, key)
+        _message(reader, "recover")
+        write_line(writer, _pack(**_read_parts(root)))
+        _message(reader, "witness")
+        write_line(writer, json.loads((root / "witness").read_bytes()))
     _message(reader, "send")
     with lab.Client(path, "B") as b:
         _disabled(b, key)
-        pending = _proof(b, 4, pending=True)
+        lab._check(_proof(b, 4, pending=True) == pending, "Offline edit changed across recovery")
         b.opt_in(True)
         write_line(writer, dict(token=b.request(key).decode()))
         _message(reader, "retry")  # Coordinator committed but B never received the reply.
@@ -200,32 +208,40 @@ def _replacement(first, root, reader, writer):
     lab._check(not (root / "stale").exists(), "Stale restore created a relay")
     with _open(parts, expected, root / "active") as relay:
         _positive_control(parts, root)
+        resume(relay, parts, reader, writer)
+
+
+def resume(relay, parts, reader, writer):
+    """Authorize and exercise a fully staged coordinator before handing off the result."""
+    _revoked(relay, parts)
+    write_line(writer, _relay_proof(relay, 5))
+    committed = None
+    for action, revision in (("send", 6), ("retry", 6), ("resolve", 7)):
+        request = _message(reader, action, "token")
+        reply = relay.exchange("B", request["token"].encode("ascii"))
+        events, cursor, _ = relay._read()
+        lab._check(cursor == revision, "Wrong number of commits")
+        if action == "send":
+            lab._check([(e["phone"], e["base"]) for e in events[4:]] == [("A", 4), ("B", 4)],
+                       "Expected conflicting offline edits")
+            committed = events
+            before_retry = _relay_proof(relay, 6)
+            write_line(writer, dict(status="committed"))  # Withhold the reply.
+            continue
+        if action == "retry":
+            lab._check(events == committed and _relay_proof(relay, 6) == before_retry,
+                       "Retry changed the history")
+        else:
+            lab._check(events[:6] == committed and events[-1]["base"] == 6
+                       and set(events[-1]["body"]["replaces"]) == {e["id"] for e in committed[4:]},
+                       "Incomplete conflict resolution")
         _revoked(relay, parts)
-        write_line(writer, _relay_proof(relay, 5))
-        committed = None
-        for action, revision in (("send", 6), ("retry", 6), ("resolve", 7)):
-            request = _message(reader, action, "token")
-            reply = relay.exchange("B", request["token"].encode("ascii"))
-            events, cursor, _ = relay._read()
-            lab._check(cursor == revision, "Wrong number of commits")
-            if action == "send":
-                lab._check([(e["phone"], e["base"]) for e in events[4:]] == [("A", 4), ("B", 4)],
-                           "Expected conflicting offline edits")
-                committed = events
-                write_line(writer, dict(status="committed"))  # Withhold the reply.
-                continue
-            if action == "retry":
-                lab._check(events == committed, "Retry changed the history")
-            else:
-                lab._check(events[:6] == committed and events[-1]["base"] == 6
-                           and set(events[-1]["body"]["replaces"]) == {e["id"] for e in committed[4:]},
-                           "Incomplete conflict resolution")
-            _revoked(relay, parts)
-            write_line(writer, dict(token=reply.decode(), proof=_relay_proof(relay, revision)))
+        write_line(writer, dict(token=reply.decode(), proof=_relay_proof(relay, revision)))
 
 
 def receive(first, root, reader, writer):
-    roles = {"original": _original, "custody": _custody, "replacement": _replacement}
+    roles = {"original": _original, "generate": _original, "replacement": _replacement,
+             "custody": _custody, "survivor": _custody}
     roles[first["action"]](first, root, reader, writer)
 
 
@@ -264,17 +280,22 @@ def trial(connect, *, gui=False):
             restored = fresh(action="replacement", expected=expected, parts=recovered)
             del recovered
             _same(saved, restored)
-            _same(fresh(action="send", **peer(action="send")), dict(status="committed"))
-
-            def compare(action):
-                response = fresh(action=action, **peer(action=action))
-                observed = peer(action="accept", token=response["token"])
-                _same(observed, response["proof"])
-                return response["proof"]
-
-            conflict = compare("retry")
-            resolved = compare("resolve")
-            _same(baseline["dashboard_sha256"], resolved["dashboard_sha256"])
+            conflict, resolved = compare_retries(fresh, peer, baseline)
     return dict(gui=gui, old_coordinator_removed=True, stale_policy_denied=True, revoked_denied=True,
                 missed_reply_revision=6, archive_sha256=expected["archive_sha256"], baseline=baseline,
                 saved=saved, restored=restored, conflict=conflict, resolved=resolved)
+
+
+def compare_retries(fresh, peer, baseline):
+    _same(fresh(action="send", **peer(action="send")), dict(status="committed"))
+
+    def compare(action):
+        response = fresh(action=action, **peer(action=action))
+        observed = peer(action="accept", token=response["token"])
+        _same(observed, response["proof"])
+        return response["proof"]
+
+    conflict = compare("retry")
+    resolved = compare("resolve")
+    _same(baseline["dashboard_sha256"], resolved["dashboard_sha256"])
+    return conflict, resolved
