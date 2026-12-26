@@ -110,21 +110,36 @@ The Linux and Mac investigations packaged the same set of 12 downloads different
 | 03:26–03:29 | On `docs/unity-asset-recovery`, [`5512d0a`](https://github.com/qayshp/hum-local/commit/5512d0a32cd7b6de30b3f673357f01036afc4ffe) recorded the Linux ZIP and proposed release steps. [`fe94c51`](https://github.com/qayshp/hum-local/commit/fe94c51fdbf47d297b2c47d3fdb01a10be78629e) added the builder and release notes and reported the same ZIP hash on rebuild. These commits came after the PR #10 merge. |
 | 12:03 | [`42489e2`](https://github.com/qayshp/hum-local/commit/42489e2bc6bc22072a17b4305bcec10694202770) distinguished the Linux package from the restored Mac ZIP. The [Android gameplay test](android-games.md#one-profile-and-one-virtual-he1) came later. The original release notes describe parser checks only. |
 
-**Reported Linux ZIP** — `colgate-unity-assets-2026-12-13.zip`, 149,778,474 bytes, SHA-256 `62ebc6930c7957e970eaca2413aa39aeebe65ac80113a7da24f1b955d762909f`. The builder used sorted entries, fixed timestamps and a top-level `colgate-unity-assets-2026-12-13/` directory. Its 15 files include the checksum list itself. The branch reports 14 passes after extraction, covering 12 bundles, `README.md` and `manifest.json`. The Mac bundle ZIP instead has 15 checksums plus the list itself.
+**Historical Linux ZIP** — `colgate-unity-assets-2026-12-13.zip`, 149,778,474 bytes, SHA-256 `62ebc6930c7957e970eaca2413aa39aeebe65ac80113a7da24f1b955d762909f`. The builder used sorted entries, fixed timestamps and a top-level `colgate-unity-assets-2026-12-13/` directory. Its 15 files include the checksum list itself. The branch reports 14 passes after extraction, covering 12 bundles, `README.md` and `manifest.json`. The Mac bundle ZIP instead has 15 checksums plus the list itself.
 
-On December 25, 2026 the Mac compared the committed bundle rows at `fe94c51` and [`17f7e3c`](https://github.com/qayshp/hum-local/commit/17f7e3c6c64482d7008824523ca6d33d29bf8148). All 12 agreed on platform, game, version, role, URL, length, SHA-256 and object count. This comparison used metadata only. The Linux ZIP has not been independently rebuilt or restored here.
+On December 25, 2026 the Mac compared the committed bundle rows at `fe94c51` and [`17f7e3c`](https://github.com/qayshp/hum-local/commit/17f7e3c6c64482d7008824523ca6d33d29bf8148). All 12 agreed on platform, game, version, role, URL, length, SHA-256 and object count. That first comparison used metadata only. The [later offline check](#reproducing-the-linux-zip) tested the container itself.
 
 **Keep the historical package private.** Its builder copied catalog credentials into the manifest. Do not carry that manifest into a new package. For a fresh private copy, stage only the verified bundles, a readme recording source and date, and [reviewed evidence](../evidence/game-asset-evidence.json). Generate a new checksum list for every other file. Record the ZIP size and SHA-256 separately, then restore and recheck. Changed metadata will give a new archive identity.
 
 The proposed GitHub tag `unity-assets-2026-12-13` and Internet Archive identifier `colgate-connect-unity-assets-2026-12-13` were planning labels. The runbook proposed attaching the ZIP and checksums and checking a fresh download from each host. It reported no uploads. A temporary rehearsal would also expose the contents and would provide no durable backup. The [December 24 hosting review](licensing.md#public-hosting) keeps the files private. No public release was approved or made in this reconciliation.
 
+### Reproducing the Linux ZIP
+
+**December 25, 2026 · Mac, macOS 27.3, Python 3.14.8, zlib 1.2.12, based on [`100f316`](https://github.com/qayshp/hum-local/commit/100f3169986476918f3486f41f136bbf52adb6a3).** Two in-memory builds reproduced the historical Linux archive's **149,778,474 bytes and exact SHA-256** above. The original file was unavailable. The pre-existing Linux hash gives an independent check of the Mac downloads and packaging. Both builds used the same Mac payloads, so they provide no evidence that a second backup survives.
+
+**Where the original went.** The preserved FreeBuff session records a successful build and restore under the Linux workspace's ignored `dist/` on December 13. A later directory check in that session returned `no dist`. The session attributed this to a workspace restore. The output establishes absence at that check, with the cause unverified. We located the historical path in that record but found no original ZIP in the accessible Mac files, Git objects, project releases or Actions artifacts. The old hosted filesystem was unavailable for direct inspection.
+
+**How we checked.** We verified the Mac ZIP and all 15 checksums, then matched all 12 original bundle files against both inventories. We independently implemented the packaging rules recorded at `fe94c51` in memory, using the archived metadata, Linux filenames, sorted order, fixed timestamps, Unix permissions and DEFLATE. We did not run the historical builder, contact the catalog or save the credential-bearing ZIP. Both builds passed ZIP integrity checks and all 14 internal checksums. The decisive comparison was with the **previously recorded whole-ZIP digest**. Comparing the repacked files with their own inputs tests the repack alone.
+
+### Clean Linux-layout copy
+
+We kept **`colgate-unity-assets-2026-12-13-clean.zip`** privately on the Mac with a separate `SHA256SUMS`. It is **149,736,138 bytes**, SHA-256 `31b588ba0e14db543b99b6fd4bfa84fbb75b1b9e1c1107c2fd118e5b5487b15d`. See [the three archive identities](../evidence/game-asset-evidence.json) under `bundle_preservation_copy` and `linux_bundle_verification`.
+
+- We copied only the twelve verified bundles from the matching reconstruction, unchanged. We generated a new readme, manifest and checksum list. The manifest contains the loader, dates, source ZIP hashes and each file's relative path, platform, game, version, role, size and SHA-256. We excluded the original catalog responses, URLs, credentials and request headers.
+- We stored the files without compression under `colgate-unity-assets-2026-12-13-clean/`. We verified the outer checksum, ran `unzip -tq`, restored to an empty private directory with `unzip` and checked all 14 inner checksums with `shasum`. We checked the 15 filenames and manifest fields, ran the [bundle check](#check-a-restored-or-repacked-bundle-set) in `linux` mode and compared each restored payload byte for byte with the Mac archive. All twelve matched, totaling 149,727,442 bytes. The source ZIP retained its original hash.
+
 ### Keep and restore private copies
 
-**Recommended next copy.** Retain the originals. Keep a second verified copy on an encrypted removable drive and an independently stored encrypted copy off site. Keep the decryption key separate and test recovery. The two Mac ZIPs have no encryption of their own and sit on the same Mac as the originals. The restore check establishes readability, with no independent backup yet verified. For an authorized handoff ask the archive holder for the relevant ZIP and checksum through a private channel. Prioritize the smaller Unity archive because the file host could disappear and the installers lack those bytes.
+**Recommended next copy.** Retain the originals. Keep a second verified copy on an encrypted removable drive and an independently stored encrypted copy off site. Keep the decryption key separate and test recovery. The ZIPs have no encryption of their own and sit on the same Mac as the originals. The restore check establishes readability, with no independent backup yet verified. For an authorized handoff ask the archive holder for the relevant ZIP and checksum through a private channel. Prioritize the smaller Unity archive because the file host could disappear and the installers lack those bytes.
 
 **Other options considered.** The Linux proposal compared a tagged GitHub release, an Internet Archive mirror, a citable Zenodo record and a separate Git LFS repository for versioned binaries. None is required for private recovery. The project keeps third-party binaries out of Git and public releases. Public distribution would require a separate decision and evidence of permission ([licensing and hosting](licensing.md)). Retirement alone supplies neither.
 
-To verify a received copy before extracting, compare the ZIP length and digest to the values above. Then unpack in a new private directory and check the internal manifest. The Mac restore used Python's `zipfile` and `shasum`. Run the example once per **Mac archive**, substituting its filename. For the Linux package, run the final checksum command inside the additional `colgate-unity-assets-2026-12-13/` directory. On Linux use `sha256sum`. On Windows use `Get-FileHash -Algorithm SHA256` for the outer file. For a package-only check see the [portable directory fingerprint procedure](legacy-android-games.md#recheck-without-a-phone).
+To verify a received copy before extracting, compare the ZIP length and digest to the values above. Then unpack in a new private directory and check the internal manifest. The Mac restore used Python's `zipfile` and `shasum`. Run the example once per **Mac archive**, substituting its filename. For the clean derivative, use [the separate check below](#verify-the-clean-copy). If the original Linux ZIP resurfaces, keep it isolated and compare its outer digest before examining any metadata. On Linux use `sha256sum`. On Windows use `Get-FileHash -Algorithm SHA256` for the outer file. For a package-only check see the [portable directory fingerprint procedure](legacy-android-games.md#recheck-without-a-phone).
 
 ```sh
 archive=Unity-3.0.3-bundles.zip
@@ -137,6 +152,22 @@ mkdir "$archive.restored" &&
 ```
 
 A complete original package preserves the scene order, adjacent resources, metadata, libraries and signature. For space-limited study use one verified representative per data set. Retain all 19 for preservation because the surrounding app and onboarding can change even when Unity data is identical. A previously populated cache and its app records would help distinguish a verified download from an installation ready for offline play. Preserve them before launching an old app.
+
+### Verify the clean copy
+
+Run in a private directory holding the clean ZIP. This macOS example checks the [recorded digest](#clean-linux-layout-copy) before extracting into a new directory. The inner checksum list covers the twelve bundles and both metadata files.
+
+```sh
+archive=colgate-unity-assets-2026-12-13-clean.zip
+expected=31b588ba0e14db543b99b6fd4bfa84fbb75b1b9e1c1107c2fd118e5b5487b15d
+printf '%s  %s\n' "$expected" "$archive" | shasum -a 256 -c - &&
+  unzip -tq "$archive" &&
+  mkdir "$archive.restored" &&
+  unzip -q "$archive" -d "$archive.restored" &&
+  (cd "$archive.restored/${archive%.zip}" && shasum -a 256 -c SHA256SUMS)
+```
+
+For the next check, supply the **inner** directory containing `android/` and `ios/` and use `linux` as the layout argument.
 
 ### Check a restored or repacked bundle set
 
@@ -186,4 +217,4 @@ On December 13, 2026 the original Mac-only check accepted the restored ZIP conte
 
 On December 25, 2026 the revised example above passed with synthetic files and matching test measurements for both layouts on macOS 27.3 with Python 3.14.8. For each layout we verified rejection of seven cases — the other layout, an unknown argument, an extra file, a truncation, a same-size edit, a missing file and a symbolic link.
 
-In a separate offline check that day, we verified the original Mac ZIP hash and all 15 internal checksums, restored just the two platform directories to a temporary folder and ran the revised example in `mac` mode. All 12 files matched the independent measurements. The ZIP still matched afterward. The `linux` mode has only been tested on synthetic files.
+In a separate offline check that day, we verified the original Mac ZIP hash and all 15 internal checksums, restored just the two platform directories to a temporary folder and ran the revised example in `mac` mode. All 12 files matched the independent measurements. The ZIP still matched afterward. The [clean copy restore](#clean-linux-layout-copy) subsequently exercised `linux` mode on all twelve real files.

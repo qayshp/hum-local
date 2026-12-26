@@ -450,6 +450,33 @@
     "sha256": "64502c3c86147f50b3653d3bee5ed6aa274b42e46fdec2763bc2644a70515c9e",
     "scope": "12 original files and 2 formatted catalog objects, manifest and checksums. Restored and verified on the Mac."
   },
+  "linux_bundle_verification": {
+    "verified_on": "2026-12-25",
+    "verification_base": "100f3169986476918f3486f41f136bbf52adb6a3",
+    "environment": "macOS 27.3, Python 3.14.8, zlib 1.2.12",
+    "report_revision": "5512d0a32cd7b6de30b3f673357f01036afc4ffe",
+    "packaging_revision": "fe94c51fdbf47d297b2c47d3fdb01a10be78629e",
+    "payload_source": "bundle_preservation_copy",
+    "original_linux_zip_retrieved": false,
+    "historical_zip": {
+      "name": "colgate-unity-assets-2026-12-13.zip",
+      "bytes": 149778474,
+      "sha256": "62ebc6930c7957e970eaca2413aa39aeebe65ac80113a7da24f1b955d762909f",
+      "matching_in_memory_builds": 2,
+      "internal_checksums_verified_per_build": 14,
+      "scope": "Both reconstructions matched the previously recorded size and ZIP hash using the same Mac payloads. No credential-bearing reconstruction retained."
+    },
+    "clean_copy": {
+      "name": "colgate-unity-assets-2026-12-13-clean.zip",
+      "bytes": 149736138,
+      "sha256": "31b588ba0e14db543b99b6fd4bfa84fbb75b1b9e1c1107c2fd118e5b5487b15d",
+      "restored_files": 15,
+      "internal_checksums_verified": 14,
+      "bundles_byte_identical_to_mac": 12,
+      "bundle_bytes": 149727442,
+      "scope": "Private Linux-layout derivative with a new README, manifest and checksum list. Restored on the same Mac. No independent storage verified."
+    }
+  },
   "anonymous_probes": {
     "observed_on": "2026-12-11",
     "method": "GET",
