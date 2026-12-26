@@ -2,9 +2,11 @@
 
 This [phase 6 prototype](https://github.com/qayshp/hum-local/issues/17) tests whether a generation captured **before a deletion** can supply the missing records and originals. The command generates fictional collections in memory. It accepts no backup paths, account details or keys. It leaves no usable backup of your data.
 
+For a **Phase 2 database or ZIP**, use [encrypted history](encrypted-history.md). Its separate command can retain and verify a generation with a supplied key file. Run `python -B -m hum_local.encrypted_history demo` from the checkout to test the two-phone collection. The family and research examples below have their own in-memory format and disposable keys.
+
 ## Run on a Mac or Windows PC
 
-Use Python 3.11 or later in an [isolated environment](../CONTRIBUTING.md#component-checks) from the repository root. The optional dependency is needed only for the encrypted rehearsal. Install once, then run offline.
+Use Python 3.11 or later in an [isolated environment](../CONTRIBUTING.md#component-checks) from the repository root. Install the same optional dependency for all three recovery examples. Install once, then run offline.
 
 ```sh
 python -m pip install '.[recovery-drill]'
@@ -77,6 +79,6 @@ Before using real data, agree on the following operating choices. The cadence be
 | Failure handling | Report missed runs, unresolved references, failed verification and overdue restore checks privately. Record date, collection, generation and failure category. Keep the prior known-good copy and investigate before replacing it. |
 | Restore | Rehearse quarterly and after format, storage or key changes. Keep the target isolated until verification and current permissions are settled. If permissions cannot be established, require fresh enrollment. |
 
-**Next experiment.** Test recovery from separately retained storage with durable test-key custody and the primary computer powered off. Include an earlier generation of a consolidated database export once that collection is supported. A fresh demo on each machine cannot establish this. The transfer above measured portability with temporary files and an available operator.
+**Next experiment.** Test recovery from separately retained storage with durable test-key custody and the primary computer powered off. Include an earlier [encrypted database generation](encrypted-history.md) and the original two collections. A fresh demo on each machine cannot establish this. The transfer above measured portability with temporary files and an available operator.
 
 Do not move family records, application packages, firmware or credentials for this test. Obtain separate authorization before any private recovery, storage enrollment or deployment. [Architecture and roadmap](shared-history.md#roadmap)

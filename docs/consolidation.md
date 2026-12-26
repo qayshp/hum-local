@@ -80,7 +80,7 @@ The [input validators](../hum_local/consolidation_inputs.py) run before publicat
 
 The [portable bundle](../hum_local/consolidation_bundle.py) contains a version 1 `consolidated` manifest and one object per distinct input under `objects/sha256/<first-two>/<digest>`. Embedded frames travel inside the original phone backups. The manifest includes the source map, IDs, decisions and representatives. Restore validates the archive and replays every input. It needs neither the original directory nor a copy of the SQLite index. Only open trusted exports. Integrity checks cannot authenticate the sender.
 
-The current implementation rechecks the whole small collection in memory. It limits the bundle to 10,000 objects, 128 MiB per object, 32 MiB of manifest and 256 MiB total member bytes. Recovered reports have a separate 32 MiB and 25,000-row limit. A change that would prevent export is rejected. The [encrypted rehearsal](recovery-drill.md) currently supports the family and research prototypes only.
+The current implementation rechecks the whole small collection in memory. It limits the bundle to 10,000 objects, 128 MiB per object, 32 MiB of manifest and 256 MiB total member bytes. Recovered reports have a separate 32 MiB and 25,000-row limit. A change that would prevent export is rejected. For an encrypted generation, use [Phase 6 backup and restore](encrypted-history.md). It can capture the database without first writing a plaintext ZIP or seal an existing export.
 
 ## Verification
 
@@ -106,4 +106,4 @@ All three device timestamps were equal. Only the 16,000 ms session had a person 
 | Recovered report, 393 bytes | `25f875e5a4deabe8611e7c26ae080025ea3feb19ab2ff7de83bcc62fbd61ba30` |
 | Standalone frame, 28 bytes | `c5a011f0997120c1a6158b53af49347f22aae94f0231edeaffb5c9459815f022` |
 
-To compare views, hash the UTF-8 bytes of `json.dumps(store.snapshot(), sort_keys=True, separators=(",", ":"))`. Compare with the sender for that specific collection. A fresh import allocates new IDs. This ZIP test is separate from the earlier [encrypted family and research transfer](recovery-drill.md#mac-to-windows-restore). Incorporating consolidated history into an independently retained encrypted backup remains open.
+To compare views, hash the UTF-8 bytes of `json.dumps(store.snapshot(), sort_keys=True, separators=(",", ":"))`. Compare with the sender for that specific collection. A fresh import allocates new IDs. This ZIP test is separate from the earlier [encrypted family and research transfer](recovery-drill.md#mac-to-windows-restore). Independent retention and long-term key custody remain open.

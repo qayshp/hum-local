@@ -142,6 +142,11 @@ class HistoryStore:
         with self._transaction() as (state, objects, _):
             return objects[state["sources"][source_id]["object"]["sha256"]]
 
+    def collection(self) -> tuple[dict, dict[str, bytes]]:
+        """Obtain one validated, detached generation without a plaintext ZIP on disk."""
+        with self._transaction() as (state, objects, _):
+            return state, objects
+
     def _decide(self, **record):
         key = str(uuid4())
         with self._transaction(write=True) as (state, objects, _):
@@ -159,12 +164,14 @@ class HistoryStore:
                             review=review, replaces=list(replaces))
 
     def export(self, destination: Path) -> None:
-        with self._transaction() as (state, objects, _):
-            write_bundle(Path(destination), state, objects)
+        write_bundle(Path(destination), *self.collection())
 
     def restore(self, source: Path) -> None:
         """Replay into an empty store. No local paths or prebuilt index are used."""
-        incoming, files = read_bundle(Path(source))
+        self.restore_collection(*read_bundle(Path(source)))
+
+    def restore_collection(self, incoming: dict, files: dict[str, bytes]) -> None:
+        """Check every source and review before committing to an empty database."""
         with self._transaction(write=True) as (state, _, _):
             if any(state.values()):
                 raise ValueError("Restore requires an empty store")

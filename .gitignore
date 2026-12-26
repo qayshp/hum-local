@@ -20,5 +20,9 @@ captures/
 node_modules/
 *.realm
 *.realm.*
+*.humkey
+*.humbackup
+*.sqlite
+*.sqlite-*
 DerivedData/
 xcuserdata/

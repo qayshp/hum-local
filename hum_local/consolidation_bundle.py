@@ -1,5 +1,7 @@
 """Portable, unencrypted consolidated history. Never extract ZIP paths to disk."""
 
+from contextlib import contextmanager
+from io import BytesIO
 import os
 from pathlib import Path
 import stat
@@ -18,6 +20,8 @@ MAX_OBJECT_BYTES = 128 * 1024**2
 MAX_TOTAL_BYTES = 256 * 1024**2
 _MANIFEST = "manifest.json"
 _FOOTER = struct.Struct("<4s4H2LH")  # Single-disk ZIP, no ZIP64 or comment.
+# The offset and directory limits in _preflight each allow 256 bytes per entry.
+MAX_BUNDLE_BYTES = MAX_TOTAL_BYTES + 512 * (MAX_OBJECTS + 1) + _FOOTER.size
 
 
 def _name(digest):
@@ -52,30 +56,52 @@ def checked_manifest(payload: dict, objects: dict[str, bytes]) -> bytes:
     return manifest
 
 
-def write_bundle(destination: Path, payload: dict, objects: dict[str, bytes]) -> None:
-    """Publish a complete new file in the caller's private folder, without replacing one."""
+def _write(stream, payload, objects):
     manifest = checked_manifest(payload, objects)
     members = {_MANIFEST: manifest}
     members.update((_name(key), objects[key]) for key in sorted(objects))
+    with ZipFile(stream, "w", allowZip64=False) as archive:
+        for name, data in members.items():
+            info = ZipInfo(name)  # Fixed timestamp and stored bytes.
+            info.create_system = 3  # Same Unix metadata on Windows.
+            info.external_attr = (stat.S_IFREG | 0o600) << 16
+            archive.writestr(info, data)
 
+
+def bundle_bytes(payload: dict, objects: dict[str, bytes]) -> bytes:
+    """Generate the same portable file in memory for encryption."""
+    with BytesIO() as stream:
+        _write(stream, payload, objects)
+        return stream.getvalue()
+
+
+def publish_new(staged: Path, destination: Path) -> None:
+    """Publish a closed file on the same filesystem without replacing another."""
+    if os.name == "nt":
+        staged.rename(destination)  # Windows rejects an existing destination.
+    else:
+        os.link(staged, destination)
+
+
+@contextmanager
+def new_output(destination: Path):
+    """Stage privately, then publish only a complete new output."""
     temporary = NamedTemporaryFile(dir=destination.parent, prefix=".hum-export-", delete=False)
     staged = Path(temporary.name)
     try:
         with temporary:
-            with ZipFile(temporary, "w", allowZip64=False) as archive:
-                for name, data in members.items():
-                    info = ZipInfo(name)  # Fixed timestamp and stored bytes.
-                    info.create_system = 3  # Same Unix metadata on Windows.
-                    info.external_attr = (stat.S_IFREG | 0o600) << 16
-                    archive.writestr(info, data)
+            yield temporary
             temporary.flush()
             os.fsync(temporary.fileno())
-        if os.name == "nt":
-            staged.rename(destination)  # Windows rejects an existing destination.
-        else:
-            os.link(staged, destination)
+        publish_new(staged, destination)
     finally:
         staged.unlink(missing_ok=True)
+
+
+def write_bundle(destination: Path, payload: dict, objects: dict[str, bytes]) -> None:
+    """Publish a complete new file in the caller's private folder, without replacing one."""
+    with new_output(destination) as stream:
+        _write(stream, payload, objects)
 
 
 def _preflight(stream):
@@ -123,12 +149,22 @@ def _read(archive, count):
     return doc["state"], objects
 
 
-def read_bundle(source: Path) -> tuple[dict, dict[str, bytes]]:
-    """Verify archive integrity before passing state to the database validator."""
+def _read_stream(stream):
     try:
-        with source.open("rb") as stream:
-            count = _preflight(stream)
-            with ZipFile(stream) as archive:
-                return _read(archive, count)
+        count = _preflight(stream)
+        with ZipFile(stream) as archive:
+            return _read(archive, count)
     except (BadZipFile, EOFError, NotImplementedError, struct.error) as exc:
         raise ValueError("Corrupt or unsupported consolidated archive") from exc
+
+
+def read_bundle_bytes(raw: bytes) -> tuple[dict, dict[str, bytes]]:
+    """Use the same ZIP and object checks for an in-memory archive."""
+    with BytesIO(raw) as stream:
+        return _read_stream(stream)
+
+
+def read_bundle(source: Path) -> tuple[dict, dict[str, bytes]]:
+    """Verify archive integrity before passing state to the database validator."""
+    with source.open("rb") as stream:
+        return _read_stream(stream)
