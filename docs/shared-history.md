@@ -24,7 +24,7 @@ python -B -S -m unittest tests/test_shared_manifest.py tests/test_shared_history
 | [Separate custody](sync-custody.md) | Replace the Mac coordinator on Windows using three processes. Reject nine combinations of missing or inconsistent inputs. | [Rolling back all evidence](custody-windows.md) can revive access. Independent operators and a durable source of current permissions remain open. |
 | [Profile access](sync-permissions.md) | Narrow a grant without changing the key. Restore pre-change history under current restrictions. | Verify current permissions independently of the operator. |
 | [Lost client](sync-recovery.md) | Resume an encrypted queue on a fresh installation after revoking the lost enrollment. | [Windows restored a queue](sync-transfer.md#first-mac-to-windows-transfer). [Mac recovered an unsent edit from the Surface](sync-loss.md#mac-and-surface-result) after a conflicting review. Test independent custody next. |
-| [Family Coach dashboard](family-dashboard.md#try-it-without-family-data) | Trace totals to evidence and append a reviewed local correction. | [Scoped reads](scoped-dashboard.md#first-mac-to-windows-trial) and [two offline reviewers](sync-conflict.md#mac-to-windows-confirmation) passed on Mac and Windows. Status history across restarts remains open. |
+| [Family Coach dashboard](family-dashboard.md#try-it-without-family-data) | Trace totals to evidence and append a reviewed local correction. | [Scoped reads](scoped-dashboard.md#first-mac-to-windows-trial) and [two offline reviewers](sync-conflict.md#mac-to-windows-confirmation) passed on Mac and Windows. The [synthetic service trial](sync-service.md#restricted-reader-after-review) adds restart and delivery checks. |
 
 The examples use invented data. The importer also accepts explicit local files and can create a persistent database. Capture formats have not changed. Only synthetic clients enroll in the lab. No example starts a network service.
 
@@ -134,7 +134,7 @@ The [desktop dashboard](family-dashboard.md) filters a complete local collection
 
 Do not give this file to a reader who may see only one profile. Filters only affect the display. The [restricted prototype](scoped-dashboard.md) receives only permitted sessions and builds its filters and details from them. It has no export or correction controls. The [full local review flow](family-dashboard.md#review-one-session-in-family-coach) preserves earlier decisions in the selected database. There is no automatic upload of that file.
 
-The [journal demo](sync-conflict.md) binds the review dialog to a synthetic full client instead. A single transaction appends a decision and queues it for explicit sync. Competing decisions remain visible until a reviewer supersedes both. The pending queue survives a journal reopen. The [last successful sync and verified backup](sync-status.md) are known only for the open client session. See [#16](https://github.com/qayshp/hum-local/issues/16).
+The [journal demo](sync-conflict.md) binds the review dialog to a synthetic full client instead. A single transaction appends a decision and queues it for explicit sync. Competing decisions remain visible until a reviewer supersedes both. The pending queue survives a journal reopen. The demo shows sync and backup evidence for the current session by default. Synthetic full clients can opt into [rechecking that evidence after restart](sync-status.md#recheck-status-after-restarting). See [#16](https://github.com/qayshp/hum-local/issues/16).
 
 ### Independent recovery
 

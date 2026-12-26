@@ -20,6 +20,14 @@ python -B -m hum_local.sync_trial --service-only --gui --windows-ssh test-host h
 
 The [driver](../hum_local/sync_service_trial.py) interrupts the first capture upload, reopens the service, checks the offset, repeats a chunk and completes twice. No partial history should appear. The [two reviewers](sync-conflict.md) then edit offline from revision four. B's upload commits at five, the reply is lost and a successor takes over. The old service must be denied live and on reopen. A uploads and B retries. Require one dispute at six, an explicit review citing both decisions at seven, equal journal, projection, portable ZIP and dashboard hashes, and no pending edits. The final dashboard must match the starting dashboard.
 
+### Restricted reader after review
+
+The same command now continues after seven with a fresh Windows or local B process. It receives only a dashboard for the second person. A fresh full client A pulls the confirmed journal, disables sharing and queues an unassignment. It verifies a backup while that correction is pending. Reopen A and require the same [local status](sync-status.md#recheck-status-after-restarting) with one pending edit, a known sync time and a verified backup.
+
+The [independent Windows control](publication-windows.md) could still read from an obsolete host if it trusted only its local files. To check the actual service during a read, the driver changes the active writer after rendering B's next dashboard. Authorization must fail before release, and the viewer must clear even though history and grants did not change. Fetching again from the new coordinator should show the same scored session.
+
+During the next refresh, A submits the unassignment. The viewer must clear again, then show zero sessions on a fresh request. A reaches revision eight with no pending work and a stale backup. The full reviewers' matched evidence at seven belongs to the earlier stage. B has no full journal in this last process.
+
 ## Which changes survive
 
 Each service root holds a writer ID, upload staging database and private generation directories. A generation contains a history journal and permission database. A separate SQLite file outside that root selects **one** active generation. Its decision binds collection, writer, writer generation (epoch), history revision and digest, and permission revision and digest. A grant can change without a single history event. Disposable enrollment keys stay with the operator outside these stores.
@@ -71,7 +79,7 @@ The final two sessions retained three receipts and the single 8% score. Both cli
 
 ### Regression checks
 
-A clean Mac archive passed 697 tests without skips on CPython 3.14.11. The 33 focused checks above and Tk run passed on Mac 3.11.18 and 3.14.11 with warnings treated as errors. All four abrupt worker exits preserved the expected side of the commit. The upload and its retry produced one accepted operation. A committed revocation still prevented sync and reads with the old key.
+At `14d4ae1`, a clean Mac archive passed 697 tests without skips on CPython 3.14.11. The 33 focused checks then present and the Tk run passed on Mac 3.11.18 and 3.14.11 with warnings treated as errors. All four abrupt worker exits preserved the expected side of the commit. The upload and its retry produced one accepted operation. A committed revocation still prevented sync and reads with the old key.
 
 Review reproduced a takeover that could retire the working host after the successor lost its writer file or staging database. The replacement must now verify both before publication. A separate test advanced the clock after assembly. An expired upload could publish while its grant was still valid. The final decision now requires the same unexpired token. The [service tests](../tests/test_sync_service.py) also cover a permission change during staging, a competing writer, revocation after commit, a reassignment during dashboard rendering and incomplete conflict review.
 

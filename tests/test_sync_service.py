@@ -77,6 +77,42 @@ class HouseholdTests(TestCase):
         self.a.sync(current, self.ka)
         self.assertEqual(current.head().revision, 4)
 
+    def test_takeover_during_restricted_read_discards_rendered_response(self):
+        self.service.restrict("B", {lab.SECOND_PERSON})
+        before = self.service.head()
+        destination = self.base / "successor"
+
+        def move(stage):
+            self.assertEqual(stage, "rendered")
+            self.service.takeover(destination)
+
+        with self.assertRaises(PermissionError):
+            query(self.restart(move).query, "B", self.kb, "dashboard")
+        successor = Service(destination, self.authority, self.keys)
+        after = successor.head()
+        self.assertEqual((after.history, after.policy), (before.history, before.policy))
+        self.assertEqual(after.epoch, before.epoch + 1)
+        self.assertEqual(len(decode(query(successor.query, "B", self.kb, "dashboard")).records), 1)
+
+    def test_takeover_cannot_overwrite_a_concurrent_revocation(self):
+        before = self.service.head()
+        destination = self.base / "proposed"
+        keys = dict(self.keys)
+
+        def revoke(stage):
+            self.assertEqual(stage, "staged")
+            self.service.revoke("B")
+
+        with self.assertRaises(PermissionError):
+            self.restart(revoke).takeover(destination)
+        with self.assertRaises(PermissionError):
+            Service(destination, self.authority, keys)
+        surviving = Service(self.root, self.authority, keys)
+        self.assertEqual(surviving.head().epoch, before.epoch)
+        self.assertEqual(surviving.head().policy_revision, before.policy_revision + 1)
+        with self.assertRaises(PermissionError):
+            query(surviving.query, "B", self.kb, "dashboard")
+
     def test_no_storage_growth_on_denied_reads_writes_or_duplicate_exchanges(self):
         contents = set(self.root.iterdir())
         self.a.sync(self.service, self.ka)
@@ -258,6 +294,9 @@ class ServiceTrialTests(TestCase):
         self.assertEqual(trial["policy_revision"], 2)
         self.assertTrue(trial["upload_resumed"] and trial["stale_writer_denied"])
         self.assertEqual(trial["missed_reply_revision"], 5)
+        self.assertEqual(trial["delivery"], dict(visible=[1, 1, 0], cleared=2, epoch=3, revision=8,
+                                                pending_before=1, pending_after=0,
+                                                backup_before="verified", backup_after="stale"))
         for stage, revision, counts in (("baseline", 4, [1, 1]), ("conflict", 6, [1, 0]),
                                         ("resolved", 7, [1, 1])):
             self.assertEqual(trial[stage]["revision"], revision)
