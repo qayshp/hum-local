@@ -35,6 +35,8 @@ The [wire module](../hum_local/sync_http_wire.py) accepts a bounded subset of HT
 
 A dashboard ticket lasts ten seconds. A newer request replaces the prior ticket for that device. A stale ticket cannot consume a newer one. If the decision changes during the delay, discard the ticket and request a fresh view. The service cannot retract rows already delivered.
 
+The [Surface queued reader](fresh-view-windows.md) can call `Remote.query`. A Mac integration test holds its first *completed* HTTP reply, reassigns a recording, then confirms that the second HTTP request returns an empty current view. This extends the Surface's direct-service check to the transport. If authorization changes after the second reply, a display can still race that change. The reader's five-second age check begins after the second request completes, so it does not bound a blocked network call. A bounded total wait and overlapping refreshes remain open.
+
 ## Recovery and limits
 
 - A lost enrollment reply requires a local operator to revoke the original grant before issuing `Gateway.invite(phone, profiles=scope, replace=True)`. Replacement may keep or narrow that scope. Unused invitations and dashboard tickets expire on gateway restart.
@@ -42,3 +44,11 @@ A dashboard ticket lasts ten seconds. A newer request replaces the prior ticket 
 - The test restricts capture files to the two synthetic exports. Original bytes travel separately over HTTP and are retained inline in the committed lab journal. Staged synthetic originals and SQLite stores are plaintext locally. Keep temporary folders private. Clean up only identified disposable trial directories if a forced interruption leaves files.
 - The listener is local and serialized. Other local processes can reach its port. HTTP framing, paths, synthetic device labels, sizes and timing are visible. This trial has no TLS, platform keystore, durable invitation registry, general replay ledger or public deployment. Keep it isolated. A live pilot requires independent approval and further design.
 - Full history replies retain the lab size limits. Paged changes, checkpoint expiry, arbitrary objects and an always-on host remain [design work](household-service.md#proposed-service-api). Separate Mac and Windows loopback runs do not send HTTP across the two machines.
+
+## Verification
+
+On December 27, 2026, a clean Git archive of `98bb84f` passed 27 focused HTTP tests with warnings treated as errors on macOS 27.3 ARM64 using CPython 3.11.18 and 3.14.11. Each version also ran the four-process driver from that archive. Both retained 517 uploaded bytes across the first restart, recovered the lost acknowledgement at revision five, found one conflict and resolved it at revision seven. After revocation, B kept one local pending edit and had no HTTP access. All inputs were fictional. The local service was stopped after each run.
+
+The same clean Mac archive passed all 789 Python tests on CPython 3.14.11 with warnings treated as errors. The first full run had 13 path-equality failures because macOS exposed the temporary directory as both `/var` and `/private/var`. Rerunning with `TMPDIR` set to that folder's physical path resolved all 13. This was a test environment path mismatch, with no source change between runs.
+
+The same Git archive was checked by SHA-256 before extraction into a new Windows workspace. On Windows 11 ARM64 with CPython 3.12.10, 98 selected HTTP, fresh-view, retained-recovery, service, upload, status, delivery and publication tests passed with warnings treated as errors. The four-process driver independently returned the same 517-byte resumption, revision-five lost acknowledgement, one dispute, revision-seven resolution and one offline pending edit after revocation. Both platform runs used local loopback only. They did not exchange HTTP across computers or test actual household data.

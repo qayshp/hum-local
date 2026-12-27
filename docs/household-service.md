@@ -1,8 +1,8 @@
 # A permanent household sync service
 
-**Implementation checkpoint.** The [in-process adapter and synthetic rehearsal](sync-service.md) now exercise a separate decision store, resumable requests, revocation and coordinator takeover. The network routes, production identities and deployment below remain proposals.
+**Implementation checkpoint, December 27, 2026.** The [in-process adapter](sync-service.md) exercises a separate decision store, resumable requests, revocation and coordinator takeover. A [temporary loopback HTTP trial](sync-http.md) exercises two fictional clients through four successive service processes on one computer. The [Windows queued-view control](fresh-view-windows.md) and [Windows retained-input recovery control](retained-windows.md) add independent evidence. The routes below describe a larger protocol than the implemented HTTP subset. Production identities and deployment remain proposals.
 
-**Design proposal, December 26, 2026.** Keep brushing, coaching, local history and export available without an account or a reachable server. Let a household opt in to one private coordinator. Start with two desktop clients and invented data. The [current experiments](shared-history.md#try-the-prototypes) run without a permanent service. The routes and operating rules below are proposed, with hosting and household policy still open.
+**Design proposal, December 26, 2026.** Keep brushing, coaching, local history and export available without an account or a reachable server. Let a household opt in to one private coordinator. Start with two desktop clients and invented data. The [current experiments](shared-history.md#try-the-prototypes) run without a permanent service. Full protocol, hosting and household policy remain open.
 
 ## Where the data lives
 
@@ -30,7 +30,7 @@ Bind a restricted response to both the permission revision and the history head.
 
 ## Proposed service API
 
-Use a distinct protocol under `/v1`. The [lab envelopes](sync-lab.md#exchange-version-1) remain test inputs. Require bounded, strictly validated JSON metadata, reject duplicate fields and unsupported versions, and correlate each reply with its request ID and enrollment. Derive household scope from the grant. Negotiate limits before upload.
+Use a distinct protocol under `/v1`. The [loopback subset](sync-http.md#implemented-http-subset) implements enrollment, bounded uploads and downloads, changes and restricted dashboard reads with fictional identities. The [lab envelopes](sync-lab.md#exchange-version-1) remain test inputs. Require bounded, strictly validated JSON metadata, reject duplicate fields and unsupported versions, and correlate each reply with its request ID and enrollment. Derive household scope from the grant. Negotiate limits before upload in a future full protocol.
 
 | Route | Contract |
 | --- | --- |
@@ -76,9 +76,9 @@ For a replacement full client, require a verified nonempty common prefix and a c
 
 | Work | Synthetic acceptance test |
 | --- | --- |
-| [#15 · Exchange](https://github.com/qayshp/hum-local/issues/15) | The [adapter trial](sync-service.md#mac-and-surface-result) covered a bounded request, lost reply, replacement and convergence. Next separate originals from metadata, interrupt individual object transfers and expire a cursor. Verify complete, authorized objects before advancing the cursor and preserve edits queued during recovery. |
-| [#16 · Status](https://github.com/qayshp/hum-local/issues/16) | [Local journal status](sync-status.md) can now persist and recheck synthetic sync and backup evidence. Keep independent restore dates separate. Test delayed delivery after a service reply has already been queued. Require a fresh authorized projection before display. |
-| [#17 · Recovery](https://github.com/qayshp/hum-local/issues/17) | With the original host unavailable, omit or roll back each input in turn. Require refusal before sharing. Include the loss of the independent record and an old host returning. Restore current inputs, replay one pending conflict across a lost reply and verify all four hashes and continued revocation. Repeat across an upgrade. |
+| [#15 · Exchange](https://github.com/qayshp/hum-local/issues/15) | The [loopback trial](sync-http.md) separates originals from edit metadata, resumes interrupted transfers, checks complete authorized objects before advancing a cursor and reconciles offline edits after lost replies. Next expire a cursor, page a fixed history head and verify checkpoint recovery and queued edits. |
+| [#16 · Status](https://github.com/qayshp/hum-local/issues/16) | [Local journal status](sync-status.md) persists and rechecks synthetic sync and backup evidence. [Windows controls](fresh-view-windows.md) reproduced and suppressed a stale queued reply. A Mac HTTP test now invokes that reader after a delivered HTTP reply becomes stale. Next test a delayed second HTTP response, overlapping refreshes and the actual window through the loopback adapter. Keep independent restore dates separate. |
+| [#17 · Recovery](https://github.com/qayshp/hum-local/issues/17) | The [Windows retained-input control](retained-windows.md) removed the original coordinator store and rejected twelve missing or outdated input combinations before replacing it. It used one Windows login and a test-only adapter. Next repeat on an independent host across a schema upgrade with separately held custody, a pending upload and an obsolete writer returning. Verify current permissions, four hashes and one accepted correction after a lost reply. |
 
 For migration, import copies of [portable exports](consolidation.md#what-each-input-means) into an empty local store. Review provenance and compare export and restore before explicit sharing. A ZIP cannot resume a journal. Never promote lab keys or enrollments. Keep mobile file exchange available until each client passes offline, permission and recovery checks.
 

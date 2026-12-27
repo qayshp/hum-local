@@ -2,6 +2,8 @@
 
 The [service adapter](../hum_local/sync_service.py) implements the first local part of the [household design](household-service.md). Two full reviewers can sync invented records and a restricted viewer can request a current dashboard. The service keeps its state across calls and process exits. The rehearsal owns temporary stores and removes them when finished. It starts no listener and accepts no household data paths.
 
+For the separate temporary listener and two clients exchanging the same synthetic history over HTTP on one computer, see the [loopback trial](sync-http.md).
+
 ## Repeat the checks
 
 From a clean source checkout use Python 3.11+ and the [recovery-drill extra](../CONTRIBUTING.md#component-checks). Only the last two examples require Tk and a display. Keep the worker pipes private.
