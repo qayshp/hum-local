@@ -1,4 +1,4 @@
-"""Temporary SQLite staging for encrypted requests in the synthetic household lab."""
+"""Temporary SQLite staging for lab requests and synthetic original files."""
 
 from contextlib import closing, contextmanager
 from hashlib import sha256
@@ -66,12 +66,19 @@ class Uploads:
             if self._authorize is not None:
                 self._authorize()  # A lock wait may have outlasted the grant.
 
-    def begin(self, owner: str, size: int, digest: str) -> str:
+    def begin(self, owner: str, size: int, digest: str, reuse=False) -> str:
         _check(_hex(owner) and type(size) is int and 0 < size <= _MAX_MESSAGE and _hex(digest),
                "Invalid upload declaration")
         with self._transaction(write=True) as db:
             now = int(time.time())
             db.execute("DELETE FROM uploads WHERE created <= ?", (now - _LIFETIME,))
+            if reuse:
+                row = db.execute(
+                    "SELECT id FROM uploads WHERE owner=? AND size=? AND digest=? AND created<=? "
+                    "ORDER BY created DESC LIMIT 1", (owner, size, digest, now)).fetchone()
+                if row:
+                    self._lookup(db, owner, row[0])
+                    return row[0]
             count, total = db.execute("SELECT count(*), coalesce(sum(size), 0) FROM uploads").fetchone()
             _check(count < _MAX_UPLOADS and total + size <= _MAX_BYTES, "Upload quota reached")
             upload_id = secrets.token_hex(32)

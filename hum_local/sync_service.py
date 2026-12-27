@@ -225,7 +225,7 @@ class Service:
             folder.rename(self.root / generation)
             return old, new, keys, result
 
-    def _change(self, action, phone, *args, upload=None, **kwargs):
+    def _change(self, action, phone, *args, upload=None, originals=(), **kwargs):
         old, new, keys, result = self._stage(action, phone, *args, **kwargs)
         changed = new != old
         if changed:
@@ -238,6 +238,11 @@ class Service:
                         key, uid = upload
                         stored = self._transfer(current, old, phone, key, "complete", uid)
                         _require(compare_digest(stored, args[0]))
+                    # A detached transfer may expire or change while its
+                    # reassembled request is staged. Check again at publication.
+                    for key, uid, original in originals:
+                        stored = self._transfer(current, old, phone, key, "complete", uid)
+                        _require(compare_digest(stored, original))
                 if action != "revoke":
                     candidate._access(phone)
                 if changed:
@@ -270,6 +275,27 @@ class Service:
     def exchange(self, phone, token):
         return self._change("exchange", phone, token)
 
+    def exchange_originals(self, phone, key, request, uploads):
+        """Reassemble detached synthetic captures before applying the lab validators."""
+        from .sync_http_objects import join
+
+        lab._fields(request, "nonce cursor prefix pending")
+        retained = {}
+
+        def load(ref):
+            digest = ref["sha256"]
+            lab._check(digest in uploads and digest not in retained, "Missing or repeated upload")
+            uid = uploads[digest]
+            raw = self._upload(phone, key, "complete", uid)
+            retained[digest] = (key, uid, raw)
+            return raw
+
+        lab._check(type(uploads) is dict and len(uploads) <= 1, "Invalid synthetic upload set")
+        join(request["pending"], load)
+        lab._check(uploads.keys() == retained.keys(), "Unreferenced upload")
+        token = lab._encrypt(key, "request", phone, **request)
+        return self._change("exchange", phone, token, originals=tuple(retained.values()))
+
     def query(self, phone, token):
         with self._locked() as (_, head, relay):
             key, profiles = relay._access(phone)
@@ -296,8 +322,8 @@ class Service:
         with self._locked() as (_, head, relay):
             return self._transfer(relay, head, phone, key, action, *args)
 
-    def begin(self, phone, key, size, digest):
-        return self._upload(phone, key, "begin", size, digest)
+    def begin(self, phone, key, size, digest, *, reuse=False):
+        return self._upload(phone, key, "begin", size, digest, reuse)
 
     def offset(self, phone, key, upload_id):
         return self._upload(phone, key, "offset", upload_id)
