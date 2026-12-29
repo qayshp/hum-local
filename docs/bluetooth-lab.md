@@ -49,10 +49,10 @@ The [Core Bluetooth experiment](../tools/bluetooth-lab/HumLab.swift) uses the sa
 
 **Check the central without a radio.** With Python 3.11+ and Bleak, run `python -B -Werror -m unittest tests/test_bluetooth_lab.py`. The [four synthetic tests](../tests/test_bluetooth_lab.py) passed on Windows 11 ARM64 with Python 3.12.10 and Bleak 3.1.0 on December 29. They check controller isolation, unique selection, rejection of a wrong marker and five simulated connections through both reads. Review found that the initial Swift fixture could forget the marker when the client dropped its last subscription between counting files and observing the motor. The peripheral now remembers it for the bounded run. The client still verifies it on every link.
 
-**Build only.** From a checkout on Apple Silicon with Python 3.11+ and Swift 6 command line tools, choose an unused directory outside the checkout. The [local builder](../tools/bluetooth-lab/build_macos.py) checks the fixture, compiles the app and verifies an ad hoc signature. No SSH setup, developer account, app launch or Bluetooth access is needed.
+**Build only.** From a checkout on Apple Silicon with [Python 3.11+](../CONTRIBUTING.md#establish-a-baseline) and Swift 6 command line tools, choose an unused directory outside the checkout. The [local builder](../tools/bluetooth-lab/build_macos.py) checks the fixture, compiles the app and verifies an ad hoc signature. No SSH setup, developer account, app launch or Bluetooth access is needed.
 
 ```sh
-python3 -B -S tools/bluetooth-lab/build_macos.py "$TMPDIR/hum-s4f2-build"
+python -B -S tools/bluetooth-lab/build_macos.py "$TMPDIR/hum-s4f2-build"
 ```
 
 The original December 3, 2026 trial on macOS 27.2.1 stopped at undecided Bluetooth permission before any confirmed advertisement. Distance was never tested. On December 29 the recovered builder and source based on `770ca4b` passed compilation with warnings as errors, signature verification and a byte comparison of the embedded recording on macOS 27.3 ARM64 with Swift 6.4.4 and Python 3.14.8. The app was not launched.

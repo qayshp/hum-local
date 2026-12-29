@@ -273,11 +273,11 @@ Watch sessions appear as **Unassigned** until you add an explicit mapping for th
 
 ### Repeat the native Watch comparison
 
-First run the [synthetic SQLite checks](../tests/test_watch_history.py) on any supported desktop. On macOS with Swift command line tools, the second command compiles the [native writer](../tools/watch-lab/WatchFixture.swift) without loading a model.
+First run the [synthetic SQLite checks](../tests/test_watch_history.py) on any supported desktop. On macOS with Swift command line tools, the second command compiles the [native writer](../tools/watch-lab/WatchFixture.swift) without loading a model. Use the [same Python 3.11+ interpreter](../CONTRIBUTING.md#establish-a-baseline) for both commands. Even the build-only check imports `hashlib.file_digest`, which the test Mac's system Python 3.9 lacks.
 
 ```sh
 python -B -S -Werror -m unittest tests/test_watch_history.py
-python3 -B -S tools/watch-lab/verify.py --build-only
+python -B -S tools/watch-lab/verify.py --build-only
 ```
 
 To repeat the original comparison, the archive holder can run the [comparison tool](../tools/watch-lab/verify.py) locally with `--ipa /path/to/ColgateConnect-2.20.0.ipa` instead of `--build-only`. It requires the exact [recorded build 69065](../evidence/ios-archives.json) and checks its SHA-256 before reading the three Watch models. Keep the licensed archive private. A different delivery of the same version may have a different digest. There is no need for a Watch, account login or personal database.
