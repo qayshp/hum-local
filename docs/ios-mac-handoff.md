@@ -50,6 +50,8 @@ python -m hum_local.ios_history_report \
 
 The command above leaves people unassigned. To label them, first [check the profile links](ios-local-history.md#review-profile-links-before-assigning-history) and create a [private roster](ios-local-history.md#combine-iphone-rows-with-local-brush-history). Use `--roster "$private_dir/family-roster.json"` and a new output filename. In the roster, use the export path relative to that roster, such as `recovery-1/iphone-brushings.jsonl`. Reimporting the report from the same source refreshes the assignments in Hum Coach.
 
+For activity labels, check the original JSON Lines export for `game` before repeating recovery. The [activity code guide](ios-local-history.md#activity-codes) explains how to handle older exports without double-counting sessions. The [guided and offline comparison](family-dashboard.md#compare-guided-and-offline-brushing) is available in the current desktop dashboard. Hum Coach for iPhone filters the report by person.
+
 ## Other sources and what they preserve
 
 | Source | What it can preserve |

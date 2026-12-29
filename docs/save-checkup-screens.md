@@ -24,10 +24,13 @@ Use **Open source → Check-up archive** to return to an archive. Select a sessi
 
 ## Include check-ups in a family report
 
+From a [current checkout](../README.md#python-quick-start), export the check-ups alone or combine them with local captures and an iPhone export. Choose new filenames in an existing private folder. For Windows preview 2, follow the [packaged export steps](windows-quickstart.md#capture-and-export-from-powershell).
+
 ```sh
-python -m hum_local.timeline --checkups private/colgate-checkups.sqlite3 > private/checkups.csv
+python -m hum_local.timeline --checkups private/colgate-checkups.sqlite3 --output private/checkups.csv
 python -m hum_local.timeline captures --roster private/family-roster.json \
-  --checkups private/colgate-checkups.sqlite3 --ios-realm private/iphone-brushings.jsonl > private/family-history.csv
+  --checkups private/colgate-checkups.sqlite3 --ios-realm private/iphone-brushings.jsonl \
+  --output private/family-history.csv
 ```
 
 The CSV keeps the display duration, coverage, session date, person and image count in `checkup_*` columns. Dates and times without a known offset stay as entered. The combined timeline lists these after rows with known timestamps. Each check-up stays separate from brush captures, Apple Health intervals and app database rows. The CSV references the archive and row number. Keep the SQLite file to retain the images. [Family timeline](../README.md#keep-a-family-timeline)

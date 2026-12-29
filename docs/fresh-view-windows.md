@@ -65,8 +65,4 @@ request is an experimental cutoff measured with a monotonic clock through
 decoding. It cannot cancel blocked I/O, guarantee current access or clear a
 snapshot already on screen. Refresh remains explicit.
 
-Next, exercise the same ordering through the loopback transport, including
-a delayed second response and an overlapping refresh. Require the latest
-authorized request to win, bound the network wait and prevent a late result
-from repopulating a cleared window. No HTTP service, device or account is
-needed for the checks above.
+The [loopback trial](sync-http.md#verification) later tested reassignment after a completed first HTTP reply. Next delay the second response and overlap two refreshes in the window. Require the latest authorized request to win, bound the whole wait and prevent a late result from repopulating a cleared window. The direct Windows checks above require no HTTP service, device or account.

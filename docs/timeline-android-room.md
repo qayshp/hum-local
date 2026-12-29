@@ -4,8 +4,11 @@ Start here if you already have an authorized copy of Colgate Connect data. This 
 
 In **History.cmd → Open source → Android database or export**, choose a consistent copy of `com.kolibree.sdkws.db`, `kolibree-room-db`, or an existing Room JSON Lines export. Keep a matching `-wal` or `-journal` beside the database when available. The reader works from a temporary snapshot of those files. Select a row and choose **View surface times** for its decoded measurements. [Recover rows from a saved Android database](export-fields.md#recover-rows-from-a-saved-android-database)
 
+From a [current checkout](../README.md#python-quick-start), choose a new CSV filename in an existing private folder. For Windows preview 2, follow the [packaged export steps](windows-quickstart.md#capture-and-export-from-powershell).
+
 ```sh
-python -m hum_local.timeline captures --roster private/family-roster.json --android-room private/com.kolibree.sdkws.db > private/family-history.csv
+python -m hum_local.timeline captures --roster private/family-roster.json \
+  --android-room private/com.kolibree.sdkws.db --output private/android-timeline.csv
 ```
 
 Repeat `--android-room` to include more than one database or JSON Lines export. The combined view is chronological and retains one row per source brushing. The `file` and `room_row_id` columns record the original location. JSON Lines inputs also populate `source_line`. Copies and similar sessions in different sources remain distinct. Earlier capture-only commands keep their original columns and order.

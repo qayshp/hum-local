@@ -121,3 +121,52 @@ final class CoachUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: timeout), .completed)
     }
 }
+
+#if HUM_SUMMARY_FIXTURE && targetEnvironment(simulator)
+// tools/verify_recovered_summary.py supplies the saved report in a new simulator.
+final class RecoveredSummaryTests: XCTestCase {
+    func testVisibleSelectionSummary() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+
+        func tap(_ button: XCUIElement) {
+            XCTAssertTrue(button.waitForExistence(timeout: 10))
+            button.tap()
+        }
+        tap(app.buttons["history-button"])
+        tap(app.buttons["recovered-history-link"])
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic summary.jsonl")).firstMatch)
+
+        func expect(_ id: String, _ value: String) {
+            let row = app.descendants(matching: .any).matching(identifier: id).firstMatch
+            let matches = NSPredicate { candidate, _ in
+                guard let element = candidate as? XCUIElement, element.exists else { return false }
+                let text = [element.label, element.value as? String ?? ""].joined(separator: " ")
+                return text.split(separator: ",").contains { $0.trimmingCharacters(in: .whitespaces) == value }
+            }
+            let ready = XCTNSPredicateExpectation(predicate: matches, object: row)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, "\(id) expected \(value)")
+            XCTAssertFalse(row.frame.isEmpty)
+            XCTAssertTrue(app.frame.intersects(row.frame))
+        }
+
+        let filter = app.buttons["recovered-history-person-filter"]
+        for (person, count, dates, measured) in [
+            ("Aspen", "2", "2026-01-01 to 2026-01-03", "1"),
+            ("Birch", "1", "2026-01-15", "1"),
+            ("Cedar", "1", "Unavailable", "0"),
+            ("Maple", "1", "2026-02-01", "0"),
+            ("Unassigned", "1", "2026-01-07", "1"),
+            ("All", "6", "2026-01-01 to 2026-02-01", "3")
+        ] {
+            tap(filter)
+            tap(app.buttons[person])
+            expect("recovered-history-session-count", count)
+            expect("recovered-history-date-range", dates)
+            expect("recovered-history-surface-session-count", measured)
+        }
+    }
+}
+#endif
