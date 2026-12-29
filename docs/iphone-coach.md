@@ -153,15 +153,16 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
 
 ### Repeat the recovered summary check
 
-A local December 12 simulator experiment checked a private report against its expected people. The reusable [UI test](../ios/HumCoachUITests/CoachUITests.swift) uses invented expectations and [six synthetic records](../tools/verify_recovered_summary.py). From the root on a Mac with Python 3.11+, Xcode and an iOS Simulator runtime supporting iPhone 16 Pro, run
+A local December 12 simulator experiment checked a private report against its expected people. The reusable [UI test](../ios/HumCoachUITests/CoachUITests.swift) uses invented expectations and [six synthetic records](../tools/verify_recovered_summary.py). From the root on a Mac with Xcode and an iOS Simulator runtime supporting iPhone 16 Pro, use [Python 3.11 or newer](../CONTRIBUTING.md#establish-a-baseline). Check the version first. The system `python3` on the test Mac was 3.9.6, so the test used `python3.14`.
 
 ```sh
-python3 -B -S tools/verify_recovered_summary.py
+python --version
+python -B -S tools/verify_recovered_summary.py
 ```
 
 The runner creates a new simulator, builds from source with `HUM_SUMMARY_FIXTURE`, installs only there and stages a saved report in that app's empty container. It requires one passing test and removes the simulator it created on exit. The standard test command above leaves this experiment out. The test opens the saved report, then checks the session count, date range and measured-session count for four people, **Unassigned** and **All**. The combined result must show six sessions from January 1 through February 1, 2026, three with measurements. A zero measurement counts. A missing date stays unavailable. An assigned day takes precedence over a different creation date.
 
-On December 29, 2026 the new test passed on macOS 27.3 arm64, Python 3.14.8 and Xcode 27.3 with iOS 27.3, based on `770ca4b`. This checks the saved report view. It does not exercise the Files picker, backup decryption or a physical phone. The earlier real report and its expectations remain private.
+On December 29, 2026 the new test passed on macOS 27.3 arm64, Python 3.14.8 and Xcode 27.3 with iOS 27.3 using the files committed in `5b05f58`. This checks the saved report view. It does not exercise the Files picker, backup decryption or a physical phone. The earlier real report and its expectations remain private.
 
 ### Earlier verification
 
