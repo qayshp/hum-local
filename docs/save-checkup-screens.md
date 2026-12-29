@@ -22,6 +22,20 @@ Enter the person and only the values you can confirm from the screen. Leave unce
 
 Use **Open source → Check-up archive** to return to an archive. Select a session to see its saved values, then use **Save original screenshot** to retrieve the file. For a session with several views, **Save original screenshots (.zip)** exports them together. Keep the SQLite archive in a private folder since it holds both the family entries and the originals.
 
+### Optional Mac transcription experiment
+
+The [text recognition sample](../tools/checkup_text.swift) preserves a Mac helper used for local image research. From the repository root on macOS with Xcode and Apple Vision available, try an invented label first.
+
+```sh
+xcrun swift tools/checkup_text.swift --demo
+```
+
+Expect two coordinates and `Practice session`. For an authorized saved copy, substitute `--image "/path/to/copy.png"` for `--demo` in a **private terminal**. The tool prints the center of each recognized line as fractions from the left and top, followed by its best text guess. Terminal history, logs and output can contain personal information. Compare each value to the image yourself. The tool does not change the archive or extract scores from colors.
+
+On December 29, 2026 on macOS 27.3 arm64 with Swift 6.4.4, Vision initially failed to recognize the demo and a generated PNG. The cause is unknown. Both commands then returned the expected label with the same coordinates on the unchanged sample. The PNG digest stayed fixed and a missing file was rejected. This checks the workflow on a clean label only. If the demo fails or a reading is uncertain, use the [manual workflow](#keep-the-originals-and-the-displayed-values-together).
+
+A separate [Android Journal experiment](export-fields.md#history-observed-in-the-mac-guest) used a local script to compare calendar dates, saved screen descriptions and screenshot checksums before staging check-ups with the [archive module](../hum_local/checkups.py). Those assumptions were specific to one guest's screen layout and local files. No general calendar import or complete account history was established. Keep the original views alongside any transcription.
+
 ## Include check-ups in a family report
 
 From a [current checkout](../README.md#python-quick-start), export the check-ups alone or combine them with local captures and an iPhone export. Choose new filenames in an existing private folder. For Windows preview 2, follow the [packaged export steps](windows-quickstart.md#capture-and-export-from-powershell).
