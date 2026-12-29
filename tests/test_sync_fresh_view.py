@@ -1,5 +1,6 @@
 """Delay an encrypted dashboard after the service has finished authorizing it."""
 
+import gc
 from multiprocessing import get_context
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -228,6 +229,9 @@ class QueuedDashboardTests(TestCase):
             root = tk.Tk()
         except tk.TclError:
             self.skipTest("Tk display unavailable")
+        # Run after destroy on the Tk thread. Otherwise a later HTTP worker
+        # can collect cycles holding Tcl variables and abort the interpreter.
+        self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         root.withdraw()
         window = ScopedViewer(root, lambda: queued_dashboard(self.service.query, "B", self.key))

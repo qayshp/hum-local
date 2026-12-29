@@ -14,7 +14,9 @@ from test_file_transport import Brush
 from test_stored_file import fixture
 
 
-class TrialTests(IsolatedAsyncioTestCase):
+class TrialFixture:
+    """Scripted GATT connections shared by trial and virtual lab client tests."""
+
     def setUp(self):
         scratch = TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
@@ -70,6 +72,8 @@ class TrialTests(IsolatedAsyncioTestCase):
         client.start_notify = subscribe
         yield client
 
+
+class TrialTests(TrialFixture, IsolatedAsyncioTestCase):
     async def trial(self):
         with patch("hum_local.cli.monotonic", lambda: self.time):
             report = await run_trial("synthetic", self.output, observe_seconds=75, queue_wait=1,

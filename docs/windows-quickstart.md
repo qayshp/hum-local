@@ -202,6 +202,20 @@ To test an extracted package, run this from the matching source checkout with `$
 
 On Windows 11 ARM64, all ten combined-history tests passed for each [preview 2](https://github.com/qayshp/hum-local/releases/tag/v0.1.0-preview.2) ZIP at `4c41764`. The x64 package ran under emulation. Synthetic tests covered reopening source lists, changing rosters and exporting the correct original when two archives shared a receipt number.
 
+### Verify a Windows ZIP without running it
+
+Use [the offline verifier](https://github.com/qayshp/hum-local/blob/main/tools/verify_windows_bundle.py) in a Git checkout with Python 3.11+, the selected revision available locally and the original `.zip.sha256` beside the ZIP. This example assumes the [preview 2](https://github.com/qayshp/hum-local/releases/tag/v0.1.0-preview.2) ARM64 files are in the current user's Downloads folder. For the x64 ZIP, change both occurrences of `arm64` to `amd64`.
+
+```powershell
+$zip = Join-Path $HOME 'Downloads\hum-local-windows-arm64-iphone-recovery.zip'
+python -B -S tools/verify_windows_bundle.py $zip --revision v0.1.0-preview.2 --architecture arm64 --iphone-recovery
+python -B -S -Werror -m unittest tests/test_windows_bundle.py
+```
+
+For a basic bundle, omit `--iphone-recovery`. Supply the intended commit explicitly. The verifier compares the packaged Python module set, launchers, guide, dependency lists and selected recovery sources with Git, allowing Windows line endings. It checks the ZIP checksum, file integrity, build metadata, expected notices, executable architectures and common unwanted file types. ARM64 recovery packages use x64 Node and Realm. A matching checksum file alone cannot establish provenance. Compare the reported digest with an independent release record. This check does not execute the programs or audit every third-party file.
+
+**December 29, 2026.** On Windows 11 ARM64, CPython 3.12.10, the verifier based on `770ca4b` passed six synthetic tests. The four local recovery ZIPs for previews 1 and 2 matched their tags and GitHub's release digests. Two local basic builds matched `9d59353`. A separate ARM64 angle build matched the project files at `b99d713` with `--allow-unversioned`. That flag allows absent build metadata only. The comparison establishes a source match, not which commit produced the ZIP. None of the three basic builds was a GitHub release.
+
 ### Family Coach build checks
 
 **December 26, 2026 · angle guidance.** On the changes based on `75f20c8`, 32 focused coach and paired-capture tests passed on Windows 11 ARM64 with CPython 3.12.10. Both locally built basic ZIPs passed checksum and packaged angle source checks. Each extracted bundle passed 25 coach tests on bundled Python 3.14.10, native ARM64 and emulated x64. The ARM64 demo displayed all 16 timed targets and all five feedback states. The [synthetic tests](https://github.com/qayshp/hum-local/blob/main/tests/test_coach_angles.py) cover connection, pauses, stale cues, partial setup, cancellation, link loss and a failed stream stop. These runs used no physical handle. Next compare deliberate matches and mismatches against independent observations under [#18](https://github.com/qayshp/hum-local/issues/18).

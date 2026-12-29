@@ -21,7 +21,17 @@ python -m hum_local.coach_calibration private/calibration private/study.csv
 python tools/evaluate_hum_zones.py private/study.csv --personal
 ```
 
-These controls collect calibration and validation data. They do not score the child or estimate their coverage. The ordinary desktop coach still shows timed prompts.
+These controls collect observer labels for calibration and validation. Both selectors are limited to the four outer molar surfaces. Results from this recorder alone cannot validate all 16 prompts. Timed prompts and optional [HE1 angle feedback](angle-map.md) are separate practice modes.
+
+### Check the observer controls without hardware
+
+With the [base dependencies](../CONTRIBUTING.md#component-checks), Tk and a display, run the [desktop regression test](../tests/test_coach_calibration_window.py) from the checkout.
+
+```sh
+python -B -Werror -m unittest tests/test_coach_calibration_window.py
+```
+
+On December 29, 2026, the recovered experiment based on `770ca4b` passed on Windows 11 ARM64 with Python 3.12.10 and Tk 8.6. It drove the real controls against a fake brush and a five-second synthetic interval. All 250 marked samples kept **lower left outer molars** as observed and **upper right outer molars** as requested. The earlier unmarked sample stayed out. The index contained one trial and both subscriptions closed. This checks that labels survive the recording process. Testing whether angle feedback accepts a wrong surface still needs [independent observations](angle-map.md#repeat-without-a-brush).
 
 ## Label an existing capture
 

@@ -43,7 +43,21 @@ On December 4, a fresh left-hand run on Windows ARM64 with WSL repeated the full
 
 Bumble 0.0.236's local relay used the most recent random scan address as the source of data even after BlueZ used a public address to connect. The lab bridge takes the sender address from that virtual connection so the synthetic peripheral can receive the data. The change is confined to the virtual controller.
 
-In a separate MacBook test with the 604-byte fixture, Core Bluetooth reported that Bluetooth permission had yet to be decided. The app was stopped before it confirmed an advertisement. Physical radio timing, [access to successive physical files](android-ble.md#physical-he1-transfer-on-windows), live surface coverage and iPhone Bluetooth still need verification. [Bluetooth stack lab source](../tools/bluetooth-lab)
+## Optional Mac peripheral for a Windows central
+
+The [Core Bluetooth experiment](../tools/bluetooth-lab/HumLab.swift) uses the same 604-byte synthetic recording. It simulates the motor and one pending Classic file only. It has no raw motion stream or erase operation. Unlike the Linux virtual controller above, launching this peripheral for a trial uses a physical radio.
+
+**Check the central without a radio.** With Python 3.11+ and Bleak, run `python -B -Werror -m unittest tests/test_bluetooth_lab.py`. The [four synthetic tests](../tests/test_bluetooth_lab.py) passed on Windows 11 ARM64 with Python 3.12.10 and Bleak 3.1.0 on December 29. They check controller isolation, unique selection, rejection of a wrong marker and five simulated connections through both reads. Review found that the initial Swift fixture could forget the marker when the client dropped its last subscription between counting files and observing the motor. The peripheral now remembers it for the bounded run. The client still verifies it on every link.
+
+**Build only.** From a checkout on Apple Silicon with Python 3.11+ and Swift 6 command line tools, choose an unused directory outside the checkout. The [local builder](../tools/bluetooth-lab/build_macos.py) checks the fixture, compiles the app and verifies an ad hoc signature. No SSH setup, developer account, app launch or Bluetooth access is needed.
+
+```sh
+python3 -B -S tools/bluetooth-lab/build_macos.py "$TMPDIR/hum-s4f2-build"
+```
+
+The original December 3, 2026 trial on macOS 27.2.1 stopped at undecided Bluetooth permission before any confirmed advertisement. Distance was never tested. On December 29 the recovered builder and source based on `770ca4b` passed compilation with warnings as errors, signature verification and a byte comparison of the embedded recording on macOS 27.3 ARM64 with Swift 6.4.4 and Python 3.14.8. The app was not launched.
+
+**Pending radio check.** Only with explicit approval, run the built app on the Mac for a bounded interval with a new private log path. The arguments are `--advertise NEW_LOG_PATH SECONDS` (10–600 seconds). Wait for confirmed advertising of `HMS4F2`. Stop if permission or advertising is unresolved. On Windows use the [guarded client](../tools/bluetooth-lab/client.py) in motor-only mode. It requires a unique name and service match and an uncached read of the synthetic marker on every connection. The marker distinguishes the fixture from a brush, but provides no authentication. Expect 32 seconds running, one paused, three running, then two identical downloads with one record still pending. Those over-the-air results remain unverified, as do [successive physical files](android-ble.md#physical-he1-transfer-on-windows).
 
 ## Stock Android replay fixture
 

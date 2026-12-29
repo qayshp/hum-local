@@ -270,3 +270,16 @@ Watch sessions appear as **Unassigned** until you add an explicit mapping for th
   ]}
 ]}
 ```
+
+### Repeat the native Watch comparison
+
+First run the [synthetic SQLite checks](../tests/test_watch_history.py) on any supported desktop. On macOS with Swift command line tools, the second command compiles the [native writer](../tools/watch-lab/WatchFixture.swift) without loading a model.
+
+```sh
+python -B -S -Werror -m unittest tests/test_watch_history.py
+python3 -B -S tools/watch-lab/verify.py --build-only
+```
+
+To repeat the original comparison, the archive holder can run the [comparison tool](../tools/watch-lab/verify.py) locally with `--ipa /path/to/ColgateConnect-2.20.0.ipa` instead of `--build-only`. It requires the exact [recorded build 69065](../evidence/ios-archives.json) and checks its SHA-256 before reading the three Watch models. Keep the licensed archive private. A different delivery of the same version may have a different digest. There is no need for a Watch, account login or personal database.
+
+The tool creates temporary synthetic stores, checks a single checkpointed row against three with the matching WAL, compares native rows and Python exports including missing, empty and populated payloads, and verifies both input files stayed unchanged. On December 29, 2026, the recovered harness based on `770ca4b` compiled on macOS 27.3 ARM64 with Swift 6.4.4 and Python 3.14.8 and refused a deliberately incorrect archive. Six SQLite checks passed on Windows 11 ARM64 with Python 3.12.10. The nine-row result above belongs to the earlier experiment. The licensed-model run was not repeated in this pass.
