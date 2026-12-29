@@ -1,0 +1,44 @@
+# Where the experiments live
+
+**December 29, 2026.** This inventory compares the Mac, the Surface and GitHub at [`770ca4b`](https://github.com/qayshp/hum-local/commit/770ca4b76cef41acac7ebc876618a9991f4570a1), before the additions below. Use the [handoff](project-handoff.md) for current status and [open work](project-handoff.md#roadmap). Recheck [live references](../CONTRIBUTING.md#establish-a-baseline) before integrating further changes.
+
+## Reusable work on main
+
+| Starting point | Where to continue | What the check establishes |
+| --- | --- | --- |
+| Mac profile summary UI experiment | [Run the synthetic version](iphone-coach.md#repeat-the-recovered-summary-check) | Visible totals, dates and measured-session counts in a new simulator. Private expectations and the original report stay with the owner. |
+| Mac and Linux bundle layouts | [Offline comparison](game-asset-search.md#check-a-restored-or-repacked-bundle-set) and [synthetic cases](../tests/test_game_bundles.py) | Exact names, sizes and digests in each platform folder. The two layouts contain the same twelve files. The [original Linux ZIP](game-asset-search.md#reproducing-the-linux-zip) was reconstructed from Mac evidence. |
+| Mac recovery and activity checks | [Realm reader and activity labels](ios-local-history.md#activity-codes), [receipt matching](family-dashboard.md#compare-guided-and-offline-brushing) | Use the tracked readers and dashboard. An older export can lack activity codes. Reimporting a changed export can duplicate records. |
+| Virtual handle and stock app experiments | [Synthetic fixture](bluetooth-lab.md#stock-android-replay-fixture), [stock app observations](android-games.md#one-profile-and-one-virtual-he1), [firmware checks](firmware-inspection.md#repeat-the-package-checks) | Synthetic packets and offline package checks are reusable. The stock app results depended on particular saved app state and private inputs. |
+| Local coaching and service prototypes | [Offline demos](shared-history.md#try-the-prototypes), [isolated HTTP](sync-http.md), [earlier Mac to Windows exchange](sync-process.md#first-mac-to-windows-exchange) | Two clients can converge on synthetic history. The earlier cross-computer trial used a different transport. |
+| Mac documentation checks | [Periodic review](../CONTRIBUTING.md#periodic-review) and [link checker](../tools/check_docs.py) | A maintainer can check tracked paths, headings and pinned history offline. A syntactically valid link can cite obsolete evidence. |
+
+## Branch decisions
+
+GitHub advertised eight heads including the default `main`, and three [preview tags](project-handoff.md#published-builds-and-current-source) already in its ancestry. Both PRs were closed. **31 distinct commits** were outside that starting revision across three histories. Counts below are relative to the same starting revision and overlap. No exact patch equivalences were found among distinct non-merge commits. File comparisons and the [December 25 synthesis](https://github.com/qayshp/hum-local/commit/77e36a822e9b663d1936990051c3a8defe2cbb8c) explain what is already present.
+
+| GitHub head at review | Common ancestor with main | Commits outside main | Disposition |
+| --- | --- | ---: | --- |
+| `codex/gopirate-offline-evidence` · `d3109d7` | `d3109d7` | 0 | [PR 10](https://github.com/qayshp/hum-local/pull/10) merged at `e300927`. [PR 9](https://github.com/qayshp/hum-local/pull/9) closed with its independent discovery [credited and checked](parallel-ai-investigations.md#what-the-second-investigation-contributed). |
+| `docs/unity-asset-recovery` · `fe94c51` | `eac011a` | 3 | Descends from PR 9. Preserve [packaging evidence](game-asset-search.md#the-separate-linux-package-and-release-proposal). The historical builder included sensitive metadata. Use the clean layout. |
+| `freebuff/colgate-hum-rescue` and `research/firmware-recovery` · `0fe64be` | `eac011a` | 8 each | Same commit on both heads. Earlier Linux attempts and their limits are in the [investigation chronology](parallel-ai-firmware.md#what-changed-after-the-first-synthesis). |
+| `deepseek/freebuf_research-firmware-recovery` · `1fde4a9` | `eac011a` | 17 | Includes the preceding Linux work. Use the [corrected measurements](firmware-inspection.md#he1-package-measurements) and [Android trace](firmware-engine-trace-notes.md). Raw service requests and tools stay in historical research. |
+| `claude/freemilk_firmware` · `5188400` | `45082b8` | 4 | Preserve the [M1 lead and chronology](firmware-search-log.md). The online probe and older handling instructions are outside the offline workflow. |
+| `codex/astra-firmware` · `87b720f` | `c79ba48` | 10 | The [verifier](../tools/verify_he1_packages.py) and [M1 inventory](../evidence/firmware-kltb003.json) match byte for byte. Main extends the tests. The [isolated observation](firmware.md#isolated-android-connection-observation) is recorded here. The observer and its three tests remain historical. |
+
+The three independent totals are 17 + 4 + 10. The Mac's `origin/pr-9` and `origin/pr-10` were local tracking refs, absent from the advertised heads. The former matched PR 9 at `be68d18`. The latter was an earlier PR 10 commit, `f683d75`. Use the merged PR head above. Preserve the original histories for attribution. Blindly merging them would also bring back superseded conclusions and material excluded from the public workflow.
+
+## What stayed local
+
+Both known Mac clones were clean at the starting revision. The three branches in the primary clone and two in the secondary clone matched published tips. Their ignored files were Python caches. There was no active stash or second worktree in either clone. Older detached drafts in the primary object store overlapped the published iPhone, Android and sync work. No additional standalone experiment was identified there. The six Surface topic branches also pointed to ancestors of the starting revision.
+
+The Mac review separately indexed **648 source and launcher files** in the project's Application Support area, with **488 distinct byte sequences**. After normalizing CRLF, 220 files matched the starting tree, 45 matched earlier main history and 383 had no matching Git blob. The last group included repeated copies, local wrappers, experimental guest controls and one-off archive analysis. File counts are not experiment counts. Earlier copies in temporary test folders included superseded dashboard iterations. The [activity comparison](family-dashboard.md#compare-guided-and-offline-brushing) and its tests are on main.
+
+The owner retains a private index of relative filenames, sizes, exact SHA-256 values and Git matches. It covers selected source types, excluding dependency and build directories. It is a locator, not a backup of those files. It does not inventory personal rows, account state or every directory on either computer. The [preservation handoff](preservation-handoff.md#which-archives-to-use) identifies the separate inventories for licensed inputs. Ask the owner for an authorized local working copy by evidence type and revision. Do not put the private index or local configuration in an issue.
+
+## Runtime and publication boundaries
+
+- The Mac's private dashboard launcher selects an application copy whose 83 package files matched [`fa8989c`](https://github.com/qayshp/hum-local/commit/fa8989c9f42038904b150fadd10e9afabcb3f8d0) after newline normalization. The launcher and its local wrapper are separate. The copy is opened manually and stays pinned when Git changes. This was a source comparison. The last successful run of that specific copy was not established. To recheck privately, inspect the launch target and compare its package to the expected revision. Use the [dashboard demo](family-dashboard.md#try-it-without-family-data) for a clean checkout.
+- No project job appeared under the expected names in the Mac launch agent and daemon directories or loaded user jobs. No user cron schedule was confirmed. Check the actual scheduler, executable path, revision and run history on each intended host before relying on automation. No permanent household service was deployed by this work.
+- GitHub listed no deployments or Pages site. The four Actions runs were dependency graph updates, most recently successful at `6f5ba69` on December 26 UTC. These do not supply project test results. The Android preview and synthetic recording matched their published digests and sidecars again on December 29. APK member names showed no obvious private archive or log files. This was a file-level check only.
+- Before publishing, review the [artifact boundaries](licensing.md) and [contributor checks](../CONTRIBUTING.md#periodic-review). Historical refs, closed PRs and old releases can remain public even when their contents are absent from the current tree. Never assume closing or consolidating them removes previous material.

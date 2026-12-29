@@ -151,6 +151,20 @@ xcodebuild test -project ios/HumCoach.xcodeproj -scheme HumCoach \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
 ```
 
+### Repeat the recovered summary check
+
+A local December 12 simulator experiment checked a private report against its expected people. The reusable [UI test](../ios/HumCoachUITests/CoachUITests.swift) uses invented expectations and [six synthetic records](../tools/verify_recovered_summary.py). From the root on a Mac with Python 3.11+, Xcode and an iOS Simulator runtime supporting iPhone 16 Pro, run
+
+```sh
+python3 -B -S tools/verify_recovered_summary.py
+```
+
+The runner creates a new simulator, builds from source with `HUM_SUMMARY_FIXTURE`, installs only there and stages a saved report in that app's empty container. It requires one passing test and removes the simulator it created on exit. The standard test command above leaves this experiment out. The test opens the saved report, then checks the session count, date range and measured-session count for four people, **Unassigned** and **All**. The combined result must show six sessions from January 1 through February 1, 2026, three with measurements. A zero measurement counts. A missing date stays unavailable. An assigned day takes precedence over a different creation date.
+
+On December 29, 2026 the new test passed on macOS 27.3 arm64, Python 3.14.8 and Xcode 27.3 with iOS 27.3, based on `770ca4b`. This checks the saved report view. It does not exercise the Files picker, backup decryption or a physical phone. The earlier real report and its expectations remain private.
+
+### Earlier verification
+
 **December 26, 2026 · angle feedback.** The changes based on `75f20c8` were tested with Xcode 27.3 on an isolated iOS 27.3 iPhone 16 Pro simulator. All 102 unit tests and four UI tests passed. With one more test for a reversed arrival clock, all 103 unit tests passed. An unsigned Release build also succeeded for the generic iPhone destination. The [angle tests](../ios/HumCoachTests/AngleGuidanceTests.swift) check computed poses against the Python filter, interruptions and the movement thresholds. Swift agreed with the desktop map on 28,800 surface and angle combinations including uncertain decisions. A separate comparison fed both implementations all seven [synthetic controls](live-zones.md#compare-identical-motion-across-prompts). The feedback state agreed after each of 18,000 packets.
 
 A disposable simulator build with a simulated HE1 connection displayed **Check angle** on alternating gyro motion at zero tilt, **Try a brushing motion** when motion stopped and **Collecting motion…** during a data gap. It hid the cue during a motor pause, displayed **Angle fits prompt** after the handle tilt changed and cleared the cue when recording stopped. The saved version 2 capture retained all 350 original motion packets, four motor events and a confirmed stop. It contained no angle verdicts or scores. A physical trial with independently observed positions is still required to measure false credit and response delay.
@@ -167,7 +181,7 @@ Recovered history tests cover original date strings, typed profile IDs, refresh 
 
 A separate iPhone simulator trial imported a five-row Python report through Files, relaunched Hum Coach, and reopened the saved report. It confirmed the person and unassigned filters and the order of records with explicit offsets, tied times, a calendar day, and an unknown offset. The copy saved back through Files matched the bytes of the original report.
 
-A separate December 12, 2026 manual simulator trial of the summaries added in `8e57a98` and `788adbb` used a report from the [real Finder backup](ios-local-history.md#what-a-real-backup-yielded). The report was loaded through the app's import code into the simulator's storage. The Files picker did not show this particular file. The stored bytes matched the source, and the displayed totals, dates and measurement counts matched the report for each person, **All** and **Unassigned**. Session details showed individual surface times. This verifies the report view in the simulator. The automated family filters above exercise a different history view. The real-data trial did not test a physical iPhone or end-to-end selection through Files.
+A separate December 12, 2026 manual simulator trial of the summaries added in `8e57a98` and `788adbb` used a report from the [real Finder backup](ios-local-history.md#what-a-real-backup-yielded). The report was loaded through the app's import code into the simulator's storage. The Files picker did not show this particular file. The stored bytes matched the source, and the displayed totals, dates and measurement counts matched the report for each person, **All** and **Unassigned**. Session details showed individual surface times. This verifies the report view in the simulator. The ordinary family filter tests exercise a different history view. The [separate summary check](#repeat-the-recovered-summary-check) now covers this one with invented records. The real-data trial did not test a physical iPhone or end-to-end selection through Files.
 
 Eight queue tests exercise the command sequence and stop conditions with a synthetic transport. These include three distinct recordings, a repeated selection, a changed pending count, a stop during transfer, and failures during receipt saving, file transfer or confirmation. They check that each verified original is saved before the next count request and stays saved when a later read fails. In a separate simulator run with a synthetic Bluetooth connection, the History screen saved all three fixture files and reopened them after relaunch. A second run selected **Stop after current recording**, kept the first file, and finished without selecting the next one.
 

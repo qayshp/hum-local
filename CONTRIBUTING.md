@@ -9,13 +9,13 @@ Start from a checkout of [the repository](https://github.com/qayshp/hum-local). 
 ```sh
 git status -sb
 git remote
-git fetch origin --tags
+git fetch --no-prune --tags origin 'refs/heads/*:refs/remotes/origin/*'
 git branch -avv
 git log -1 --oneline
 git rev-list --left-right --count HEAD...origin/main
 ```
 
-The counts are local-only and upstream-only commits, in that order. Inspect both sides and any uncommitted edits before integrating. Check [PRs](https://github.com/qayshp/hum-local/pulls) and the issue's latest updates. Coordinate concurrent work on separate branches. Preserve the starting branch and other contributors' changes.
+The counts are local-only and upstream-only commits, in that order. Inspect both sides and any uncommitted edits before integrating. Check [PRs](https://github.com/qayshp/hum-local/pulls) and the issue's latest updates. The fetch above updates remote tracking refs and tags, even in a single-branch clone. Compare `git ls-remote --symref origin HEAD 'refs/heads/*' 'refs/tags/*'` with `git branch -avv` to distinguish [current branches and historical refs](docs/experiment-inventory.md#branch-decisions). Preserve the starting branch and other contributors' changes.
 
 Use Python 3.11+ as `python` below. Check `python --version` or substitute your interpreter, for example `python3.14` or Windows `py -3.14`. These source checks use only the standard library and invented inputs.
 
@@ -52,7 +52,7 @@ At the [documented checkpoint](docs/project-handoff.md#reproduce-the-software-ch
 
 Run `python -m venv .venv` with your chosen interpreter. Choose a new path if that environment already exists. On macOS and Linux, activate it with `. .venv/bin/activate`. On Windows, use PowerShell to run `.\.venv\Scripts\Activate.ps1`. Dependency installation needs network access or a prepared cache.
 
-- **Python** — `python -m pip install .` installs the [base package](pyproject.toml) and Bleak. Run `python -m hum_local demo` for a simulated two-minute motor goal. For targeted tests see the [state inspector example](docs/project-handoff.md#start-issue-3-without-hardware). To run the [full suite](docs/project-handoff.md#reproduce-the-software-checks) without optional skips, use Tk, a display, both extras and the research packages below. The pins describe the test environment. The CLI alone has fewer dependencies.
+- **Python** — `python -m pip install .` installs the [base package](pyproject.toml) and Bleak. Run `python -m hum_local demo` for a simulated two-minute motor goal. For targeted tests see the [state inspector example](docs/project-handoff.md#start-issue-3-without-hardware). The [full suite](docs/project-handoff.md#reproduce-the-software-checks) also uses Tk, a display, both extras and research packages. Check compatible wheels for your interpreter first. The recent full Mac run used CPython 3.14.11. Windows checks used 3.12.10. The [open SQLite file replacement test](tests/test_sync_permissions.py) skips on Windows. Record skips and their reasons.
 
 ```sh
 python -m pip install '.[ios-backup,recovery-drill]' numpy==2.5.5 scikit-learn==1.8.0 ecdsa
@@ -65,10 +65,11 @@ On macOS, if assertions compare aliases like `/var/…` and `/private/var/…`, 
 TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)" python -m unittest discover -s tests -v
 ```
 
+- **Preservation examples** — [Check both game archive layouts](docs/game-asset-search.md#check-a-restored-or-repacked-bundle-set) with `python -B -S -m unittest tests/test_game_bundles.py`. The tests generate their own bytes.
 - **Firmware preservation** — From the repository root, run `python -B -S -m unittest tests/test_he1_packages.py` against the published inventories and synthetic files. The [offline verifier guide](docs/firmware-inspection.md#repeat-the-package-checks) covers the optional signature test and authorized private ZIPs. No device or account is needed.
 - **Realm** — Install the [pinned native dependency](docs/ios-local-history.md#recover-brushing-history-from-one-backup) in the checkout, then run `npm --prefix tools/ios-realm test` on the Mac. No backup is needed for tests. [Windows](docs/ios-local-history.md#run-from-a-checkout) uses x64 Node even on ARM64. The Python package alone omits this reader. When running recovery outside the checkout, specify `--reader` with the absolute path to the prepared `tools/ios-realm/read.mjs`.
 - **Windows** — Follow [bundle build and packaged tests](docs/windows-quickstart.md#build-from-source) in PowerShell. Verify both architectures and record native versus emulated execution. Running tests against checkout code alone does not exercise a ZIP.
-- **iOS** — Open [HumCoach.xcodeproj](ios/HumCoach.xcodeproj) on a Mac with Xcode and a compatible iOS simulator runtime. Use the [isolated simulator test command](docs/iphone-coach.md#run-tests). No signing or physical phone is needed.
+- **iOS** — Open [HumCoach.xcodeproj](ios/HumCoach.xcodeproj) on a Mac with Xcode and a compatible iOS simulator runtime. Use the [isolated simulator test command](docs/iphone-coach.md#run-tests). The [recovered summary experiment](docs/iphone-coach.md#repeat-the-recovered-summary-check) has a separate disposable target. No signing or physical phone is needed.
 - **Android** — [Build locally](docs/android-standalone-coach.md#build-from-source) with Python, JDK 21, Android SDK 35 and Build Tools 36.0.0. Installation is separate. [Preview acceptance](docs/android-standalone-coach.md#verify-a-published-apk-in-an-offline-emulator) requires the release APK and fixture, a private matching XAPK and a clean ARM64 guest. A [lab replay](docs/android-offline-scorer.md) exercises another package.
 
 ## Protect data and devices
@@ -80,8 +81,13 @@ TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)" python -m unittest discover -s tests 
 
 ## Hand off a change
 
-Include relevant documentation in the same change or PR. Put commands, decisions, reasons, unsuccessful approaches and observations in the affected guide. Cite the tested revision or build, date, platform, fixture or evidence type, result and outstanding limits. Keep old results scoped to their versions. Update the [handoff](docs/project-handoff.md) if status or direction changes and link the issue for acceptance criteria. Note the next check and any dependency. Verify changed links, run safe examples and relevant tests, distinguish inspected commands from executed ones, and review `git diff --check` and the staged diff. [Agent instructions](AGENTS.md) summarize these shared expectations.
+Include relevant documentation in the same change or PR. Put commands, decisions, reasons, unsuccessful approaches and observations in the affected guide. Cite the tested revision or build, date, platform, fixture or evidence type, result and outstanding limits. Keep old results scoped to their versions. Update the [handoff](docs/project-handoff.md) if status or direction changes and link the issue for acceptance criteria. Note the next check and any dependency. Verify changed links, run safe examples and relevant tests, distinguish inspected commands from executed ones, and review `git diff --check` and the staged diff. If a launcher, installed copy or scheduled job changes, record the pinned build, host role, update method, triggers and last verified result. Explain how to recheck anything you could not observe. [Agent instructions](AGENTS.md) summarize these shared expectations.
 
 ### Periodic review
 
-At a milestone, compare local and upstream history, active branches, issues, PRs, checks and [release artifacts](https://github.com/qayshp/hum-local/releases). Trace claims back to source, fixtures and dated observations on each platform. Check links and paths, repeat the safe baseline in a fresh checkout, and distinguish verified downloads, installed versions and runtime tests. Ask a fresh reader to choose a task from the README, find its constraints, reproduce a check and name the next decision. Correct gaps at their source.
+Use the [documentation review standard](https://gist.github.com/qayshp/0238dd40b2e951c3fa985c6e8af80c61/93c3e27cf8ace05f9883520d63aca439ef65f54a) at milestones. These steps also work offline with the available Git history.
+
+1. Establish the [baseline](#establish-a-baseline). Compare heads, worktrees, stashes, untracked files and ignored paths locally. For a candidate branch use `git merge-base main BRANCH`, `git log --left-right --cherry-mark --oneline main...BRANCH` and `git diff --stat main...BRANCH`. A synthesis may preserve findings without sharing commit IDs. Record decisions in the [experiment inventory](docs/experiment-inventory.md) when they change.
+2. Compare the roadmap to issues and PRs. Trace claims to code, fixtures, observed runs and [release assets](https://github.com/qayshp/hum-local/releases). Separate downloads, installed copies, scheduled jobs and runtime results. Review author and committer metadata, filenames, build logs, runtime traces and integration output privately before sharing. Retain intended attribution. Report unexpected exposure privately and get approval before changing history or permissions.
+3. Stage only intended files. Run `python -B -S tools/check_docs.py` for inline links and headings in tracked Markdown. Add `--history` for pinned references with the relevant Git objects available locally. The [checker](tools/check_docs.py) uses working files for links to main. It skips external sites and cannot tell whether a valid line number still supports a claim. Review those, packaged links and example commands separately.
+4. From clean source, run the safe checks and ask a reader with no prior context to start at the README, choose a task, reproduce a result and explain constraints, failed approaches and the next decision. Fix gaps in the guide that owns each fact. Keep dated evidence when newer tests supersede it.

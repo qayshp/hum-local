@@ -131,7 +131,7 @@ The proposed GitHub tag `unity-assets-2026-12-13` and Internet Archive identifie
 We kept **`colgate-unity-assets-2026-12-13-clean.zip`** privately on the Mac with a separate `SHA256SUMS`. It is **149,736,138 bytes**, SHA-256 `31b588ba0e14db543b99b6fd4bfa84fbb75b1b9e1c1107c2fd118e5b5487b15d`. See [the three archive identities](../evidence/game-asset-evidence.json) under `bundle_preservation_copy` and `linux_bundle_verification`.
 
 - We copied only the twelve verified bundles from the matching reconstruction, unchanged. We generated a new readme, manifest and checksum list. The manifest contains the loader, dates, source ZIP hashes and each file's relative path, platform, game, version, role, size and SHA-256. We excluded the original catalog responses, URLs, credentials and request headers.
-- We stored the files without compression under `colgate-unity-assets-2026-12-13-clean/`. We verified the outer checksum, ran `unzip -tq`, restored to an empty private directory with `unzip` and checked all 14 inner checksums with `shasum`. We checked the 15 filenames and manifest fields, ran the [bundle check](#check-a-restored-or-repacked-bundle-set) in `linux` mode and compared each restored payload byte for byte with the Mac archive. All twelve matched, totaling 149,727,442 bytes. The source ZIP retained its original hash.
+- We stored the files without compression under `colgate-unity-assets-2026-12-13-clean/`. We verified the outer checksum, ran `unzip -tq`, restored to an empty private directory with `unzip` and checked all 14 inner checksums with `shasum`. We checked the 15 filenames and manifest fields, ran the [December 25 inline check](#check-a-restored-or-repacked-bundle-set) in `linux` mode and compared each restored payload byte for byte with the Mac archive. All twelve matched, totaling 149,727,442 bytes. The source ZIP retained its original hash.
 
 ### Keep and restore private copies
 
@@ -171,7 +171,7 @@ For the next check, supply the **inner** directory containing `android/` and `io
 
 ### Check a restored or repacked bundle set
 
-Internal checksums travel with the ZIP. Also compare the 12 original files against a trusted checkout of the [independent measurements](../evidence/game-asset-evidence.json). Run from the repository root with Python 3.11+. The second argument selects the archive layout regardless of the computer doing the check. Supply the directory directly containing both platform folders. This reads local files only and checks the contents of those two folders. Review any accompanying metadata separately.
+Internal checksums travel with the ZIP. Use the [offline verifier](../tools/verify_game_bundles.py) to compare the files with the [independent measurements](../evidence/game-asset-evidence.json) in a trusted checkout. From the repository root, use [Python 3.11+](../CONTRIBUTING.md#establish-a-baseline) and replace `FOLDER` with the private directory directly containing both platform folders. Choose `mac` or `linux` by archive layout on any operating system.
 
 | Layout argument | Example bundle path relative to the supplied folder |
 | --- | --- |
@@ -179,42 +179,17 @@ Internal checksums travel with the ZIP. Also compare the 12 original files again
 | `linux` | `android/gopirate_scenes` or `ios/gopirate_projectassets` |
 
 ```sh
-python3 - "/private/path/to/restored-bundles" mac <<'PY'
-import hashlib, json, sys
-from pathlib import Path
-
-if len(sys.argv) != 3 or sys.argv[2] not in ("mac", "linux"):
-    sys.exit("Supply a restored folder and either mac or linux")
-root, layout = Path(sys.argv[1]), sys.argv[2]
-data = json.loads(Path("evidence/game-asset-evidence.json").read_text(encoding="utf-8"))
-expected = {}
-folders = []
-for platform, group in data["downloads"]["platforms"].items():
-    folder = root / (platform if layout == "mac" else platform.lower())
-    folders.append(folder)
-    for item in group["bundles"]:
-        name = item["url"].split("/")[-1] if layout == "mac" else f"{item['game']}_{item['role']}"
-        expected[folder / name] = item
-if any(p.is_symlink() or not p.is_dir() for p in folders):
-    sys.exit("Expected two local platform directories")
-actual = {p for folder in folders for p in folder.iterdir()}
-if len(expected) != 12 or actual != set(expected):
-    sys.exit("Missing or unexpected bundle names")
-for path, item in expected.items():
-    if path.is_symlink() or not path.is_file() or path.stat().st_size != item["bytes"]:
-        sys.exit(f"Unexpected file or size for {path.name}")
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    if digest.hexdigest() != item["sha256"]:
-        sys.exit(f"Digest mismatch for {path.name}")
-print("Verified all 12 bundles")
-PY
+python -B -S tools/verify_game_bundles.py "FOLDER" mac
 ```
+
+Expect `Verified all 12 bundles` only when both platform directories contain exactly the expected filenames and every file matches its size and SHA-256. The verifier rejects symbolic links at the supplied directory, platform folders and bundle files. It reads local files without copying them. Review accompanying metadata separately.
+
+**December 29, 2026 · macOS 27.3, Python 3.14.8, based on `770ca4b`.** We moved the example into a script to remove the dependency on Unix shell syntax. All six [tests](../tests/test_game_bundles.py) passed with the tracked inventory and tiny synthetic files for both layouts. This run used no private archives. Repeat offline with `python -B -S -m unittest tests/test_game_bundles.py`.
+
+**Historical checks with earlier inline examples**
 
 On December 13, 2026 the original Mac-only check accepted the restored ZIP contents on macOS with Python 3.9.6 and 3.14. It rejected four changes to a disposable copy made one at a time, including a missing file, an extra file, a truncated file and a one-byte change that kept the size intact. The original archive remained untouched.
 
-On December 25, 2026 the revised example above passed with synthetic files and matching test measurements for both layouts on macOS 27.3 with Python 3.14.8. For each layout we verified rejection of seven cases — the other layout, an unknown argument, an extra file, a truncation, a same-size edit, a missing file and a symbolic link.
+On December 25, 2026 the revised inline example passed with synthetic files and matching test measurements for both layouts on macOS 27.3 with Python 3.14.8. For each layout we verified rejection of seven cases — the other layout, an unknown argument, an extra file, a truncation, a same-size edit, a missing file and a symbolic link.
 
 In a separate offline check that day, we verified the original Mac ZIP hash and all 15 internal checksums, restored just the two platform directories to a temporary folder and ran the revised example in `mac` mode. All 12 files matched the independent measurements. The ZIP still matched afterward. The [clean copy restore](#clean-linux-layout-copy) subsequently exercised `linux` mode on all twelve real files.

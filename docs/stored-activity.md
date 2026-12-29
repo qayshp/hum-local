@@ -17,10 +17,10 @@ An empty, successful Classic or Glimmer file has zero samples and zero intervals
 
 The desktop history shows the recorded span, total inactive time, internal pauses, number of active bouts, and longest bout when you select a supported recording. This works for loose capture files, a Hum Local SQLite archive, and recordings embedded in a Hum Coach iPhone backup. The activity comes from the brush's saved flags. The view keeps that timing distinct from any separate surface measurements.
 
-Add `--stored-activity` when you want these values in a timeline CSV. Rows without a supported stored activity sequence leave these six columns blank.
+From a [current checkout](../README.md#python-quick-start), add `--stored-activity` to include these six columns in a timeline CSV. Rows without a supported stored activity sequence leave them blank. Choose a new filename in an existing private folder.
 
 ```sh
-python -m hum_local.timeline captures --stored-activity > history-with-activity.csv
+python -m hum_local.timeline captures --stored-activity --output private/history-with-activity.csv
 ```
 
 ## Motion sample fields

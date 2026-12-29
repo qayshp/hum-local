@@ -2,8 +2,12 @@
 
 Use the original Apple Health ZIP or `export.xml` directly. The reader streams toothbrushing records from the original file and leaves it intact. Previously extracted duration CSVs and JSON Lines sidecars also work. Choose one input per export when you only want its brushing rows once. [Recover a timeline from Apple Health](apple-health.md)
 
+From a [current checkout](../README.md#python-quick-start), choose a new CSV filename in an existing private folder. For Windows preview 2, follow the [packaged export steps](windows-quickstart.md#capture-and-export-from-powershell).
+
 ```sh
-python -m hum_local.timeline captures --roster private/family-roster.json --apple-health person-a private/apple-health.zip --apple-health person-b private/colgate-metadata.jsonl > private/family-history.csv
+python -m hum_local.timeline captures --roster private/family-roster.json \
+  --apple-health person-a private/apple-health.zip --apple-health person-b private/colgate-metadata.jsonl \
+  --output private/health-timeline.csv
 ```
 
 Repeat `--apple-health PROFILE FILE` for each separate export. The provided profile alias identifies the source account or device in your report. If the alias matches a person ID in the optional roster, the timeline fills that person directly. It also recognizes a handle alias from the roster. The import has no way to identify a physical brush or a specific family member from Apple's app name. For a shared phone, use a source alias that matches neither a roster person nor a handle. Otherwise you may attribute everyone's intervals to one person. If all you have is a Health export, omit the capture directory argument. To include cached Android sessions, add `--android-room PATH`. [Android Room in the family timeline](timeline-android-room.md)

@@ -203,11 +203,11 @@ A [December 25 comparison with physical HE1 handles](bluetooth.md#compare-a-hand
 
 ## Combine iPhone rows with local brush history
 
-Use the same timeline command for local brush captures and one or more Realm exports. Omit `captures` when you only have app exports. Keep the resulting CSV private since it contains household brushing times and app profile IDs.
+From a [current checkout](../README.md#python-quick-start), combine local brush captures and one or more Realm exports. Omit `captures` when you only have app exports. Choose a new filename in an existing private folder. `--output` writes UTF-8 and refuses to replace an existing file. The CSV contains household brushing times and app profile IDs. For Windows preview 2, follow the [packaged export steps](windows-quickstart.md#capture-and-export-from-powershell).
 
 ```sh
 python -m hum_local.timeline captures --roster private/family-roster.json \
-  --ios-realm private/iphone-brushings.jsonl > private/family-history.csv
+  --ios-realm private/iphone-brushings.jsonl --output private/iphone-timeline.csv
 ```
 
 Each iPhone row keeps the export filename, JSON line number, Realm row number, and stored `profileObjectId`. The `ios_created_by_user_at`, `ios_assigned_date`, and `ios_end_date` columns keep the values from the Realm export. The timeline uses the first date and time with an explicit offset in that order to place the row chronologically. Rows with only a calendar day or without a date and time appear at the end. `start_utc` and `active_seconds` are blank for iPhone Realm rows because the saved fields have yet to be compared with a physical brushing. `ios_duration_ms` uses the explicitly named `durationMs` field when it contains a nonnegative number. `ios_reported_duration` and `ios_reported_timestamp` preserve the separate stored values with their units unspecified.
@@ -252,11 +252,11 @@ In Windows, open **History.cmd → Open source → Apple Watch database** and se
 
 The reader matched all nine synthetic rows created and read back by Apple's Core Data across the three compiled models. Each SQLite file on its own contained one row. The matching write-ahead log supplied two more per model. Source hashes matched before and after reading. A separate test verified that recovering a rollback journal kept the committed value.
 
-Use the first command below to keep a new JSON Lines export or the second to include the database directly in a family timeline.
+From a [current checkout](../README.md#python-quick-start), use the first command to keep a new JSON Lines export or the second to include the database directly in a family timeline. Choose new filenames in an existing private folder.
 
 ```sh
 python -m hum_local.watch_history private/watch-store.sqlite private/watch-rows.jsonl
-python -m hum_local.timeline --watch-coredata private/watch-store.sqlite > private/watch-history.csv
+python -m hum_local.timeline --watch-coredata private/watch-store.sqlite --output private/watch-history.csv
 ```
 
 The reader preserves the Core Data row number, dates, local and remote profile IDs, reported duration and goal, and HealthKit UUID when present. The JSON Lines export retains the original `jsonData` bytes as base64. The timeline shows the number of saved payload bytes. When model 3 provides both creation and end dates in order, their difference appears as an elapsed interval. The raw duration, goal, and timezone offset remain separate values with unverified units. Coverage still requires interpreting a real Watch payload. Keep the exports private.
