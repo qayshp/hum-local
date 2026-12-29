@@ -107,6 +107,9 @@ def check_link(source, href, targets, history, counts):
             return
     else:
         counts["relative"] += 1
+        # build_windows_bundle.ps1 copies only this guide to the root as Read me.md.
+        if source == "docs/windows-quickstart.md" and path:
+            raise LinkError("packaged Windows guide needs a full URL or same-page anchor")
         path = posixpath.join(posixpath.dirname(source), path) if path else source
 
     path = posixpath.normpath(path)

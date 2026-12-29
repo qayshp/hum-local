@@ -1,3 +1,4 @@
+from collections import Counter
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -56,6 +57,16 @@ class DocumentationChecks(TestCase):
                      "Intro%20page.md#L3-L2", "Intro%20page.md#L4"):
             with self.subTest(href=href):
                 self.check(f"[Example]({href})", errors=1)
+
+    def test_packaged_guide_moves_away_from_its_neighbors(self):
+        guide = "docs/windows-quickstart.md"
+        (self.root / "docs").mkdir()
+        (self.root / guide).write_text("# Start\n", encoding="utf-8")
+        targets = {guide, "Intro page.md"}
+        with patch.object(check_docs, "ROOT", self.root):
+            check_docs.check_link(guide, "#start", targets, False, Counter())
+            with self.assertRaisesRegex(check_docs.LinkError, "packaged Windows guide"):
+                check_docs.check_link(guide, "../Intro%20page.md", targets, False, Counter())
 
     def test_pinned_links_require_local_objects_only_when_requested(self):
         url = "https://github.com/qayshp/hum-local/blob/"
