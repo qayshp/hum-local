@@ -35,6 +35,8 @@ Counting each commit once gives 17 from the Linux history, four from FreeMilk an
 
 ## What stayed local
 
+The [research backup record](research-backup.md#evidence-and-limits) distinguishes the original indexes from the actual encrypted file sets and verified restores. A file appearing in an index alone does not establish recovery.
+
 Both known Mac clones were clean at the starting revision. The three branches in the primary clone and two in the secondary clone matched published tips. Their ignored files were Python caches. There was no active stash or second worktree in either clone. Older detached drafts in the primary object store overlapped the published iPhone, Android and sync work. No additional standalone experiment was identified there. The six Surface topic branches also pointed to ancestors of the starting revision.
 
 The Mac review separately indexed **648 source and launcher files** in the project's Application Support area, with **488 distinct byte sequences**. After normalizing CRLF, 220 files matched the starting tree, 45 matched earlier main history and 383 had no matching Git blob. The last group included repeated copies, local wrappers, experimental guest controls and one-off archive analysis. File counts are not experiment counts. Earlier copies in temporary test folders included superseded dashboard iterations. The [activity comparison](family-dashboard.md#compare-guided-and-offline-brushing) and its tests are on main. For the [Mac consolidation](https://github.com/qayshp/hum-local/commit/5b05f58685080d7d2db8192c42af83bb686fc9f0), all seven revised timeline export examples ran with synthetic inputs. Repeating an export refused to overwrite its output and the inputs stayed unchanged.

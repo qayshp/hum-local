@@ -44,6 +44,8 @@ An installed copy can differ from all three. Record its package, version, build,
 
 ## Reproduce the software checks
 
+For the actual private archive, see the [encrypted research restore](research-backup.md#evidence-and-limits). The Mac recovered 159 catalog files and a separate 607-file collection. A verified local restore still depends on the working key. Use [generated data](research-backup.md#first-checks-without-private-data) for ordinary tests.
+
 [Commands and dependencies](../CONTRIBUTING.md#component-checks) · [iOS simulator](iphone-coach.md#run-tests) · [Windows packaged checks](windows-quickstart.md)
 
 **December 29, 2026 · combined source on the Mac.** A clean export of [`7b74b0b`](https://github.com/qayshp/hum-local/commit/7b74b0b801e4636f3f08972192ad8c9c8a8cf58f) passed all 809 Python tests with warnings treated as errors on macOS 27.3 arm64, CPython 3.14.11, using a resolved temporary path. A fresh reader followed the [inventory](experiment-inventory.md) and reproduced six synthetic Windows ZIP checks and six Watch store checks. After correcting two links in the [Windows guide](windows-quickstart.md), ten documentation and ZIP tests passed on Python 3.14.8. A guide-only ZIP contained 47 absolute links. A fresh GitHub clone of [`75a910a`](https://github.com/qayshp/hum-local/commit/75a910acc659d4580710c800d9692aab3139e856) then passed **all 810 tests** on the same 3.14.11 setup, including the new packaged-link check. This checked the copied guide without rebuilding a Windows preview or testing every external site.

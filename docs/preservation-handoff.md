@@ -31,6 +31,8 @@ Other published versions, physical compatibility and the installed bootloader re
 
 ## Which archives to use
 
+For an authorized working copy, follow [encrypted research recovery](research-backup.md#recover-an-existing-generation). Compare the restore with the catalog before relying on it. The catalog identifies whole files by length and SHA-256 even if a filename changed.
+
 | Collection | Verified scope | Important boundary |
 | --- | --- | --- |
 | [Earlier Android games](legacy-android-games.md) · [Hashes](../evidence/legacy-android-games.tsv) | 16 Kolibree and 16 earlier Colgate packages. 19 contain six GoPirate scenes, representing five Unity data sets. | We [verified a private restore](game-asset-search.md#preserving-the-binaries) of the 19 installers. [1.0.6 (1848) on 32-bit Android](legacy-android-games.md#offline-test-of-colgate-connect-106) stopped at offline profile setup. Hum compatibility remains unknown. |
