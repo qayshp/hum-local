@@ -44,7 +44,7 @@ An installed copy can differ from all three. Record its package, version, build,
 
 ## Reproduce the software checks
 
-For the actual private archive, see the [encrypted research restore](research-backup.md#evidence-and-limits). The Mac recovered 159 catalog files and a separate 607-file collection. A verified local restore still depends on the working key. Use [generated data](research-backup.md#first-checks-without-private-data) for ordinary tests.
+For the actual private archive, see the [encrypted research restore](research-backup.md#evidence-and-limits). The Mac recovered 159 catalog files and a separate 607-file collection. Windows reported restoring 489 files from its five mirrored archives and one local-only file. [Seven encrypted files matched on both computers](research-backup.md#copy-and-key-custody). The only verified keys remain on the respective origins. Use [generated data](research-backup.md#first-checks-without-private-data) for ordinary tests.
 
 [Commands and dependencies](../CONTRIBUTING.md#component-checks) · [iOS simulator](iphone-coach.md#run-tests) · [Windows packaged checks](windows-quickstart.md)
 

@@ -18,7 +18,7 @@ The tests generate temporary data. Check the skip count. Without the two age pro
 ## Recover an existing generation
 
 1. Ask the custodian for the generation, format, approved encrypted copy, matching local key reference and separately recorded checksum or selection. Keep private paths, selections, receipts, keys and contents off GitHub. Use a private, unsynced, writable local work area outside the checkout. Budget space for the full plaintext and any local copy of the ciphertext. Use physical paths without symlinks or Windows junctions. Avoid shared accounts and automatic indexing or uploads.
-2. Compare the encrypted file's length and SHA-256 to the trusted receipt **before** using the key. Stop on a mismatch or partial transfer. The Mac format below is an [age](https://github.com/FiloSottile/age) stream containing an uncompressed tar with a versioned file list. The Windows collection has its own recovery procedure. Identify the format before choosing a tool.
+2. Compare the encrypted file's length and SHA-256 to the trusted receipt **before** using the key. Stop on a mismatch or partial transfer. The Mac format below is an [age](https://github.com/FiloSottile/age) stream containing an uncompressed tar with a versioned file list. The [Windows collection](#windows-collections) has its own recovery procedure. Both use the same filename suffix. Identify the producer before choosing a tool.
 3. For the Mac format, use the **existing** Keychain label from the private instructions. Replace every uppercase placeholder with a private local value. The scratch directory must already exist. The restore destination must be new. The optional selection checks names, lengths and hashes without opening any originals.
 
 ```sh
@@ -63,5 +63,35 @@ The selection is private JSON with one object per file in an array. Each object 
 The ZIPs preserve additional packaging evidence. Some payloads also appear individually. The clean Linux layout is included. The historical Linux ZIP was reconstructed in memory and is excluded. Running the new selector on the six restored groups reproduced all 159 hashes and sizes. Three iPhone filenames differ because the selector names deliveries by their published external version IDs. Retain the original private list for strict path checks on that first generation.
 
 The second collection held **607 files totaling 32,773,773 bytes**. The [Mac index](experiment-inventory.md#what-stayed-local) still matched all 648 helper files before selection. The backup includes 589 of those files, plus 18 reference files such as catalogs, checksums, published documentation and a firmware wrapper. Another 59 stayed with the owner for privacy review. Name and content filters can exclude harmless code and cannot prove the absence of sensitive information. This inventory covers only selected directories and file types.
+
+Both Mac sets passed repeat checks with a private offline copy of the [restore tools at `784ad67`](https://github.com/qayshp/hum-local/commit/784ad67a6ecd8d4a3e55dc9253bcfe23f9633e2e). A separate clean export of the same source passed 828 Python tests on CPython 3.14.11 with age available and warnings treated as errors. Those tests use generated inputs.
+
+### Windows collections
+
+The December 29 Surface investigation reported two isolated restores with matching source lengths and SHA-256 values, including a repeat with its standalone `Restore.py`. Use the custodian's Windows kit, its private instructions, original key reference and a new private destination. Retain the kit with the recovery instructions. The Mac selection checker expects a different internal manifest. A Windows restore of the five shared archives should recover the following sets.
+
+| Surface collection | Files |
+| --- | ---: |
+| Android hum packages | 38 |
+| Firmware packages | 3 |
+| Public benchmark data and source inventory | 134 |
+| Synthetic inputs, expected results and historical source snapshots | 131 |
+| Research helpers and inventories | 183 |
+| **Total copied between computers** | **489** |
+
+The Surface also restored one household-specific script from a separate local-only encrypted file. All 102 originally unmatched Surface helpers were represented across the sets. The Android and firmware groups overlap with the Mac collection. Adding the file counts would overstate unique coverage.
+
+### Copy and key custody
+
+On December 29, 2026 local time, both computers retained the seven approved encrypted files. Each destination checked the complete length and SHA-256 against the sender. Both transfers used the existing private connection. The transfers carried encrypted archives and verification metadata. Plaintext contents and keys stayed on their original computers.
+
+| Origin | Copied to | Encrypted files | Encrypted bytes | Verification |
+| --- | --- | ---: | ---: | --- |
+| Mac | Surface | 2 | 20,923,986,614 | Both restored on the Mac. Both copies matched on Windows. |
+| Surface | Mac | 5 | 3,858,859,895 | The Surface reported two restores. Mac hashes matched the Windows files measured before and after transfer. |
+
+The Mac helper archive also made a round trip through the Surface. After retrieving the second copy, the Mac restored all 607 entries again and matched the independent private selection. The large primary archive received a full destination hash check. Decryption of the Windows sets took place only on Windows, and decryption of the Mac sets only on the Mac. One additional encrypted household-specific file remains exclusively on the Surface.
+
+Each origin retained its own unlock material. Neither computer received the other computer's identity. **Loss of either origin can still make its encrypted sets unusable.** No independent recovery key has been verified for either computer. The next recovery milestone needs separate owner approval for independent custody, followed by a clean-host restore with the originating computer unavailable. Confirm exact file counts and hashes before relying on that arrangement. No recurring schedule or off-site retention was established.
 
 Keep this evidence separate from [issue 17](https://github.com/qayshp/hum-local/issues/17). Real research file recovery does not verify current household permissions, a scheduled job, independent key custody or recovery after losing the only working identity.
