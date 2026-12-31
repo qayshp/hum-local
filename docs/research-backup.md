@@ -10,7 +10,7 @@ Use Python 3.11+ as [described here](../CONTRIBUTING.md#establish-a-baseline). I
 
 ```sh
 age --version
-python -B -S -Werror -m unittest tests/test_research_inventory.py tests/test_research_backup.py
+python -B -S -Werror -m unittest discover -s tests -p "test_research*.py"
 ```
 
 The tests generate temporary data. Check the skip count. Without the two age programs, the encrypted round trip, independent selection and failure cases skip. A valid run rejects changed or truncated ciphertext, a different identity, a mismatched source list, links, altered file content and existing destinations. It leaves no published restore after a failed check.
@@ -45,6 +45,37 @@ For a first Mac generation only, choose a new label and run `python -B -S tools/
 The selection is private JSON with one object per file in an array. Each object has a portable relative `name`, absolute local `source`, lowercase `sha256` and integer `bytes`. Use a separate, reviewed allowlist in this format for helpers outside the public catalog. The [backup tool](../tools/research_backup.py) streams selected regular files into age, checking source size and hash during the read. Only the portable names, hashes, lengths and file bytes go inside. It preserves file contents, omitting permissions, timestamps and extended attributes. Use a local filesystem supporting hard links to publish a new file without replacing an old one.
 
 **After every creation**, perform the restore above and compare against the independent source list. Retain the previous verified generation. Copy only finished ciphertext to an authorized second location. Recompute the entire ciphertext digest there, keep the receipt privately and distinguish this check from decryption on that host. If a transfer stalls, keep the partial file separate until a complete comparison passes. Never sync a deletion across copies.
+
+## Independent custody and off-site copies
+
+One failure to plan for is losing both the key and the computer used to make an archive. Another is losing access to the storage account. A useful recovery test must describe which of these failures it covered.
+
+### Prepare a recovery recipient
+
+Use a separate owner-controlled environment. Agree on the destination, recovery custodian and access method before using private material. Preserve the current working keys. The [age identity instructions](https://github.com/FiloSottile/age#usage) describe generating a new identity and deriving a public recipient. Store the recovery identity outside the archive account and the original computer. For example, an owner can keep it in a separate encrypted vault with a tested offline recovery method. A passphrase for a locked identity must also survive loss of the computer. Keep all these inputs out of chat, shell arguments, logs and public repositories.
+
+Supply **only the public recipient** to the archive producer. Compare it with the custodian's copy over a separately trusted channel. Check that the custodian can unlock the corresponding identity using disposable test data before processing the real set. The following tools expect age and Python 3.11+ as above. Work locally in an unsynced directory. Replace placeholders with private paths. Use one collection at a time.
+
+```sh
+python -B -S tools/research_recipient.py --source ORIGINAL_FOLDER --receipt ORIGINAL_RECEIPT.json --keychain LABEL --recipient RECOVERY_PUBLIC.txt --destination NEW_GENERATION
+```
+
+For an existing native age identity file, substitute `--identity IDENTITY_FILE` for the Keychain option. The [renewal tool](../tools/research_recipient.py) verifies the original encrypted files, streams plaintext between two local age processes and creates a new generation for a single independent public recipient. It checks both processes, the source receipts again and the new encrypted bytes. The original files and keys remain unchanged. The inner format and manifest are unchanged, so a Windows-format collection still needs the Windows reader. A successful encryption does not prove the recipient holds the right key.
+
+### Copy and retrieve
+
+The [copy checker](../tools/research_copies.py) accepts a trusted private JSON array with one object per encrypted file. Each object contains a portable `name` ending in `.tar.age`, integer `bytes` and lowercase `sha256`. The renewal tool creates this list as `NEW_GENERATION/receipt.json`. Keep a trusted copy outside the archive location. The original Mac receipts use the same shape. The Windows kit's full restore receipt also contains per-collection counts. Preserve it privately for the Windows reader.
+
+```sh
+python -B -S tools/research_copies.py --receipt NEW_GENERATION/receipt.json --source NEW_GENERATION/ciphertext --copy NEW_PRIVATE_DESTINATION
+python -B -S tools/research_copies.py --receipt TRUSTED_RECEIPT.json --source RETRIEVED_FOLDER
+```
+
+The first command prechecks the listed files, copies only those files into a new directory and reads them back. It skips unlisted items and refuses links and existing destinations. Inspect the receipt before use. A header and hash alone cannot decide what belongs in a backup. Use an explicitly approved private destination, check available space and avoid shared folders. Leave keys, recovery instructions with private locations, source lists and recovery receipts outside the upload folder.
+
+For a sync provider, check that upload completed on the provider. A local cache, placeholder or successful copy into a sync folder alone is insufficient. Retrieve into a new directory on a clean host and run the second command against a receipt obtained independently. Then follow [recovery](#recover-an-existing-generation) with the matching identity and the trusted selection. A portable selection can replace each original `source` with a dummy string for recovery only. It still contains private names. If renewing a Windows collection, bind the Windows reader to the new ciphertext hashes and sizes while retaining the original counts and independent file checks.
+
+Record the host, generation, counts, byte comparisons and which inputs were unavailable. Distinguish a temporary recipient from a durable recovery key, and an encrypted peer copy from an off-site copy. Retain older verified generations until a replacement has passed retrieval and recovery. Keep any recurring schedule or deletion policy a separate owner decision.
 
 ## Evidence and limits
 
