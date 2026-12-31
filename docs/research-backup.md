@@ -54,7 +54,28 @@ One failure to plan for is losing both the key and the computer used to make an 
 
 Use a separate owner-controlled environment. Agree on the destination, recovery custodian and access method before using private material. Preserve the current working keys. The [age identity instructions](https://github.com/FiloSottile/age#usage) describe generating a new identity and deriving a public recipient. Store the recovery identity outside the archive account and the original computer. For example, an owner can keep it in a separate encrypted vault with a tested offline recovery method. A passphrase for a locked identity must also survive loss of the computer. Keep all these inputs out of chat, shell arguments, logs and public repositories.
 
-Supply **only the public recipient** to the archive producer. Compare it with the custodian's copy over a separately trusted channel. Check that the custodian can unlock the corresponding identity using disposable test data before processing the real set. The following tools expect age and Python 3.11+ as above. Work locally in an unsynced directory. Replace placeholders with private paths. Use one collection at a time.
+Supply **only the public recipient** to the archive producer. Compare it with the custodian's copy over a separately trusted channel. A passphrase can protect the new **identity file**. It cannot unlock existing archives addressed to a different key. Keep both the locked identity and its separately saved passphrase accessible after the loss of either computer. Keep both out of the archive account.
+
+### Test the independent copy first
+
+Use age and Python 3.11+ as above. Replace the placeholders with private paths outside the checkout. Work in an unsynced directory. The [trial](../tools/research_recipient.py) generates a disposable original key and sample, renews that sample for the supplied public recipient, then discards the original. It needs no existing archive, Keychain entry or owner identity.
+
+```sh
+python -B -S tools/research_recipient.py --trial --recipient RECOVERY_PUBLIC.txt --destination NEW_TRIAL
+```
+
+On the recovery host use the resulting ciphertext, the separate trial receipt and the independently held identity. Leave the originating computer and its keys unavailable. Use an existing private scratch directory.
+
+```sh
+python -B -S tools/research_copies.py --receipt NEW_TRIAL/receipt.json --source NEW_TRIAL/ciphertext
+python -B -S tools/research_backup.py verify --identity RECOVERY_IDENTITY.age --archive NEW_TRIAL/ciphertext/trial.tar.age --scratch LOCAL_SCRATCH
+```
+
+Expect **one file and 256 bytes**. With an [age passphrase-encrypted identity](https://github.com/FiloSottile/age#usage), use a private interactive terminal for the hidden prompt. Stop if the prompt is unavailable. Never put the passphrase on the command line. The Mac terminal check below exercised this path. A generated test proves only that this reader and key work together. Repeat with the intended archive format before relying on recovery.
+
+### Renew one collection
+
+Only after the recipient check passes, run on the origin with the **original** key and approved archives.
 
 ```sh
 python -B -S tools/research_recipient.py --source ORIGINAL_FOLDER --receipt ORIGINAL_RECEIPT.json --keychain LABEL --recipient RECOVERY_PUBLIC.txt --destination NEW_GENERATION
@@ -73,7 +94,7 @@ python -B -S tools/research_copies.py --receipt TRUSTED_RECEIPT.json --source RE
 
 The first command prechecks the listed files, copies only those files into a new directory and reads them back. It skips unlisted items and refuses links and existing destinations. Inspect the receipt before use. A header and hash alone cannot decide what belongs in a backup. Use an explicitly approved private destination, check available space and avoid shared folders. Leave keys, recovery instructions with private locations, source lists and recovery receipts outside the upload folder.
 
-For a sync provider, check that upload completed on the provider. A local cache, placeholder or successful copy into a sync folder alone is insufficient. Retrieve into a new directory on a clean host and run the second command against a receipt obtained independently. Then follow [recovery](#recover-an-existing-generation) with the matching identity and the trusted selection. A portable selection can replace each original `source` with a dummy string for recovery only. It still contains private names. If renewing a Windows collection, bind the Windows reader to the new ciphertext hashes and sizes while retaining the original counts and independent file checks.
+For a sync provider, check that upload completed on the provider. A local cache, placeholder or successful copy into a sync folder alone is insufficient. Retrieve into a new directory on a clean host and run the second command against a receipt obtained independently. Then follow [recovery](#recover-an-existing-generation) with the matching identity and the trusted selection. A portable selection can replace each original `source` with a dummy string for recovery only. It still contains private names.
 
 Record the host, generation, counts, byte comparisons and which inputs were unavailable. Distinguish a temporary recipient from a durable recovery key, and an encrypted peer copy from an off-site copy. Retain older verified generations until a replacement has passed retrieval and recovery. Keep any recurring schedule or deletion policy a separate owner decision.
 
@@ -111,6 +132,25 @@ The December 29 Surface investigation reported two isolated restores with matchi
 | **Total copied between computers** | **489** |
 
 The Surface also restored one household-specific script from a separate local-only encrypted file. All 102 originally unmatched Surface helpers were represented across the sets. The Android and firmware groups overlap with the Mac collection. Adding the file counts would overstate unique coverage.
+
+**Windows format after renewal.** Preserve the original private kit and its full `Receipts.json`. Work on a separate copy. For the renewal input, select only `android`, `artifacts`, `benchmark`, `fixtures` and `sources`. Map each entry's `file` to `name` and copy its `bytes` and `sha256` into the three-field list above. Exclude the local-only collection.
+
+1. Put the renewed archives under `encrypted/` beside the private `Restore.py`. Retain the matching age executable or specify `--age` with its path.
+2. Make a separate `Receipts.json` keyed by the original collection titles. Match the original `file` to exactly one new `name` and substitute the renewed encrypted `bytes` and `sha256`. Retain `file`, `verified` and `input_bytes`. Stop on omissions, extra names or duplicates.
+3. Run the following from the new kit, once per approved group. Substitute a group name without the `hum-` prefix. Choose a fresh destination each time. Check each restored payload against independently retained lengths and hashes. Exclude the reader's top-level `MANIFEST.json` from payload counts.
+
+```sh
+python -I -B Restore.py check GROUP --identity RECOVERY_IDENTITY
+python -I -B Restore.py restore GROUP --identity RECOVERY_IDENTITY --destination NEW_FOLDER
+```
+
+Test the actual key storage method on the recovery host. An interactive unlock of a protected identity in this Windows reader remains unverified. Retain a tested copy of the reader and independent checks outside the originating computer.
+
+### Recovery reader checks
+
+On December 31, 2026, the Mac and Surface ran the 34 focused research tests with age 1.4.0 on CPython 3.14.8 and 3.12.10 respectively. The Windows run also verified a 70,000-byte generated sample after removing the Mac source. In a separate test the private Windows reader checked and restored a renewed synthetic archive with an independent native identity and rejected an incorrect payload count. The disposable origin key and archive were gone before the restore.
+
+On macOS 27.3.1 a disposable passphrase-protected age identity opened the 256-byte trial through the Python reader in a private terminal. The wrong test passphrase failed. The helper's file creation and refusal to overwrite were checked with generated inputs. No owner passphrase was used. These checks cover the trial option added after [`a91f58d`](https://github.com/qayshp/hum-local/commit/a91f58d71d868be5108618e20a6ccec6eb022336).
 
 ### Copy and key custody
 

@@ -3,6 +3,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
 
@@ -81,6 +83,35 @@ class ResearchRecipientTests(TestCase):
 
     def test_wrong_source_identity(self):
         self.assert_rejected(self.new_key)
+
+    def test_trial_needs_only_recipient_and_leaves_no_origin(self):
+        before = snapshot(self.root)
+        research_recipient.trial(self.recipient, self.destination)
+        after = snapshot(self.root)
+        self.assertEqual({k: v for k, v in after.items() if k.parts[0] != self.destination.name}, before)
+        self.assertEqual({p.relative_to(self.destination).as_posix() for p in self.destination.rglob("*")},
+                         {"receipt.json", "ciphertext", "ciphertext/trial.tar.age"})
+        folder = self.destination / "ciphertext"
+        archive = folder / "trial.tar.age"
+        self.assertEqual(research_copies.check(self.destination / "receipt.json", folder),
+                         (1, archive.stat().st_size))
+        self.recipient.unlink()
+        restored = self.root / "restore"
+        self.assertEqual(backup.decrypt(archive, restored, self.new_key), (1, 256))
+        self.assertEqual((restored / "sample.bin").read_bytes(), bytes(range(256)))
+
+    def test_trial_does_not_replace_a_destination_or_accept_real_inputs(self):
+        before = snapshot(self.root)
+        with self.assertRaises(FileExistsError):
+            research_recipient.trial(self.recipient, self.source)
+        for flags in (["--trial", "--source", self.source], ["--trial", "--receipt", self.receipt],
+                      ["--trial", "--identity", self.recipient], ["--identity", self.recipient]):
+            result = subprocess.run(
+                [sys.executable, "-B", "-S", research_recipient.__file__, "--recipient", self.recipient,
+                 "--destination", self.destination, *flags], capture_output=True,
+            )
+            self.assertEqual(result.returncode, 2)
+        self.assertEqual(snapshot(self.root), before)
 
     def test_unmatched_digest(self):
         self.rows[-1]["sha256"] = "0" * 64
